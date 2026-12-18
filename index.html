@@ -225,6 +225,83 @@ const MOLECULES = [
 const MAX_ROUNDS = 3;
 const ATOM_DECLARATION_PENALTY = 5;
 
+// --- 反応ボーナス・役 ---------------------------------------------------
+// 反応: 直前に場に出た分子から、化学反応でつながる分子を出すと即ボーナス（ラウンド終了時に加点）。
+// 役　: そのラウンドで自分が出した分子の組み合わせがそろうと、1ラウンドに1回ずつボーナス。
+const ACIDS = ['HCl', 'H₂SO₄', 'HNO₃', 'H₂CO₃', 'CH₃COOH'];
+const BASES = ['NaOH', 'NH₃', 'Na₂CO₃', 'NaHCO₃'];
+const FUELS = ['CH₄', 'CH₃OH', 'C₂H₅OH', 'C₃H₈', 'C₆H₁₂O₆'];
+const REACTION_RULES = [
+    { label: 'ハーバー・ボッシュ法', pts: 5, from: ['N₂'], to: ['NH₃'] },
+    { label: '硫酸の工業的製法', pts: 5, from: ['SO₂'], to: ['H₂SO₄'] },
+    { label: 'オストワルト法', pts: 5, from: ['NO₂'], to: ['HNO₃'] },
+    { label: '白煙（塩化アンモニウム）', pts: 5, from: ['NH₃', 'HCl'], to: ['NH₄Cl'] },
+    { label: '炭酸水の生成', pts: 4, from: ['CO₂'], to: ['H₂CO₃'] },
+    { label: '炭酸塩の生成', pts: 4, from: ['CO₂', 'H₂CO₃'], to: ['Na₂CO₃', 'NaHCO₃'] },
+    { label: '水素の燃焼', pts: 4, from: ['H₂'], to: ['H₂O'] },
+    { label: '過酸化水素の分解', pts: 4, from: ['H₂O₂'], to: ['H₂O', 'O₂'] },
+    { label: '同素体の変換', pts: 4, from: ['O₂', 'O₃'], to: ['O₃', 'O₂'], differ: true },
+    { label: '燃焼', pts: 4, from: FUELS, to: ['CO₂', 'H₂O'] },
+    { label: '硫化水素の燃焼', pts: 4, from: ['H₂S'], to: ['SO₂'] },
+    { label: '中和反応', pts: 4, from: ACIDS, to: BASES },
+    { label: '中和反応', pts: 4, from: BASES, to: ACIDS },
+    { label: '塩化水素の合成', pts: 3, from: ['H₂', 'Cl₂'], to: ['HCl'] },
+    { label: '塩素とナトリウム', pts: 3, from: ['Cl₂'], to: ['NaCl'] },
+    { label: '一酸化炭素の酸化', pts: 3, from: ['CO'], to: ['CO₂'] },
+    { label: '酸化', pts: 3, from: ['O₂'], to: ['CO₂', 'CO', 'SO₂', 'NO₂', 'H₂O'] }
+];
+const YAKU_LIST = [
+    { id: 'diatomic', label: '二原子分子セット', pts: 6, set: ['H₂', 'O₂', 'N₂', 'Cl₂'], count: 3, text: 'H₂・O₂・N₂・Cl₂ のうち3種類' },
+    { id: 'allotrope', label: '同素体コンビ', pts: 5, set: ['O₂', 'O₃'], text: 'O₂ と O₃' },
+    { id: 'cox', label: '炭素の酸化物', pts: 5, set: ['CO', 'CO₂'], text: 'CO と CO₂' },
+    { id: 'water', label: '水の兄弟', pts: 4, set: ['H₂O', 'H₂O₂'], text: 'H₂O と H₂O₂' },
+    { id: 'glucose', label: '生命のエネルギー', pts: 6, set: ['C₆H₁₂O₆'], text: 'ブドウ糖を出す' },
+    { id: 'organic', label: '有機物マスター', pts: 8, set: ['CH₄', 'CH₃OH', 'C₂H₅OH', 'CH₃COOH', 'C₃H₈', 'CH₄N₂O', 'C₆H₁₂O₆'], count: 3, text: '炭素・水素の有機物を3種類' },
+    { id: 'sodium', label: 'ナトリウム大集合', pts: 10, set: ['NaCl', 'NaOH', 'Na₂SO₄', 'Na₂CO₃', 'NaHCO₃'], count: 3, text: 'Naを含む分子を3種類' },
+    { id: 'carbonate', label: '炭酸ファミリー', pts: 10, set: ['H₂CO₃', 'Na₂CO₃', 'NaHCO₃'], text: 'H₂CO₃・Na₂CO₃・NaHCO₃' },
+    { id: 'strongacid', label: '強酸トリオ', pts: 12, set: ['HCl', 'H₂SO₄', 'HNO₃'], text: 'HCl・H₂SO₄・HNO₃' },
+    { id: 'noble', label: '希ガス・コンプリート', pts: 10, set: ['He', 'Ne', 'Ar'], text: 'He・Ne・Ar を全部出す' }
+];
+const emptyLists = () => [[], [], [], []];
+function findReaction(prevName, nextName) {
+    const a = getMoleculeFormula(prevName), b = getMoleculeFormula(nextName);
+    return REACTION_RULES.find(r => r.from.includes(a) && r.to.includes(b) && (!r.differ || a !== b)) || null;
+}
+// 1回のプレイで得られる反応・役を計算する（場の直前の状態 state.lastPlayed を見る）
+function evaluatePlayBonuses(playerIdx, moleculeName, isSpecial, specialElement) {
+    const log = (state.moleculeLog || emptyLists()).map(a => a.slice());
+    const yaku = (state.yakuLog || emptyLists()).map(a => a.slice());
+    const gained = [];
+    const key = isSpecial ? specialElement : (moleculeName ? getMoleculeFormula(moleculeName) : null);
+    if (!key) return { moleculeLog: log, yakuLog: yaku, gained };
+    const lp = state.lastPlayed;
+    if (!isSpecial && lp && lp.type === 'molecule') {
+        const r = findReaction(lp.name, moleculeName);
+        if (r) gained.push({ kind: '反応', label: r.label, pts: r.pts });
+    }
+    if (!log[playerIdx].includes(key)) log[playerIdx].push(key);
+    YAKU_LIST.forEach(y => {
+        if (yaku[playerIdx].some(e => e.id === y.id)) return;
+        const have = y.set.filter(f => log[playerIdx].includes(f)).length;
+        if (have >= (y.count || y.set.length)) gained.push({ kind: '役', id: y.id, label: y.label, pts: y.pts });
+    });
+    gained.forEach(g => yaku[playerIdx].push(g));
+    return { moleculeLog: log, yakuLog: yaku, gained };
+}
+function yakuSummaryHTML(i) {
+    const list = (state.yakuLog && state.yakuLog[i]) || [];
+    if (!list.length) return '';
+    const groups = new Map();
+    list.forEach(e => {
+        const k = e.kind + e.label;
+        const g = groups.get(k) || { e, n: 0 };
+        g.n++;
+        groups.set(k, g);
+    });
+    return '<span class="block text-xs font-normal text-amber-300 leading-snug mt-1 pl-9">' +
+        [...groups.values()].map(g => `${g.e.kind === '役' ? '👑' : '⚡'}${esc(g.e.label)}${g.n > 1 ? '×' + g.n : ''} +${g.e.pts * g.n}`).join(' ／ ') + '</span>';
+}
+
 // --- Chromebook向け動作タイミング ---
 // CPUはテンポよく進行しつつ、カード移動が目で追える速度にする。
 const CPU_THINK_DELAY = { easy: 600, normal: 400, hard: 100 };
@@ -411,7 +488,7 @@ let state = {
     difficulty: 'normal',
     round: 1,
     scores: [0, 0, 0, 0],
-    roundScores: [0, 0, 0, 0],
+    roundScores: [0, 0, 0, 0], roundBonus: [0, 0, 0, 0], moleculeLog: [[], [], [], []], yakuLog: [[], [], [], []],
     deck: [],
     players: [[], [], [], []],
     turn: 0,
@@ -512,7 +589,7 @@ function returnToTitleNow(notice) {
         difficulty: state.difficulty || 'normal',
         round: 1,
         scores: [0, 0, 0, 0],
-        roundScores: [0, 0, 0, 0],
+        roundScores: [0, 0, 0, 0], roundBonus: [0, 0, 0, 0], moleculeLog: [[], [], [], []], yakuLog: [[], [], [], []],
         deck: [],
         players: [[], [], [], []],
         turn: 0,
@@ -577,7 +654,7 @@ function showPopup(text, type = 'default', duration = 1500) {
     // 効果音側で例外が起きても、表示後のゲーム処理を止めない。
     try {
         if (type === 'pass') Sound.pass();
-        else if (type === 'special') Sound.special();
+        else if (type === 'special' || type === 'yaku') Sound.special();
         else if (type === 'danger') Sound.danger();
         else if (type === 'mol') Sound.mol();
         else if (type === 'molq-win') Sound.molqWin();
@@ -594,6 +671,9 @@ function showPopup(text, type = 'default', duration = 1500) {
         textClass = 'text-7xl md:text-9xl text-slate-300 drop-shadow-[0_0_30px_rgba(255,255,255,0.6)] animate-pop-up font-black';
     } else if (type === 'special') {
         textClass = 'text-4xl md:text-6xl text-purple-400 drop-shadow-[0_0_30px_rgba(168,85,247,0.9)] animate-pop-up font-black';
+    } else if (type === 'yaku') {
+        popupEl.className = 'fixed inset-0 flex items-start justify-center pt-[12vh] pointer-events-none z-[100]';
+        textClass = 'text-2xl md:text-4xl text-amber-200 bg-slate-900/85 border-2 border-amber-400 rounded-2xl py-3 drop-shadow-[0_0_24px_rgba(251,191,36,0.8)] animate-pop-up font-black text-center';
     } else if (type === 'danger') {
         textClass = 'text-4xl md:text-6xl text-red-500 drop-shadow-[0_0_30px_rgba(239,68,68,0.9)] animate-pop-up font-black text-center';
     } else if (type === 'mol') {
@@ -683,7 +763,7 @@ function startRound(difficulty = null) {
         totalTurns: 0,
         roundWinner: null,
         showScoreModal: false,
-        roundScores: [0, 0, 0, 0],
+        roundScores: [0, 0, 0, 0], roundBonus: [0, 0, 0, 0], moleculeLog: [[], [], [], []], yakuLog: [[], [], [], []],
         isAnimating: false
     });
 }
@@ -697,9 +777,10 @@ function nextTurn(currentTurn, dir, skip = false) {
 
 function endRound(winnerIndex) {
     if (state.gameState !== 'PLAYING' || state.roundWinner !== null) return;
+    const roundBonus = [0, 1, 2, 3].map(i => ((state.yakuLog && state.yakuLog[i]) || []).reduce((sum, e) => sum + (e.pts || 0), 0));
     const roundScores = state.players.map((hand, idx) => {
-        if (idx === winnerIndex) return 0;
-        return -calculateHandScore(hand); 
+        const base = idx === winnerIndex ? 0 : -calculateHandScore(hand);
+        return base + roundBonus[idx];
     });
     
     const newScores = state.scores.map((s, i) => s + roundScores[i]);
@@ -707,6 +788,7 @@ function endRound(winnerIndex) {
     updateState({ 
         scores: newScores, 
         roundScores: roundScores,
+        roundBonus: roundBonus,
         roundWinner: winnerIndex, 
         showScoreModal: false,
         selectedCards: [],
@@ -976,7 +1058,15 @@ function executePlayCards(playerIdx, cardsToPlay, moleculeName = null, isSpecial
                 }
             }
 
-            state = { ...state, players: newPlayers, lastPlayed: newLastPlayed, direction: nextDir, heStack: newHeStack };
+            const bonusResult = evaluatePlayBonuses(playerIdx, moleculeName, isSpecial, specialElement);
+            state = { ...state, players: newPlayers, lastPlayed: newLastPlayed, direction: nextDir, heStack: newHeStack,
+                moleculeLog: bonusResult.moleculeLog, yakuLog: bonusResult.yakuLog };
+            bonusResult.gained.forEach((g, i) => {
+                scheduleGameTimeout(() => {
+                    const who = (playerIdx === 0 && !isOnline()) ? '' : `P${playerIdx + 1} `;
+                    showPopup(`${g.kind === '役' ? '👑 役！' : '⚡ 反応！'}<br>${who}${g.label} +${g.pts}`, 'yaku', 2200);
+                }, 350 + i * 1100);
+            });
 
             if (willWin) {
                 // 同じターン内に宣言したばかりの場合はペナルティ
@@ -1207,6 +1297,13 @@ function processCPUTurn() {
                 let scoreB = calculateHandScore(b.cards);
                 if(a.isSpecial && a.element === 'He') scoreA -= 20; 
                 if(b.isSpecial && b.element === 'He') scoreB -= 20;
+                const lpm = state.lastPlayed && state.lastPlayed.type === 'molecule' ? state.lastPlayed.name : null;
+                if (lpm && state.difficulty !== 'easy') {
+                    const ra = !a.isSpecial && findReaction(lpm, a.molecule.name);
+                    const rb = !b.isSpecial && findReaction(lpm, b.molecule.name);
+                    if (ra) scoreA += ra.pts * 3;
+                    if (rb) scoreB += rb.pts * 3;
+                }
                 return scoreB - scoreA;
             });
             bestPlay = playableOptions[0];
@@ -1476,6 +1573,9 @@ function render() {
             </div>`;
         }).join('');
 
+        const reactionListHTML = REACTION_RULES.map(r => `<div class="bg-slate-900/60 p-2 rounded-lg border border-amber-500/30 flex justify-between items-center gap-2 text-sm"><span class="text-amber-200 font-bold">${r.label}</span><span class="text-slate-300 text-xs">${r.from.join('・')} → ${r.to.join('・')}</span><span class="text-emerald-300 font-black whitespace-nowrap">+${r.pts}</span></div>`).join('');
+        const yakuListHTML = YAKU_LIST.map(y => `<div class="bg-slate-900/60 p-2 rounded-lg border border-purple-500/30 flex justify-between items-center gap-2 text-sm"><span class="text-purple-200 font-bold">👑 ${y.label}</span><span class="text-slate-300 text-xs">${y.text}</span><span class="text-emerald-300 font-black whitespace-nowrap">+${y.pts}</span></div>`).join('');
+
         app.innerHTML = `
             <div class="title-screen">
                 <div class="bunshi-publication-notice is-enlarged w-full max-w-5xl mx-auto mb-7 rounded-3xl border-2 border-amber-300/70 bg-amber-100/10 p-5 md:p-8 shadow-2xl backdrop-blur-xl">
@@ -1521,6 +1621,15 @@ function render() {
                         <section>
                             <h3 class="text-lg font-black text-cyan-300 mb-2">04　スコアと勝敗</h3>
                             <p class="pl-6">誰かが手札を0枚にする（上がる）とラウンド終了です。残った手札の「原子番号の合計」がマイナス点（ペナルティ）として計算されます。<br/>全${MAX_ROUNDS}ラウンドの合計得点で最終順位が決まります。</p>
+                        </section>
+
+                        <section class="bg-slate-900/80 p-5 rounded-xl border-l-4 border-amber-400 shadow-md">
+                            <h3 class="text-xl font-black text-amber-300 mb-3">05　反応ボーナスと役 <span class="text-xs bg-amber-300 text-slate-950 px-2 py-1 rounded-full ml-2 align-middle">NEW</span></h3>
+                            <p class="mb-3 text-slate-300">⚡<strong class="text-white">反応</strong>：場に出ている分子から、化学反応でつながる分子を出すとボーナス点！（例：N₂のあとにNH₃）<br/>👑<strong class="text-white">役</strong>：同じラウンドの間に自分が出した分子の組み合わせがそろうと、1ラウンドに1回ずつボーナス点。<br/>ボーナスはラウンド終了時の点数に加算されます（上がれなかった人も加点されます）。</p>
+                            <h4 class="font-black text-amber-200 mt-4 mb-2">⚡ 反応一覧</h4>
+                            <div class="grid grid-cols-1 lg:grid-cols-2 gap-2">${reactionListHTML}</div>
+                            <h4 class="font-black text-purple-200 mt-5 mb-2">👑 役一覧</h4>
+                            <div class="grid grid-cols-1 lg:grid-cols-2 gap-2">${yakuListHTML}</div>
                         </section>
 
                         <section class="mt-8 border-t-2 border-slate-700 pt-8">
@@ -1694,6 +1803,7 @@ function render() {
                                     <span>
                                         <span class="inline-block w-8 font-bold text-slate-500 text-sm mr-1">${currentRank}位</span>
                                         ${isFinalWinner ? '👑 ' : ''}P${pNum(i)} ${i === 0 ? '(あなた)' : (isOnline() ? '(' + esc(seatName(i)) + ')' : '')}
+                                        ${yakuSummaryHTML(i)}
                                     </span>
                                     <div class="flex gap-4 items-center">
                                         <span class="w-16 text-right text-sm ${data.roundScore < 0 ? 'text-red-400 font-bold' : 'text-emerald-400'}">
@@ -2431,6 +2541,8 @@ function buildViewFor(seat) {
         round: state.round,
         scores: rot(state.scores),
         roundScores: rot(state.roundScores),
+        roundBonus: rot(state.roundBonus || [0, 0, 0, 0]),
+        yakuLog: rot(state.yakuLog || [[], [], [], []]),
         deckCount: state.deck.length,
         players,
         turn: (state.turn - seat + 4) % 4,
@@ -2467,6 +2579,8 @@ function applyHostState(v) {
         round: v.round,
         scores: v.scores,
         roundScores: v.roundScores,
+        roundBonus: v.roundBonus || [0, 0, 0, 0],
+        yakuLog: v.yakuLog || [[], [], [], []],
         deck: new Array(Math.max(0, v.deckCount | 0)).fill(0),
         players: v.players,
         turn: v.turn,
