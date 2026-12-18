@@ -232,7 +232,7 @@ const ELEMENT_COLORS = {
     Ar: 'bg-indigo-100 text-indigo-900 border-indigo-400',
 };
 
-const MOLECULES = [
+const BASE_MOLECULES = [
     { name: '水素(H₂)', req: { H: 2 } },
     { name: '酸素(O₂)', req: { O: 2 } },
     { name: '窒素(N₂)', req: { N: 2 } },
@@ -264,6 +264,8 @@ const MOLECULES = [
     { name: '尿素(CH₄N₂O)', req: { C: 1, H: 4, N: 2, O: 1 } },
     { name: 'ブドウ糖(C₆H₁₂O₆)', req: { C: 6, H: 12, O: 6 } }
 ];
+// 自作の分子を足した、実際に使う分子リスト（設定の読み込み・変更・オンラインの同期で入れ替わる）
+let MOLECULES = BASE_MOLECULES.slice();
 
 const MAX_ROUNDS = 3;
 const ATOM_DECLARATION_PENALTY = 5;
@@ -331,18 +333,54 @@ function evaluatePlayBonuses(playerIdx, moleculeName, isSpecial, specialElement)
     gained.forEach(g => yaku[playerIdx].push(g));
     return { moleculeLog: log, yakuLog: yaku, gained };
 }
+// --- 自作の分子 ---
+const CUSTOM_MOL_ELEMENTS = ['H', 'C', 'N', 'O', 'Na', 'Cl', 'S']; // He・Ne・Ar は特殊カードなので対象外
+const MAX_CUSTOM_MOLECULES = 10;
+const SUB_DIGITS = '₀₁₂₃₄₅₆₇₈₉';
+const toSub = (n) => String(n).split('').map(d => SUB_DIGITS[+d]).join('');
+function molSignature(req) { return Object.keys(req).sort().map(k => k + req[k]).join(','); }
+function customMolFormula(m) { return m.order.map(e => e + (m.req[e] > 1 ? toSub(m.req[e]) : '')).join(''); }
+function sanitizeMolList(raw) {
+    const out = [];
+    if (!Array.isArray(raw)) return out;
+    const seen = new Set(BASE_MOLECULES.map(m => molSignature(m.req)));
+    raw.slice(0, MAX_CUSTOM_MOLECULES).forEach((m, i) => {
+        if (!m || typeof m !== 'object' || !m.req || typeof m.req !== 'object') return;
+        const req = {};
+        let total = 0;
+        CUSTOM_MOL_ELEMENTS.forEach(e => {
+            const n = parseInt(m.req[e], 10);
+            if (n >= 1) { req[e] = Math.min(12, n); total += req[e]; }
+        });
+        if (total < 2 || total > 15) return;
+        const order = [...new Set((Array.isArray(m.order) ? m.order : []).filter(e => req[e]))];
+        Object.keys(req).forEach(e => { if (!order.includes(e)) order.push(e); });
+        const sig = molSignature(req);
+        if (seen.has(sig)) return;
+        seen.add(sig);
+        const label = String(m.label || '').replace(/[<>&"'`()（）]/g, '').trim().slice(0, 12) || ('自作分子' + (i + 1));
+        out.push({ label, req, order });
+    });
+    return out;
+}
+function applyCustomMolecules(list) {
+    MOLECULES = BASE_MOLECULES.concat(list.map(m => ({ name: `${m.label}(${customMolFormula(m)})`, req: { ...m.req }, custom: true })));
+}
+
 // --- ゲーム設定（この端末に保存。オンラインではホストの設定が使われる） ---
 const SETTINGS_KEY = 'bunshi-settings-v1';
 const ALL_ELEMENTS = ['H', 'O', 'C', 'N', 'Na', 'Cl', 'S', 'He', 'Ne', 'Ar'];
 const BASE_DECK_COUNTS = { H: 35, O: 25, C: 15, N: 10, Na: 10, Cl: 10, S: 5, He: 8, Ne: 6, Ar: 6 };
 const MAX_CUSTOM_YAKU = 10;
 function defaultSettings() {
-    return { atoms: Object.fromEntries(ALL_ELEMENTS.map(e => [e, true])), useReaction: true, useYaku: true, offYaku: [], customYaku: [] };
+    return { atoms: Object.fromEntries(ALL_ELEMENTS.map(e => [e, true])), useReaction: true, useYaku: true, offYaku: [], customYaku: [], customMolecules: [] };
 }
 function allFormulas() { return MOLECULES.map(m => getMoleculeFormula(m.name)).concat(['He', 'Ne', 'Ar']); }
 function sanitizeSettings(raw) {
     const d = defaultSettings();
-    if (!raw || typeof raw !== 'object') return d;
+    if (!raw || typeof raw !== 'object') { applyCustomMolecules([]); return d; }
+    d.customMolecules = sanitizeMolList(raw.customMolecules);
+    applyCustomMolecules(d.customMolecules); // 役の対象チェックより先に、自作分子を有効にしておく
     ALL_ELEMENTS.forEach(e => { if (raw.atoms && raw.atoms[e] === false) d.atoms[e] = false; });
     d.useReaction = raw.useReaction !== false;
     d.useYaku = raw.useYaku !== false;
@@ -384,13 +422,15 @@ function enabledAtoms() {
 }
 function settingsSummary() {
     return { off: ALL_ELEMENTS.filter(e => settings.atoms[e] === false), r: !!settings.useReaction, y: !!settings.useYaku,
-        names: activeYakuList().map(y => y.label).slice(0, 40) };
+        names: activeYakuList().map(y => y.label).slice(0, 40), mols: settings.customMolecules };
 }
 function cfgSummaryHTML(c) {
     if (!c) return '';
     const off = Array.isArray(c.off) ? c.off.filter(e => ALL_ELEMENTS.includes(e)) : [];
     const names = Array.isArray(c.names) ? c.names.map(n => String(n).slice(0, 12)) : [];
-    return `⚡反応ボーナス: ${c.r ? 'あり' : 'なし'} ／ 👑役: ${c.y ? 'あり（' + names.length + '種類）' : 'なし'} ／ 使わない原子: ${off.length ? off.join('・') : 'なし'}`;
+    const mols = sanitizeMolList(c.mols);
+    return `⚡反応ボーナス: ${c.r ? 'あり' : 'なし'} ／ 👑役: ${c.y ? 'あり（' + names.length + '種類）' : 'なし'} ／ 使わない原子: ${off.length ? off.join('・') : 'なし'}` +
+        (mols.length ? ` ／ ✏️自作分子: ${mols.map(m => m.label + '(' + customMolFormula(m) + ')').join('・')}` : '');
 }
 function yakuSummaryHTML(i) {
     const list = (state.yakuLog && state.yakuLog[i]) || [];
@@ -673,6 +713,7 @@ function scheduleGameTimeout(callback, delay) {
 function returnToTitleNow(notice) {
     try { closeReturnConfirm(); } catch (err) {}
     try { netShutdown(); } catch (err) {}
+    try { applyCustomMolecules(settings.customMolecules); __lastMolsJson = ''; } catch (err) {} // ゲストで入れ替わった分子を自分の設定に戻す
     // プレイ中の再描画やCPU処理に影響されない、最優先のタイトル復帰。
     // 先に世代を進め、すでに走っているアニメーション/CPU遅延のコールバックを無効化する。
     gameSessionId++;
@@ -2654,6 +2695,7 @@ function buildViewFor(seat) {
         scores: rot(state.scores),
         roundScores: rot(state.roundScores),
         roundBonus: rot(state.roundBonus || [0, 0, 0, 0]),
+        mols: settings.customMolecules,
         yakuLog: rot(state.yakuLog || [[], [], [], []]),
         deckCount: state.deck.length,
         players,
@@ -2678,8 +2720,13 @@ function sendStateTo(seat) {
 }
 
 // ---------- ゲスト側: 盤面の受信 ----------
+let __lastMolsJson = '';
 function applyHostState(v) {
     if (!v || !Array.isArray(v.players) || v.players.length !== 4) return;
+    if (Array.isArray(v.mols)) {
+        const j = JSON.stringify(v.mols);
+        if (j !== __lastMolsJson) { __lastMolsJson = j; applyCustomMolecules(sanitizeMolList(v.mols)); }
+    }
     const myIds = new Set((v.players[0] || []).filter(Boolean).map(c => c.id));
     const keepSelection = (state.selectedCards || []).filter(id => myIds.has(id));
     const wasPlaying = state.gameState === 'PLAYING';
@@ -2757,7 +2804,10 @@ function onHostData(m) {
         case 'lobby':
             if (Array.isArray(m.seats) && m.seats.length === 4) net.seats = m.seats;
             if (m.difficulty) state = { ...state, difficulty: m.difficulty };
-            if (m.cfg && typeof m.cfg === 'object') net.cfg = m.cfg;
+            if (m.cfg && typeof m.cfg === 'object') {
+                net.cfg = m.cfg;
+                if (isGuest()) applyCustomMolecules(sanitizeMolList(m.cfg.mols));
+            }
             if (state.gameState === 'LOBBY') render();
             break;
         case 'state':
@@ -3147,6 +3197,7 @@ function handleOnlineAction(action, btn) {
 // ---------- ゲーム設定ダイアログ（#app の外に作るので、再描画で消えない） ----------
 let stOverlay = null;
 let stDraft = { label: '', pts: 5, count: 2, set: [] };
+let stMol = { label: '', req: {}, order: [] };
 function openSettingsDialog() {
     if (!stOverlay) {
         stOverlay = document.createElement('div');
@@ -3188,6 +3239,20 @@ function renderSettingsDialog() {
         </div>
 
         <div class="st-sec">
+            <h3>自作の分子をつくる（${settings.customMolecules.length}/${MAX_CUSTOM_MOLECULES}）</h3>
+            <div class="st-sub">例：S・O・N を1枚ずつで「信号機(SON)」。作った分子は、ふつうの分子と同じように手札から出せます。</div>
+            ${settings.customMolecules.map(m => `<div class="st-yk"><span>✏️ ${esc(m.label)}(${esc(customMolFormula(m))})<small>${Object.entries(m.req).map(([e, n]) => e + '×' + n).join(' + ')}</small></span><button type="button" data-sa="del-mol" data-sig="${esc(molSignature(m.req))}">削除</button></div>`).join('')}
+            <div class="st-form">
+                <label class="wide">分子の名前（12文字まで）<input type="text" maxlength="12" data-sa="mol-label" value="${esc(stMol.label)}" placeholder="例: 信号機"></label>
+            </div>
+            <div style="font-size:13px;color:#94a3b8;margin-bottom:6px">元素のカードの枚数を選ぶ（合計2〜15枚）：</div>
+            <div class="st-chips">${CUSTOM_MOL_ELEMENTS.map(e => `<span class="st-chip ${stMol.req[e] ? 'is-on' : ''}" style="display:inline-flex;align-items:center;gap:6px;cursor:default"><button type="button" class="st-btn" style="min-height:30px;padding:0 10px" data-sa="mol-dec" data-el="${e}">−</button>${e} × ${stMol.req[e] || 0}<button type="button" class="st-btn" style="min-height:30px;padding:0 10px" data-sa="mol-inc" data-el="${e}">＋</button></span>`).join('')}</div>
+            <div class="st-ok">${stMol.order.length ? '化学式: ' + esc(customMolFormula(stMol)) : '元素を選ぶと化学式が表示されます'}</div>
+            <div class="st-actions" style="margin-top:10px"><button type="button" class="st-btn add" data-sa="add-mol">この分子を追加</button></div>
+            <div id="st-msg-mol" class="st-warn"></div>
+        </div>
+
+        <div class="st-sec">
             <h3>ボーナス</h3>
             <div class="st-switch"><span>⚡ 反応ボーナス（直前の分子からの化学反応）</span><button type="button" data-sa="use-reaction" class="${settings.useReaction ? 'is-on' : ''}">${settings.useReaction ? 'オン' : 'オフ'}</button></div>
             <div class="st-switch"><span>👑 役（出した分子の組み合わせ）</span><button type="button" data-sa="use-yaku" class="${settings.useYaku ? 'is-on' : ''}">${settings.useYaku ? 'オン' : 'オフ'}</button></div>
@@ -3214,12 +3279,14 @@ function renderSettingsDialog() {
         </div>
     </div>`;
 }
+function stMsgMol(text) { const el = stOverlay && stOverlay.querySelector('#st-msg-mol'); if (el) el.textContent = text || ''; }
 function stMsg(text) { const el = stOverlay && stOverlay.querySelector('#st-msg'); if (el) el.textContent = text || ''; }
 function onSettingsInput(e) {
     const t = e.target.closest('[data-sa]');
     if (!t) return;
     const a = t.getAttribute('data-sa');
-    if (a === 'draft-label') stDraft.label = t.value;
+    if (a === 'mol-label') stMol.label = t.value;
+    else if (a === 'draft-label') stDraft.label = t.value;
     else if (a === 'draft-pts') stDraft.pts = t.value;
     else if (a === 'draft-count') stDraft.count = t.value;
 }
@@ -3227,6 +3294,7 @@ function onSettingsClick(e) {
     if (e.target === stOverlay) { closeSettingsDialog(); return; }
     const t = e.target.closest('[data-sa]');
     if (!t || t.tagName === 'INPUT' && t.type !== 'checkbox') return;
+    stMsg(''); stMsgMol('');
     const a = t.getAttribute('data-sa');
     if (a === 'close') { closeSettingsDialog(); return; }
     if (a === 'atom') {
@@ -3253,7 +3321,29 @@ function onSettingsClick(e) {
         if (!label) { stMsg('役の名前を入力してください。'); return; }
         settings.customYaku = settings.customYaku.concat({ label, pts: stDraft.pts, count: stDraft.count, set: stDraft.set.slice() });
         stDraft = { label: '', pts: 5, count: 2, set: [] };
+    } else if (a === 'mol-inc' || a === 'mol-dec') {
+        const el = t.getAttribute('data-el');
+        const cur = stMol.req[el] || 0;
+        const next = Math.max(0, Math.min(12, cur + (a === 'mol-inc' ? 1 : -1)));
+        if (next > 0) { stMol.req[el] = next; if (!stMol.order.includes(el)) stMol.order.push(el); }
+        else { delete stMol.req[el]; stMol.order = stMol.order.filter(x => x !== el); }
+        renderSettingsDialog();
+        return;
+    } else if (a === 'add-mol') {
+        if (settings.customMolecules.length >= MAX_CUSTOM_MOLECULES) { stMsgMol(`自作の分子は${MAX_CUSTOM_MOLECULES}個までです。`); return; }
+        const total = Object.values(stMol.req).reduce((x, y) => x + y, 0);
+        if (total < 2 || total > 15) { stMsgMol('カードの合計を2〜15枚にしてください。'); return; }
+        const label = String(stMol.label || '').replace(/[<>&"'`()（）]/g, '').trim();
+        if (!label) { stMsgMol('分子の名前を入力してください。'); return; }
+        const sig = molSignature(stMol.req);
+        if (MOLECULES.some(m => molSignature(m.req) === sig)) { stMsgMol('同じ組み合わせの分子がすでにあります。'); return; }
+        settings.customMolecules = settings.customMolecules.concat({ label, req: { ...stMol.req }, order: stMol.order.slice() });
+        stMol = { label: '', req: {}, order: [] };
+    } else if (a === 'del-mol') {
+        const sig = t.getAttribute('data-sig');
+        settings.customMolecules = settings.customMolecules.filter(m => molSignature(m.req) !== sig);
     } else if (a === 'reset') {
+        stMol = { label: '', req: {}, order: [] };
         settings = defaultSettings();
         stDraft = { label: '', pts: 5, count: 2, set: [] };
     } else return;
