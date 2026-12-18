@@ -189,26 +189,41 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 <style id="bunshi-moltable-style">
 .mt-btn{flex:0 0 auto;white-space:nowrap;font-size:12px;font-weight:800;padding:8px 12px;border-radius:12px;color:#e0f2fe;background:rgba(14,116,144,.55);border:1px solid rgba(103,232,249,.5);touch-action:manipulation}
 .mt-btn:hover{filter:brightness(1.15)}.mt-btn:active{transform:scale(.96)}
-.mt-overlay{position:fixed;inset:0;z-index:1500;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(2,6,23,.74);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
-.mt-panel{width:min(100%,780px);max-height:92vh;max-height:92dvh;display:flex;flex-direction:column;border-radius:20px;border:1px solid rgba(103,232,249,.4);background:#0f172a;color:#fff;box-shadow:0 24px 70px rgba(0,0,0,.55);overflow:hidden}
+.mt-overlay{position:fixed;inset:0;z-index:1500;display:flex;align-items:center;justify-content:center;padding:44px 12px 12px;background:rgba(2,6,23,.74);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+.mt-panel{width:min(100%,780px);max-height:calc(100vh - 58px);max-height:calc(100dvh - 58px);display:flex;flex-direction:column;border-radius:20px;border:1px solid rgba(103,232,249,.4);background:#0f172a;color:#fff;box-shadow:0 24px 70px rgba(0,0,0,.55);overflow:hidden}
 .mt-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px 8px}
 .mt-title{font-size:19px;font-weight:900}.mt-title small{margin-left:8px;font-size:12px;font-weight:700;color:#a5f3fc}
 .mt-close{flex:0 0 auto;min-width:44px;min-height:40px;padding:6px 14px;border-radius:12px;font-weight:900;color:#e2e8f0;background:#334155;border:1px solid #64748b}
 .mt-scroll{overflow:auto;padding:0 14px 8px;scrollbar-width:thin;scrollbar-color:#475569 transparent}
 .mt-note{padding:0 16px 8px;font-size:12px;color:#94a3b8;line-height:1.5}
-.mt-table{width:100%;border-collapse:separate;border-spacing:0;font-size:14px}
-.mt-table th,.mt-table td{padding:7px 8px;border-bottom:1px solid rgba(148,163,184,.16);text-align:center;white-space:nowrap}
-.mt-table thead th{position:sticky;top:0;z-index:2;background:#16223a;font-weight:900;color:#e0f2fe}
-.mt-table thead th small{display:block;font-size:10.5px;font-weight:700;color:#94a3b8}
-.mt-table th.mt-mol,.mt-table td.mt-mol{text-align:left;white-space:normal;min-width:150px}
-.mt-mol b{font-size:15px;color:#fff}.mt-mol i{display:block;font-style:normal;font-size:11.5px;color:#94a3b8}
-.mt-mol em{font-style:normal;font-size:10px;margin-left:6px;padding:1px 6px;border-radius:999px;background:#7c3aed;color:#fff;vertical-align:middle}
-.mt-table .is-me{background:rgba(14,165,233,.12)}
-.mt-table td.has{color:#6ee7b7;font-weight:900;font-size:16px}.mt-table td.none{color:#475569}
-.mt-table tfoot td{position:sticky;bottom:0;background:#16223a;font-weight:900;border-top:1px solid rgba(103,232,249,.4)}
-.mt-empty{padding:26px 10px;text-align:center;color:#94a3b8;font-weight:700}
-.mt-custom{padding:6px 16px 14px;font-size:12.5px;color:#cbd5e1;line-height:1.7}
-.mt-custom b{color:#c4b5fd}
+.mt-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:8px;padding:2px 2px 10px}
+.mt-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:14px;background:#16223a;border:1px solid rgba(148,163,184,.2)}
+.mt-item.is-custom{border-color:rgba(167,139,250,.65);background:#1e1b3a}
+.mt-info{flex:0 0 108px;min-width:0}
+.mt-info b{display:block;font-size:16px;line-height:1.2;color:#fff;word-break:break-all}
+.mt-info i{display:block;margin-top:2px;font-style:normal;font-size:11.5px;color:#94a3b8;line-height:1.3}
+.mt-info em{display:inline-block;margin-top:3px;font-style:normal;font-size:10px;padding:1px 7px;border-radius:999px;background:#7c3aed;color:#fff}
+.mt-cards{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-width:0}
+.mt-cg{display:flex;align-items:center;gap:4px}
+.mt-card{position:relative;flex:0 0 auto;width:34px;height:46px;border-radius:7px;border:2px solid;display:flex;align-items:center;justify-content:center;font-weight:900;box-shadow:0 2px 4px rgba(0,0,0,.35)}
+.mt-card .n{position:absolute;top:1px;left:3px;font-size:8px;font-weight:800;opacity:.7}
+.mt-card .s{font-size:16px;line-height:1}
+.mt-x{font-size:15px;font-weight:900;color:#fde68a}
+.mc-H{background:#fff;color:#1f2937;border-color:#d1d5db}
+.mc-C{background:#374151;color:#fff;border-color:#1f2937}
+.mc-N{background:#dbeafe;color:#1e3a8a;border-color:#60a5fa}
+.mc-O{background:#fee2e2;color:#7f1d1d;border-color:#f87171}
+.mc-Na{background:#fef9c3;color:#713f12;border-color:#facc15}
+.mc-S{background:#fde047;color:#713f12;border-color:#eab308}
+.mc-Cl{background:#dcfce7;color:#14532d;border-color:#4ade80}
+.mc-He{background:#f3e8ff;color:#581c87;border-color:#c084fc}
+.mc-Ne{background:#fce7f3;color:#831843;border-color:#f472b6}
+.mc-Ar{background:#e0e7ff;color:#312e81;border-color:#818cf8}
+.mt-sec{margin:6px 2px 6px;font-size:13px;font-weight:900;color:#a5f3fc}
+.mt-sp{display:flex;flex-wrap:wrap;gap:8px;padding:0 2px 12px}
+.mt-sp .mt-item{flex:1 1 150px}
+.mt-sp .mt-info{flex-basis:auto}
+@media(max-width:420px){.mt-list{grid-template-columns:1fr}.mt-info{flex-basis:92px}}
 </style>
 </head>
 <body class="bg-[#07111f] text-white font-sans overflow-x-hidden antialiased">
@@ -2041,7 +2056,7 @@ function render() {
                     </div>
                     <div class="phase-badge fixed-turn-status bg-cyan-400/12 text-cyan-200 border border-cyan-300/20 text-xs md:text-sm" role="status"><span class="turn-main-line">${turnSummaryText}</span></div>
                     <div class="top-right-controls">
-                        <button type="button" data-action="toggle-mol-table" class="mt-btn">📋 分子表</button>
+                        <button type="button" data-action="toggle-mol-table" class="mt-btn">📋 分子一覧</button>
                         ${(state.roundWinner === null && !isOnline()) ? `
                             <button data-action="toggle-cpu-cards" class="text-[11px] md:text-xs bg-slate-800 hover:bg-slate-700 active:scale-95 px-3 py-2 rounded-xl text-slate-200 transition-colors border border-slate-600 touch-manipulation whitespace-nowrap">
                                 ${state.showCPUCards ? 'CPU手札を隠す' : 'CPU手札を表示'}
@@ -3471,48 +3486,38 @@ document.addEventListener('keydown', (e) => {
 })();
 
 // =====================================================================
-// 「作った分子」の表（対戦中、全員がこのラウンドに出した分子を確認できる）
+// 分子カタログ（対戦中、全員がすべての分子と必要なカードを確認できる）
 // =====================================================================
-const NOBLE_NAMES = { He: 'ヘリウム', Ne: 'ネオン', Ar: 'アルゴン' };
-function molInfoByFormula(f) {
-    if (NOBLE_NAMES[f]) return { name: NOBLE_NAMES[f], formula: f, custom: false, order: -1 };
-    const i = MOLECULES.findIndex(m => getMoleculeFormula(m.name) === f);
-    if (i < 0) return { name: '', formula: f, custom: false, order: 999 };
-    return { name: MOLECULES[i].name.replace(/\s*\([^()]+\)\s*$/, ''), formula: f, custom: !!MOLECULES[i].custom, order: i };
+function molCardGroupHTML(el, n) {
+    const num = ATOMIC_NUMBERS[el];
+    return `<span class="mt-cg"><span class="mt-card mc-${esc(el)}"><span class="n">${num == null ? '' : num}</span><span class="s">${esc(el)}</span></span>${n > 1 ? `<span class="mt-x">×${n}</span>` : ''}</span>`;
 }
 function renderMolTableHTML() {
-    const log = (state.moleculeLog || [[], [], [], []]).map(a => Array.isArray(a) ? a : []);
-    const cols = [0, 1, 2, 3].sort((x, y) => pNum(x) - pNum(y)); // 画面上の席 → P1〜P4 の順に並べる
-    const sub = (i) => i === 0 ? 'あなた' : (isOnline() ? esc(seatName(i)) : 'CPU');
-    const makers = (f) => log.filter(a => a.includes(f)).length;
-    const rows = [...new Set(log.flat())].map(f => ({ f, info: molInfoByFormula(f), n: makers(f) }))
-        .sort((a, b) => b.n - a.n || a.info.order - b.info.order || a.f.localeCompare(b.f));
-    const bonus = (i) => ((state.yakuLog && state.yakuLog[i]) || []).reduce((sum, e) => sum + (e.pts || 0), 0);
-    const head = cols.map(i => `<th class="${i === 0 ? 'is-me' : ''}">P${pNum(i)}<small>${sub(i)}</small></th>`).join('');
-    const body = rows.map(r => `<tr>
-        <td class="mt-mol"><b>${esc(r.f)}</b>${r.info.custom ? '<em>自作</em>' : ''}<i>${esc(r.info.name)}</i></td>
-        ${cols.map(i => log[i].includes(r.f) ? `<td class="has ${i === 0 ? 'is-me' : ''}">✓</td>` : `<td class="none ${i === 0 ? 'is-me' : ''}">–</td>`).join('')}
-    </tr>`).join('');
-    const customs = MOLECULES.filter(m => m.custom);
+    const items = MOLECULES.map(m => {
+        const formula = getMoleculeFormula(m.name);
+        const name = m.name.replace(/\s*\([^()]+\)\s*$/, '');
+        const cards = Object.keys(m.req || {}).map(el => molCardGroupHTML(el, m.req[el])).join('');
+        return `<div class="mt-item${m.custom ? ' is-custom' : ''}">
+            <div class="mt-info"><b>${esc(formula)}</b><i>${esc(name)}</i>${m.custom ? '<em>自作</em>' : ''}</div>
+            <div class="mt-cards">${cards}</div>
+        </div>`;
+    }).join('');
+    const special = [['He', 'ヘリウム', '次の人が2枚引く（Heで返せる）'], ['Ne', 'ネオン', '次の人を飛ばす'], ['Ar', 'アルゴン', '順番が逆回り']]
+        .map(([el, name, eff]) => `<div class="mt-item"><div class="mt-info"><b>${el}</b><i>${name}</i></div><div class="mt-cards">${molCardGroupHTML(el, 1)}<span class="mt-note" style="padding:0">${SPECIAL_LABELS[el]}：${eff}</span></div></div>`).join('');
+    const nCustom = MOLECULES.filter(m => m.custom).length;
     return `
-    <div class="mt-overlay" role="dialog" aria-modal="true" aria-label="みんなが作った分子">
+    <div class="mt-overlay" role="dialog" aria-modal="true" aria-label="分子一覧">
         <div class="mt-panel">
             <div class="mt-head">
-                <div class="mt-title">📋 みんなが作った分子<small>第${state.round}回戦</small></div>
+                <div class="mt-title">📋 分子一覧<small>${MOLECULES.length}種${nCustom ? `（自作${nCustom}）` : ''}</small></div>
                 <button type="button" data-action="close-mol-table" class="mt-close">閉じる</button>
             </div>
-            <div class="mt-note">このラウンドで各プレイヤーが場に出した分子の一覧です。同じ分子を何度出しても1種類と数えます（次のラウンドで新しくなります）。</div>
+            <div class="mt-note">分子ごとに、必要な原子カードと枚数（×の数）を示しています。</div>
             <div class="mt-scroll" id="mol-table-scroll">
-                ${rows.length ? `<table class="mt-table">
-                    <thead><tr><th class="mt-mol">分子</th>${head}</tr></thead>
-                    <tbody>${body}</tbody>
-                    <tfoot>
-                        <tr><td class="mt-mol">出した種類</td>${cols.map(i => `<td class="${i === 0 ? 'is-me' : ''}">${log[i].length}</td>`).join('')}</tr>
-                        <tr><td class="mt-mol">ボーナス（反応・役）</td>${cols.map(i => `<td class="${i === 0 ? 'is-me' : ''}">${bonus(i) ? '+' + bonus(i) : '–'}</td>`).join('')}</tr>
-                    </tfoot>
-                </table>` : `<div class="mt-empty">まだ誰も分子を作っていません</div>`}
+                <div class="mt-list">${items}</div>
+                <div class="mt-sec">特殊カード</div>
+                <div class="mt-sp">${special}</div>
             </div>
-            ${customs.length ? `<div class="mt-custom"><b>✏️ このゲームの自作分子:</b> ${customs.map(m => esc(m.name)).join(' ／ ')}</div>` : ''}
         </div>
     </div>`;
 }
