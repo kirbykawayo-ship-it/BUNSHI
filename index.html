@@ -186,6 +186,30 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
 .ol-toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:2147483647;max-width:min(92vw,520px);padding:12px 18px;border-radius:14px;background:rgba(15,23,42,.96);border:1px solid rgba(103,232,249,.6);color:#fff;font-weight:800;font-size:14px;line-height:1.5;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.5);pointer-events:none}
 </style>
+<style id="bunshi-moltable-style">
+.mt-btn{flex:0 0 auto;white-space:nowrap;font-size:12px;font-weight:800;padding:8px 12px;border-radius:12px;color:#e0f2fe;background:rgba(14,116,144,.55);border:1px solid rgba(103,232,249,.5);touch-action:manipulation}
+.mt-btn:hover{filter:brightness(1.15)}.mt-btn:active{transform:scale(.96)}
+.mt-overlay{position:fixed;inset:0;z-index:1500;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(2,6,23,.74);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+.mt-panel{width:min(100%,780px);max-height:92vh;max-height:92dvh;display:flex;flex-direction:column;border-radius:20px;border:1px solid rgba(103,232,249,.4);background:#0f172a;color:#fff;box-shadow:0 24px 70px rgba(0,0,0,.55);overflow:hidden}
+.mt-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px 8px}
+.mt-title{font-size:19px;font-weight:900}.mt-title small{margin-left:8px;font-size:12px;font-weight:700;color:#a5f3fc}
+.mt-close{flex:0 0 auto;min-width:44px;min-height:40px;padding:6px 14px;border-radius:12px;font-weight:900;color:#e2e8f0;background:#334155;border:1px solid #64748b}
+.mt-scroll{overflow:auto;padding:0 14px 8px;scrollbar-width:thin;scrollbar-color:#475569 transparent}
+.mt-note{padding:0 16px 8px;font-size:12px;color:#94a3b8;line-height:1.5}
+.mt-table{width:100%;border-collapse:separate;border-spacing:0;font-size:14px}
+.mt-table th,.mt-table td{padding:7px 8px;border-bottom:1px solid rgba(148,163,184,.16);text-align:center;white-space:nowrap}
+.mt-table thead th{position:sticky;top:0;z-index:2;background:#16223a;font-weight:900;color:#e0f2fe}
+.mt-table thead th small{display:block;font-size:10.5px;font-weight:700;color:#94a3b8}
+.mt-table th.mt-mol,.mt-table td.mt-mol{text-align:left;white-space:normal;min-width:150px}
+.mt-mol b{font-size:15px;color:#fff}.mt-mol i{display:block;font-style:normal;font-size:11.5px;color:#94a3b8}
+.mt-mol em{font-style:normal;font-size:10px;margin-left:6px;padding:1px 6px;border-radius:999px;background:#7c3aed;color:#fff;vertical-align:middle}
+.mt-table .is-me{background:rgba(14,165,233,.12)}
+.mt-table td.has{color:#6ee7b7;font-weight:900;font-size:16px}.mt-table td.none{color:#475569}
+.mt-table tfoot td{position:sticky;bottom:0;background:#16223a;font-weight:900;border-top:1px solid rgba(103,232,249,.4)}
+.mt-empty{padding:26px 10px;text-align:center;color:#94a3b8;font-weight:700}
+.mt-custom{padding:6px 16px 14px;font-size:12.5px;color:#cbd5e1;line-height:1.7}
+.mt-custom b{color:#c4b5fd}
+</style>
 </head>
 <body class="bg-[#07111f] text-white font-sans overflow-x-hidden antialiased">
 
@@ -2002,8 +2026,10 @@ function render() {
         
     const difficultyLabel = (isOnline() ? '🌐オンライン ' : '') + (state.difficulty === 'easy' ? '🔰初級' : state.difficulty === 'hard' ? '🔥上級' : '⚔️中級');
 
+    const molTableHTML = state.showMolTable ? renderMolTableHTML() : '';
     app.innerHTML = `
         ${scoreModalHTML}
+        ${molTableHTML}
         <div class="game-shell">
             <header class="bg-slate-950/85 text-white px-3 md:px-5 py-3 border-b border-white/10 shadow-lg backdrop-blur-xl" style="position:relative; z-index:120;">
                 <div class="flex flex-col lg:flex-row lg:justify-between lg:items-center gap-3">
@@ -2015,6 +2041,7 @@ function render() {
                     </div>
                     <div class="phase-badge fixed-turn-status bg-cyan-400/12 text-cyan-200 border border-cyan-300/20 text-xs md:text-sm" role="status"><span class="turn-main-line">${turnSummaryText}</span></div>
                     <div class="top-right-controls">
+                        <button type="button" data-action="toggle-mol-table" class="mt-btn">📋 分子表</button>
                         ${(state.roundWinner === null && !isOnline()) ? `
                             <button data-action="toggle-cpu-cards" class="text-[11px] md:text-xs bg-slate-800 hover:bg-slate-700 active:scale-95 px-3 py-2 rounded-xl text-slate-200 transition-colors border border-slate-600 touch-manipulation whitespace-nowrap">
                                 ${state.showCPUCards ? 'CPU手札を隠す' : 'CPU手札を表示'}
@@ -2300,6 +2327,12 @@ document.addEventListener('click', (e) => {
         const difficulty = btn.getAttribute('data-difficulty') || 'normal';
         setProcessingAction(false);
         startRound(difficulty);
+        return;
+    }
+
+    // 「作った分子」の表の開閉（自分の画面だけの操作。ゲストもいつでも使える）
+    if (action === 'toggle-mol-table' || action === 'close-mol-table') {
+        updateState({ showMolTable: action === 'toggle-mol-table' ? !state.showMolTable : false });
         return;
     }
 
@@ -2697,6 +2730,7 @@ function buildViewFor(seat) {
         roundBonus: rot(state.roundBonus || [0, 0, 0, 0]),
         mols: settings.customMolecules,
         yakuLog: rot(state.yakuLog || [[], [], [], []]),
+        moleculeLog: rot(state.moleculeLog || [[], [], [], []]),
         deckCount: state.deck.length,
         players,
         turn: (state.turn - seat + 4) % 4,
@@ -2740,6 +2774,7 @@ function applyHostState(v) {
         roundScores: v.roundScores,
         roundBonus: v.roundBonus || [0, 0, 0, 0],
         yakuLog: v.yakuLog || [[], [], [], []],
+        moleculeLog: v.moleculeLog || [[], [], [], []],
         deck: new Array(Math.max(0, v.deckCount | 0)).fill(0),
         players: v.players,
         turn: v.turn,
@@ -3433,6 +3468,65 @@ document.addEventListener('keydown', (e) => {
 (function openFromInviteLink() {
     const m = String(location.hash || '').match(/room=([A-Za-z0-9]{5})/);
     if (m) setTimeout(() => { if (state.gameState === 'TITLE') openOnlineDialog('join', m[1].toUpperCase()); }, 60);
+})();
+
+// =====================================================================
+// 「作った分子」の表（対戦中、全員がこのラウンドに出した分子を確認できる）
+// =====================================================================
+const NOBLE_NAMES = { He: 'ヘリウム', Ne: 'ネオン', Ar: 'アルゴン' };
+function molInfoByFormula(f) {
+    if (NOBLE_NAMES[f]) return { name: NOBLE_NAMES[f], formula: f, custom: false, order: -1 };
+    const i = MOLECULES.findIndex(m => getMoleculeFormula(m.name) === f);
+    if (i < 0) return { name: '', formula: f, custom: false, order: 999 };
+    return { name: MOLECULES[i].name.replace(/\s*\([^()]+\)\s*$/, ''), formula: f, custom: !!MOLECULES[i].custom, order: i };
+}
+function renderMolTableHTML() {
+    const log = (state.moleculeLog || [[], [], [], []]).map(a => Array.isArray(a) ? a : []);
+    const cols = [0, 1, 2, 3].sort((x, y) => pNum(x) - pNum(y)); // 画面上の席 → P1〜P4 の順に並べる
+    const sub = (i) => i === 0 ? 'あなた' : (isOnline() ? esc(seatName(i)) : 'CPU');
+    const makers = (f) => log.filter(a => a.includes(f)).length;
+    const rows = [...new Set(log.flat())].map(f => ({ f, info: molInfoByFormula(f), n: makers(f) }))
+        .sort((a, b) => b.n - a.n || a.info.order - b.info.order || a.f.localeCompare(b.f));
+    const bonus = (i) => ((state.yakuLog && state.yakuLog[i]) || []).reduce((sum, e) => sum + (e.pts || 0), 0);
+    const head = cols.map(i => `<th class="${i === 0 ? 'is-me' : ''}">P${pNum(i)}<small>${sub(i)}</small></th>`).join('');
+    const body = rows.map(r => `<tr>
+        <td class="mt-mol"><b>${esc(r.f)}</b>${r.info.custom ? '<em>自作</em>' : ''}<i>${esc(r.info.name)}</i></td>
+        ${cols.map(i => log[i].includes(r.f) ? `<td class="has ${i === 0 ? 'is-me' : ''}">✓</td>` : `<td class="none ${i === 0 ? 'is-me' : ''}">–</td>`).join('')}
+    </tr>`).join('');
+    const customs = MOLECULES.filter(m => m.custom);
+    return `
+    <div class="mt-overlay" role="dialog" aria-modal="true" aria-label="みんなが作った分子">
+        <div class="mt-panel">
+            <div class="mt-head">
+                <div class="mt-title">📋 みんなが作った分子<small>第${state.round}回戦</small></div>
+                <button type="button" data-action="close-mol-table" class="mt-close">閉じる</button>
+            </div>
+            <div class="mt-note">このラウンドで各プレイヤーが場に出した分子の一覧です。同じ分子を何度出しても1種類と数えます（次のラウンドで新しくなります）。</div>
+            <div class="mt-scroll" id="mol-table-scroll">
+                ${rows.length ? `<table class="mt-table">
+                    <thead><tr><th class="mt-mol">分子</th>${head}</tr></thead>
+                    <tbody>${body}</tbody>
+                    <tfoot>
+                        <tr><td class="mt-mol">出した種類</td>${cols.map(i => `<td class="${i === 0 ? 'is-me' : ''}">${log[i].length}</td>`).join('')}</tr>
+                        <tr><td class="mt-mol">ボーナス（反応・役）</td>${cols.map(i => `<td class="${i === 0 ? 'is-me' : ''}">${bonus(i) ? '+' + bonus(i) : '–'}</td>`).join('')}</tr>
+                    </tfoot>
+                </table>` : `<div class="mt-empty">まだ誰も分子を作っていません</div>`}
+            </div>
+            ${customs.length ? `<div class="mt-custom"><b>✏️ このゲームの自作分子:</b> ${customs.map(m => esc(m.name)).join(' ／ ')}</div>` : ''}
+        </div>
+    </div>`;
+}
+// 再描画のたびに表のスクロール位置が先頭に戻らないようにする
+(function keepMolTableScroll() {
+    const orig = render;
+    render = function () {
+        const el = document.getElementById('mol-table-scroll');
+        const top = el ? el.scrollTop : 0;
+        const r = orig.apply(this, arguments);
+        const el2 = document.getElementById('mol-table-scroll');
+        if (el2 && top) el2.scrollTop = top;
+        return r;
+    };
 })();
 
 // 初期描画
