@@ -73,7 +73,7 @@ gtag('js', new Date());
 <style id="bunshi-centered-turn">.game-shell>header>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,330px) minmax(0,1fr);align-items:center;gap:8px;width:100%}.game-shell>header>div>div:first-child{grid-column:1;grid-row:1;justify-self:start;flex-wrap:nowrap;width:max-content;max-width:100%}.game-shell>header .fixed-turn-status{grid-column:2;grid-row:1;justify-self:center;width:100%;max-width:330px;min-width:0}.game-shell>header .top-right-controls{grid-column:3;grid-row:1;justify-self:end;align-self:center}@media(min-width:1151px) and (max-width:1300px){.game-shell>header>div{grid-template-columns:minmax(0,1fr) minmax(0,260px) minmax(0,1fr)}}@media(max-width:1150px){.game-shell>header>div{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto;gap:3px 6px}.game-shell>header .fixed-turn-status{grid-column:1/-1;grid-row:2;width:min(330px,100%);height:38px}.game-shell>header .top-right-controls{grid-column:2;grid-row:1}}@media(max-width:760px){.game-shell{--head-h:160px}.game-shell>header>div{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto;gap:4px}.game-shell>header>div>div:first-child{grid-column:1;grid-row:1;justify-self:start;flex-wrap:wrap}.game-shell>header .top-right-controls{grid-column:1;grid-row:2;justify-self:end}.game-shell>header .fixed-turn-status{grid-column:1;grid-row:3}}</style>
 <style id="bunshi-score-review">.bunshi-score-overlay{position:fixed;inset:0;z-index:150;display:grid;place-items:center;padding:clamp(6px,2vh,16px);overflow:hidden;box-sizing:border-box;}.bunshi-score-panel{display:flex;flex-direction:column;flex:0 1 auto;gap:clamp(5px,1.6dvh,14px);max-height:100%;min-height:0;max-width:100%;width:min(100%,640px);overflow:hidden;overscroll-behavior:contain;box-sizing:border-box;padding:clamp(8px,3dvh,28px);animation:none;}.bunshi-score-panel>h2{flex:none;font-size:clamp(20px,4.5dvh,36px);line-height:1.15;margin:0;}.bunshi-score-panel>p{flex:none;font-size:clamp(16px,3.5dvh,26px);line-height:1.2;margin:0;}.bunshi-score-panel>div.bg-slate-900{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:clamp(6px,1.8dvh,16px);margin:0;scrollbar-width:thin;}.bunshi-score-panel>div.bg-slate-900>div{padding:clamp(3px,1dvh,9px) 4px;line-height:1.25;}.bunshi-score-panel>div.bg-slate-900>div:first-child{margin-bottom:3px;}.bunshi-score-panel>div.bg-slate-900>div span{line-height:1.25;}.bunshi-score-panel>div:last-child{flex:none;gap:clamp(4px,1dvh,8px);}.bunshi-score-panel>div:last-child>button{min-height:32px;padding:clamp(5px,1.4dvh,14px) 8px;font-size:clamp(14px,2.8dvh,20px);margin:0;line-height:1.25;}@media(max-height:550px){.bunshi-score-panel>div.bg-slate-900>div span{font-size:13px}.bunshi-score-panel>div.bg-slate-900>div:first-child span{font-size:12px}.bunshi-score-panel>div.bg-slate-900>div{padding-top:3px;padding-bottom:3px;}}@media(max-width:480px){.bunshi-score-panel>div.bg-slate-900>div>div{gap:4px}.bunshi-score-panel>div.bg-slate-900>div>div>span{width:52px}.bunshi-score-panel>div.bg-slate-900>div{font-size:13px}.bunshi-score-panel>div.bg-slate-900>div span{font-size:13px}.bunshi-score-panel>div.bg-slate-900>div>span>span{width:24px;margin-right:3px}}</style>
 <style id="bunshi-responsive-final">.game-shell{--cpu-top-h:clamp(100px,21dvh,168px);--hand-max:clamp(72px,14dvh,108px)}.game-board-grid{grid-template-columns:clamp(145px,16vw,220px) minmax(0,1fr) clamp(145px,16vw,220px)}.center-play-row{max-height:var(--field-height);flex:1 1 var(--field-height)}#deck-area{flex-shrink:0}.bunshi-score-overlay{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr)}.bunshi-score-panel{overflow-y:auto;overscroll-behavior:contain}@media(min-width:901px) and (max-height:760px){.game-shell{--cpu-top-h:clamp(88px,18dvh,136px);--hand-max:clamp(58px,13dvh,94px)}}@media(max-width:900px){.game-board-grid{grid-template-columns:clamp(70px,14vw,125px) minmax(0,1fr) clamp(70px,14vw,125px)}.game-shell{--cpu-top-h:110px;--hand-max:76px;height:auto;min-height:100dvh;overflow:visible}.game-board-grid{flex:1 0 auto;min-height:290px}.center-zone{min-height:190px}.player-dock{overflow:visible}}@media(max-width:900px) and (orientation:landscape) and (max-height:550px){.game-shell{--head-h:clamp(64px,18dvh,90px);--cpu-top-h:clamp(52px,16dvh,88px);--command-h:clamp(48px,14dvh,65px);--status-h:24px;--hand-max:clamp(43px,13dvh,68px);--hand-min:35px;--field-height:clamp(77px,27dvh,145px);--deck-w:56px;--deck-lane:65px;--arc-lane:clamp(16px,3vw,29px);height:auto;min-height:100dvh}.game-shell>header{padding:3px 8px}.game-shell>header>div{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto;gap:2px 5px}.game-shell>header>div>div:first-child{grid-column:1;grid-row:1;flex-wrap:nowrap;gap:4px}.game-shell>header>div>div:first-child>span{font-size:10px;padding:2px 4px}.game-shell>header>div>div:first-child>span:first-child{font-size:13px;padding:0}.game-shell>header .top-right-controls{grid-column:2;grid-row:1;gap:3px}.game-shell>header .top-right-controls>button{font-size:9px;padding:3px 5px}.game-shell>header .score-strip{gap:3px}.game-shell>header .score-strip>div{padding:1px 4px;min-width:0}.game-shell>header .score-strip>div>div{font-size:10px;line-height:1.1}.game-shell>header .fixed-turn-status{grid-column:1/-1;grid-row:2;height:25px;font-size:10px}.turn-main-line{font-size:11px}.game-board-grid{min-height:calc(var(--cpu-top-h) + var(--field-height) + var(--status-h) + 12px);padding:4px 5px;gap:3px;grid-template-rows:var(--cpu-top-h) minmax(0,1fr)}.center-zone{min-height:0}.center-zone>.field-status-lane{margin-top:2px!important}.field-status-lane>div{padding:2px 8px;font-size:11px}.cpu-top-zone>#p2-area,.cpu-left-zone>#p1-area,.cpu-right-zone>#p3-area{padding:3px}.cpu-top-zone>#p2-area>div:first-child{min-height:13px;margin-bottom:1px}.cpu-left-zone>#p1-area>div:first-child,.cpu-right-zone>#p3-area>div:first-child{margin-bottom:1px}.game-board-grid :is(#p1-area,#p2-area,#p3-area)>div:first-child{font-size:10px;gap:2px;padding:0;flex-wrap:wrap;line-height:1.1}.game-board-grid :is(#p1-area,#p2-area,#p3-area)>div:first-child span{font-size:9px}.game-board-grid :is(#p1-area,#p2-area,#p3-area)>div:first-child>div{gap:2px}.game-board-grid :is(#p1-area,#p2-area,#p3-area) :is(.cpu-side-card-grid,.cpu-top-card-grid){padding:1px;gap:3px}.player-dock{padding:4px 6px 5px}.player-command-row{grid-template-columns:minmax(145px,.75fr) minmax(0,1fr);grid-template-rows:1fr 1fr;gap:3px;margin-bottom:3px}.player-guide{grid-column:1;grid-row:1}.player-actions{grid-column:2;grid-row:1}.player-command-row .beginner-hint{grid-column:1/-1;grid-row:2}.player-guide-fixed{font-size:11px;gap:2px!important}.player-guide-fixed>.player-turn-slot{flex-basis:48px;font-size:9px}.player-guide-fixed>.player-selection-count{flex-basis:38px;font-size:9px}.player-actions>button,.player-actions>button:last-child{font-size:11px}.player-command-row .beginner-pattern{font-size:14px;min-height:20px;padding:1px 5px}.player-command-row .beginner-hint-text{font-size:12px}.player-command-row .beginner-hint-label{font-size:10px}#p0-area.player-hand-row{height:calc(var(--hand-max)*1.407 + 18px);padding:8px 6px 6px;gap:4px;--hand-gap:4px}.center-play-row #deck-area{--deck-fit-w:max(10px,min(var(--deck-w),calc((100cqh - 39px)/1.477),calc(var(--deck-lane) - 16px)));padding:0}.center-play-row #deck-area .deck-label{font-size:9px;line-height:10px;flex-basis:10px;margin-bottom:1px}#deck-area .deck-count{font-size:9px;line-height:10px;margin-top:1px;padding:1px 4px}#field-area .field-content{padding:8px 0 0;gap:2px}#field-area .field-content>.field-label{font-size:10px;padding:2px 5px}.turn-arc{height:90%;filter:none}}@media(min-width:780px) and (max-width:900px) and (orientation:landscape) and (max-height:550px){.game-shell{--command-h:32px;--head-h:64px;--field-height:clamp(77px,25dvh,130px)}.player-command-row{grid-template-columns:170px minmax(245px,.9fr) minmax(0,1fr);grid-template-rows:1fr}.player-command-row .beginner-hint{grid-column:3;grid-row:1}.player-guide-fixed>.player-selection-count{flex-basis:30px}.player-guide-fixed>.player-turn-slot{flex-basis:44px}.player-dock{padding-bottom:4px}}@media(max-width:480px) and (orientation:portrait){.game-shell{--head-h:auto}.game-shell>header{height:auto;min-height:0;max-height:none;padding:8px}.game-shell>header>div{gap:5px}.game-shell>header .fixed-turn-status{height:32px}.game-board-grid{min-height:310px}.player-command-row .beginner-hint-text{font-size:13px}}</style>
-<script async src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script async src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <style id="bunshi-online-style">
 /* ===== オンライン対戦 ===== */
 .title-online-row{margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.12)}
@@ -2149,26 +2149,209 @@ window.addEventListener('resize', queueViewportFit, { passive:true });
 
 
 // =====================================================================
+// 通信層: Supabase Realtime（Broadcast + Presence）を、PeerJS 風の Peer / Conn として使う。
+//  ・通常の https / WebSocket (wss://〜.supabase.co) だけで動くため、WebRTC が使えない回線でも通りやすい。
+//  ・テーブルやログインは不要。ゲームの進行はホスト端末が行い、Supabase は中継するだけ。
+//  ・ホスト用の「受付チャンネル」と、参加者ごとの「専用チャンネル」(推測できないランダム名) に分け、
+//    他の参加者の手札を含む通信を見られないようにしている。
+// 使うキーは「公開用(anon/publishable)」で、ブラウザに置く前提のもの。管理用の秘密鍵は入れないこと。
+// =====================================================================
+const SUPABASE_URL = 'https://lrqsfmhwngtsgdcbearc.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_todo_FJnQ70DjF4CYa777g_7KEq2Iea';
+const STATE_MIN_INTERVAL_MS = 70; // 盤面の連続送信をまとめる間隔（送信回数の制限対策）
+
+let __sbClient = null;
+function getSb() {
+    if (!__sbClient) {
+        if (!(window.supabase && typeof window.supabase.createClient === 'function')) throw { type: 'lib' };
+        __sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+            auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+            realtime: { params: { eventsPerSecond: 40 } }
+        });
+    }
+    return __sbClient;
+}
+const sbSleep = (ms) => new Promise(r => setTimeout(r, ms));
+function sbRand(n) {
+    const c = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    let s = '';
+    const buf = (window.crypto && crypto.getRandomValues) ? crypto.getRandomValues(new Uint32Array(n)) : null;
+    for (let i = 0; i < n; i++) s += c[(buf ? buf[i] : Math.floor(Math.random() * 4294967296)) % c.length];
+    return s;
+}
+class SbEmitter {
+    constructor() { this._h = {}; }
+    on(e, f) { (this._h[e] = this._h[e] || []).push(f); return this; }
+    emit(e, ...a) { (this._h[e] || []).slice().forEach(f => { try { f(...a); } catch (err) { console.error(err); } }); }
+}
+
+// チャンネルを作って購読する。購読完了で ready が解決する。
+function sbOpenChannel(topic, key, onBroadcast, onPresence) {
+    const ch = getSb().channel(topic, { config: { broadcast: { self: false, ack: false }, presence: { key } } });
+    if (onBroadcast) ch.on('broadcast', { event: 'm' }, (msg) => onBroadcast(msg && msg.payload));
+    if (onPresence) ch.on('presence', { event: 'leave' }, (e) => onPresence(e));
+    const ready = new Promise((resolve, reject) => {
+        let done = false;
+        ch.subscribe((status) => {
+            if (done) return;
+            if (status === 'SUBSCRIBED') { done = true; resolve(ch); }
+            else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') { done = true; reject({ type: 'network' }); }
+        });
+    });
+    return { ch, ready };
+}
+function sbRemove(ch) {
+    try { if (ch) { const p = getSb().removeChannel(ch); if (p && p.catch) p.catch(() => {}); } } catch (err) {}
+}
+function sbSend(ch, payload) {
+    try { const p = ch.send({ type: 'broadcast', event: 'm', payload }); if (p && p.catch) p.catch(() => {}); } catch (err) {}
+}
+
+class SupaConn extends SbEmitter {
+    constructor(peer, remoteId, role) {
+        super();
+        this.peer = peer; this.peerId = remoteId; this.role = role;
+        this.open = false; this._closed = false;
+        this._ch = null; this._pending = null; this._timer = null; this._lastState = 0;
+    }
+    async _attach(pair) {
+        const { ch, ready } = sbOpenChannel('bunshi:c:' + pair, this.peer.id,
+            (p) => this._onMsg(p),
+            (e) => { if (e && e.key === this.peerId) this._remoteClosed(); });
+        this._ch = ch;
+        await ready;
+        try { await ch.track({ role: this.role }); } catch (err) {}
+    }
+    _onMsg(p) {
+        if (!p || p.f !== this.peerId || this._closed) return;
+        if (p.c === 'accept') { if (this.role === 'guest' && !this.open) { this.open = true; this.emit('open'); } return; }
+        if (p.c === 'bye') { this._remoteClosed(); return; }
+        if (this.open && 'd' in p) this.emit('data', p.d);
+    }
+    _raw(extra) { if (this._ch) sbSend(this._ch, Object.assign({ f: this.peer.id }, extra)); }
+    _flushState() {
+        clearTimeout(this._timer); this._timer = null;
+        if (this._pending) { const d = this._pending; this._pending = null; this._lastState = Date.now(); this._raw({ d }); }
+    }
+    send(d) {
+        if (!this.open || this._closed) return;
+        if (d && d.t === 'state') {
+            // 盤面は連続で何度も送られるので、最新のものだけを一定間隔で送る
+            this._pending = d;
+            if (!this._timer) this._timer = setTimeout(() => this._flushState(), Math.max(0, STATE_MIN_INTERVAL_MS - (Date.now() - this._lastState)));
+            return;
+        }
+        this._flushState(); // 順序を保つため、先に保留中の盤面を送る
+        this._raw({ d });
+    }
+    close() {
+        if (this._closed) return;
+        this._flushState();
+        this._closed = true; this.open = false;
+        this._raw({ c: 'bye' });
+        const ch = this._ch;
+        setTimeout(() => sbRemove(ch), 250);
+        this.peer._conns.delete(this);
+        this.emit('close');
+    }
+    _remoteClosed() {
+        if (this._closed) return;
+        this._closed = true; this.open = false;
+        clearTimeout(this._timer);
+        sbRemove(this._ch);
+        this.peer._conns.delete(this);
+        this.emit('close');
+    }
+}
+
+class SupaPeer extends SbEmitter {
+    constructor(id) {
+        super();
+        if (id && typeof id === 'object') id = undefined;
+        this.id = id || ('g' + sbRand(10));
+        this.destroyed = false;
+        this._conns = new Set();
+        this._inbox = null;
+        if (id) this._startHost(); else setTimeout(() => { if (!this.destroyed) this.emit('open', this.id); }, 0);
+    }
+    // ホスト: 受付チャンネルを開き、同じ部屋コードが使われていないか確認してから公開する
+    async _startHost() {
+        try {
+            const { ch, ready } = sbOpenChannel('bunshi:p:' + this.id, 'h' + sbRand(8), (m) => this._onInbox(m), null);
+            this._inbox = ch;
+            await ready;
+            await sbSleep(900); // 既存の参加者情報(presence)が届くのを待つ
+            if (this.destroyed) return;
+            if (Object.keys(ch.presenceState() || {}).length > 0) {
+                sbRemove(ch); this._inbox = null;
+                this.emit('error', { type: 'unavailable-id' });
+                return;
+            }
+            await ch.track({ role: 'host' });
+            if (!this.destroyed) this.emit('open', this.id);
+        } catch (err) {
+            this.emit('error', (err && err.type) ? err : { type: 'network' });
+        }
+    }
+    // ホスト: 参加リクエストを受けて専用チャンネルをつなぎ、承認を返す
+    _onInbox(m) {
+        if (!m || m.t !== 'connect' || typeof m.pair !== 'string' || typeof m.from !== 'string' || this.destroyed) return;
+        if (!/^[a-z0-9]{8,40}$/.test(m.pair) || !/^[A-Za-z0-9]{1,40}$/.test(m.from)) return;
+        const conn = new SupaConn(this, m.from, 'host');
+        this._conns.add(conn);
+        this.emit('connection', conn);
+        conn._attach(m.pair).then(() => {
+            if (conn._closed || this.destroyed) return;
+            conn._raw({ c: 'accept' });
+            conn.open = true;
+            conn.emit('open');
+        }).catch(() => conn._remoteClosed());
+    }
+    // ゲスト: 部屋(受付チャンネル)にホストがいるか確かめ、専用チャンネルを作って参加を申し込む
+    connect(to) {
+        const conn = new SupaConn(this, to, 'guest');
+        this._conns.add(conn);
+        this._startGuest(conn, to);
+        return conn;
+    }
+    async _startGuest(conn, hostId) {
+        let inbox = null;
+        try {
+            const o = sbOpenChannel('bunshi:p:' + hostId, 'v' + sbRand(8), null, null);
+            inbox = o.ch;
+            await o.ready;
+            let found = false;
+            for (let i = 0; i < 5 && !found; i++) {
+                await sbSleep(500);
+                found = Object.values(inbox.presenceState() || {}).some(list => (list || []).some(m => m && m.role === 'host'));
+            }
+            if (this.destroyed) { sbRemove(inbox); return; }
+            if (!found) { sbRemove(inbox); this._conns.delete(conn); this.emit('error', { type: 'peer-unavailable' }); return; }
+            const pair = sbRand(24);
+            await conn._attach(pair); // 先に自分の専用チャンネルを用意してから申し込む
+            sbSend(inbox, { t: 'connect', from: this.id, pair });
+            setTimeout(() => sbRemove(inbox), 2500);
+        } catch (err) {
+            sbRemove(inbox);
+            this.emit('error', (err && err.type) ? err : { type: 'network' });
+        }
+    }
+    destroy() {
+        if (this.destroyed) return;
+        this.destroyed = true;
+        [...this._conns].forEach(c => c.close());
+        sbRemove(this._inbox);
+    }
+    reconnect() {}
+}
+
+// =====================================================================
 // オンライン対戦 — 通信・ロビー・同期
 // =====================================================================
 const ONLINE_PREFIX = 'bunshi124-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // I, O, 0, 1 は紛らわしいので使わない
 const SIGNAL_TIMEOUT_MS = 12000;
 const CONNECT_TIMEOUT_MS = 15000;
-// 直接つながらない環境（ルーターの設定・学校の回線など）では、中継(TURN)経由で通信する。
-// 公開の無料中継(Open Relay)を使用。ゲームの操作データが中継を通るだけで、アカウント情報などは通りません。
-const PEER_OPTIONS = {
-    config: {
-        iceServers: [
-            { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302', 'stun:global.stun.twilio.com:3478'] },
-            { urls: 'stun:openrelay.metered.ca:80' },
-            { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
-            { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
-            { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
-        ],
-        iceCandidatePoolSize: 4
-    }
-};
 const NET_PING_MS = 3000;   // 生存確認の間隔
 const NET_IDLE_MS = 20000;  // これだけ何も届かなければ切断とみなす
 const GUEST_ACTIONS = ['draw-card', 'he-defense-use', 'he-defense-skip', 'pass', 'play-cards', 'declare-molq'];
@@ -2485,7 +2668,7 @@ function onPeerRuntimeError(err) {
 function openPeer(id) {
     return new Promise((resolve, reject) => {
         let settled = false, peer;
-        try { peer = id ? new Peer(id, PEER_OPTIONS) : new Peer(PEER_OPTIONS); } catch (err) { reject(err); return; }
+        try { peer = id ? new SupaPeer(id) : new SupaPeer(); } catch (err) { reject(err); return; }
         const timer = setTimeout(() => {
             if (settled) return;
             settled = true;
@@ -2539,7 +2722,7 @@ async function guestJoin(name, code) {
             try { peer.destroy(); } catch (err) {}
             reject(new Error(message));
         };
-        const timer = setTimeout(() => fail('接続がタイムアウトしました。ホストが部屋を開いたままか、コードが合っているか確認してください。それでもだめなら、ネットワークが端末どうしの通信を制限している可能性があります（別のWi-Fiやスマホ回線でお試しください）。'), CONNECT_TIMEOUT_MS);
+        const timer = setTimeout(() => fail('接続がタイムアウトしました。ホストが部屋を開いたままか、コードが合っているか確認してください。それでもだめなら、ネットワークが通信を制限している可能性があります（別のWi-Fiやスマホ回線でお試しください）。'), CONNECT_TIMEOUT_MS);
         peer.on('error', (err) => {
             if (done) return;
             if (err && err.type === 'peer-unavailable') fail('その部屋コードの部屋が見つかりません。コード（O と 0 などの間違い）と、ホストの部屋がまだ開いているかを確認してください。ホストの画面にロビーが出ていれば、もう一度お試しください。');
@@ -2595,7 +2778,7 @@ function describeNetError(err) {
     const type = err && err.type;
     if (type === 'unavailable-id') return '部屋を作れませんでした。もう一度お試しください。';
     if (['network', 'server-error', 'socket-error', 'socket-closed', 'timeout', 'browser-incompatible'].includes(type)) {
-        return '接続用サーバーにつながりません。通信環境（学校などのネットワーク制限）を確認してください。';
+        return '接続用サーバー（Supabase）につながりません。通信環境（学校・会社のネットワーク制限など）を確認してください。';
     }
     return `接続できませんでした${type ? `（${type}）` : ''}。もう一度お試しください。`;
 }
@@ -2740,8 +2923,8 @@ function closeOnlineDialog() {
 async function submitOnlineDialog() {
     if (olBusy) return;
     olError.textContent = '';
-    if (typeof window.Peer !== 'function') {
-        olError.textContent = 'オンライン通信の部品を読み込めませんでした。インターネット接続を確認して、ページを再読み込みしてください。';
+    if (!(window.supabase && typeof window.supabase.createClient === 'function')) {
+        olError.textContent = 'オンライン通信の部品（supabase-js）を読み込めませんでした。インターネット接続を確認して、ページを再読み込みしてください。学校・会社のネットワークでは cdn.jsdelivr.net が止められていることがあります。';
         return;
     }
     const name = cleanName(olName.value) || (olMode === 'create' ? 'ホスト' : 'ゲスト');
