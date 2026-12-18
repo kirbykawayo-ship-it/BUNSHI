@@ -2189,6 +2189,7 @@ class SbEmitter {
 function sbOpenChannel(topic, key, onBroadcast, onPresence) {
     const ch = getSb().channel(topic, { config: { broadcast: { self: false, ack: false }, presence: { key } } });
     if (onBroadcast) ch.on('broadcast', { event: 'm' }, (msg) => onBroadcast(msg && msg.payload));
+    ch.on('presence', { event: 'sync' }, () => {}); // presence を有効にするため常に購読
     if (onPresence) ch.on('presence', { event: 'leave' }, (e) => onPresence(e));
     const ready = new Promise((resolve, reject) => {
         let done = false;
@@ -2220,7 +2221,7 @@ class SupaConn extends SbEmitter {
             (e) => { if (e && e.key === this.peerId) this._remoteClosed(); });
         this._ch = ch;
         await ready;
-        try { await ch.track({ role: this.role }); } catch (err) {}
+        try { const p = ch.track({ role: this.role }); if (p && p.catch) p.catch(() => {}); } catch (err) {} // 離脱検知用。応答は待たない
     }
     _onMsg(p) {
         if (!p || p.f !== this.peerId || this._closed) return;
@@ -2287,7 +2288,7 @@ class SupaPeer extends SbEmitter {
                 this.emit('error', { type: 'unavailable-id' });
                 return;
             }
-            await ch.track({ role: 'host' });
+            try { const p = ch.track({ role: 'host' }); if (p && p.catch) p.catch(() => {}); } catch (err) {}
             if (!this.destroyed) this.emit('open', this.id);
         } catch (err) {
             this.emit('error', (err && err.type) ? err : { type: 'network' });
@@ -2297,6 +2298,9 @@ class SupaPeer extends SbEmitter {
     _onInbox(m) {
         if (!m || m.t !== 'connect' || typeof m.pair !== 'string' || typeof m.from !== 'string' || this.destroyed) return;
         if (!/^[a-z0-9]{8,40}$/.test(m.pair) || !/^[A-Za-z0-9]{1,40}$/.test(m.from)) return;
+        this._seenPairs = this._seenPairs || new Set();
+        if (this._seenPairs.has(m.pair)) return; // 申し込みの再送は無視
+        this._seenPairs.add(m.pair);
         const conn = new SupaConn(this, m.from, 'host');
         this._conns.add(conn);
         this.emit('connection', conn);
@@ -2320,17 +2324,24 @@ class SupaPeer extends SbEmitter {
             const o = sbOpenChannel('bunshi:p:' + hostId, 'v' + sbRand(8), null, null);
             inbox = o.ch;
             await o.ready;
-            let found = false;
-            for (let i = 0; i < 5 && !found; i++) {
-                await sbSleep(500);
-                found = Object.values(inbox.presenceState() || {}).some(list => (list || []).some(m => m && m.role === 'host'));
-            }
             if (this.destroyed) { sbRemove(inbox); return; }
-            if (!found) { sbRemove(inbox); this._conns.delete(conn); this.emit('error', { type: 'peer-unavailable' }); return; }
             const pair = sbRand(24);
             await conn._attach(pair); // 先に自分の専用チャンネルを用意してから申し込む
-            sbSend(inbox, { t: 'connect', from: this.id, pair });
-            setTimeout(() => sbRemove(inbox), 2500);
+            // 申し込みを送り、ホストの承認(accept)が来るまで数回やり直す。返事がなければ「部屋が見つからない」。
+            const started = Date.now();
+            const tick = () => {
+                if (conn.open || conn._closed || this.destroyed) { sbRemove(inbox); return; }
+                if (Date.now() - started > 7000) {
+                    sbRemove(inbox);
+                    this._conns.delete(conn);
+                    conn._remoteClosed();
+                    this.emit('error', { type: 'peer-unavailable' });
+                    return;
+                }
+                sbSend(inbox, { t: 'connect', from: this.id, pair });
+                setTimeout(tick, 1500);
+            };
+            tick();
         } catch (err) {
             sbRemove(inbox);
             this.emit('error', (err && err.type) ? err : { type: 'network' });
