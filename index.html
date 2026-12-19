@@ -127,6 +127,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 .st-btn.primary{background:#0284c7;border-color:#38bdf8}
 .st-btn.add{background:#7c3aed;border-color:#c4b5fd}
 .title-settings-btn{display:block;width:100%;margin:0 0 10px;min-height:46px;border-radius:12px;border:1px solid #38bdf8;background:rgba(2,132,199,.25);color:#e0f2fe;font-weight:900;font-size:16px;cursor:pointer;touch-action:manipulation}
+.yk-open-btn{min-height:30px;padding:2px 12px;border-radius:999px;border:1px solid #fbbf24;background:rgba(251,191,36,.16);color:#fde68a;font-weight:900;font-size:13px;cursor:pointer;touch-action:manipulation;white-space:nowrap}
+.yk-prog{font-size:12px;color:#94a3b8;margin-left:6px}
+.yk-done{color:#6ee7b7;font-weight:900}
 .ol-cfg{margin:8px 0;padding:8px 10px;border-radius:10px;background:rgba(15,23,42,.6);border:1px solid rgba(255,255,255,.12);font-size:13px;color:#cbd5e1;line-height:1.5}
 </style>
 <style id="bunshi-online-style">
@@ -752,6 +755,7 @@ function scheduleGameTimeout(callback, delay) {
 function returnToTitleNow(notice) {
     try { closeReturnConfirm(); } catch (err) {}
     try { netShutdown(); } catch (err) {}
+    try { closeYakuPanel(); net.gameCfg = null; } catch (err) {}
     try { applyCustomMolecules(settings.customMolecules); __lastMolsJson = ''; } catch (err) {} // ゲストで入れ替わった分子を自分の設定に戻す
     // プレイ中の再描画やCPU処理に影響されない、最優先のタイトル復帰。
     // 先に世代を進め、すでに走っているアニメーション/CPU遅延のコールバックを無効化する。
@@ -2052,6 +2056,7 @@ function render() {
                         <span class="text-white tracking-[0.12em] font-black text-lg">BUNSHI</span>
                         <span class="text-xs md:text-sm opacity-80 bg-white/10 px-2 py-1 rounded-full">R ${state.round}/${MAX_ROUNDS}</span>
                         <span class="text-xs md:text-sm opacity-80 bg-white/10 px-2 py-1 rounded-full">${difficultyLabel}</span>
+                        <button type="button" data-action="open-yaku" class="yk-open-btn">📖 役・反応</button>
                         <span id="reset-button-anchor" class="text-xs md:text-sm bg-white/5 text-slate-300 border border-white/10 px-3 py-1 rounded-full whitespace-nowrap" style="visibility:hidden; pointer-events:none;">スタートに戻る</span>
                     </div>
                     <div class="phase-badge fixed-turn-status bg-cyan-400/12 text-cyan-200 border border-cyan-300/20 text-xs md:text-sm" role="status"><span class="turn-main-line">${turnSummaryText}</span></div>
@@ -2744,6 +2749,7 @@ function buildViewFor(seat) {
         roundScores: rot(state.roundScores),
         roundBonus: rot(state.roundBonus || [0, 0, 0, 0]),
         mols: settings.customMolecules,
+        gcfg: { r: !!settings.useReaction, y: activeYakuList().map(y => ({ id: y.id, label: y.label, pts: y.pts, set: y.set, count: y.count || y.set.length, text: y.text, custom: !!y.custom })) },
         yakuLog: rot(state.yakuLog || [[], [], [], []]),
         moleculeLog: rot(state.moleculeLog || [[], [], [], []]),
         deckCount: state.deck.length,
@@ -2770,8 +2776,27 @@ function sendStateTo(seat) {
 
 // ---------- ゲスト側: 盤面の受信 ----------
 let __lastMolsJson = '';
+function sanitizeGameCfg(g) {
+    const out = { r: true, y: [] };
+    if (!g || typeof g !== 'object') return out;
+    out.r = g.r !== false;
+    if (Array.isArray(g.y)) g.y.slice(0, 40).forEach(y => {
+        if (!y || typeof y.label !== 'string' || !Array.isArray(y.set)) return;
+        const set = y.set.filter(x => typeof x === 'string').slice(0, 40).map(x => x.slice(0, 20));
+        if (!set.length) return;
+        out.y.push({ id: String(y.id).slice(0, 40), label: y.label.slice(0, 12), pts: Math.max(0, Math.min(99, parseInt(y.pts, 10) || 0)),
+            set, count: Math.max(1, Math.min(set.length, parseInt(y.count, 10) || set.length)), text: String(y.text || '').slice(0, 80), custom: !!y.custom });
+    });
+    return out;
+}
+// いま遊んでいる部屋の「役・反応」設定（ゲストはホストの設定を受け取って使う）
+function currentGameCfg() {
+    if (isGuest() && net.gameCfg) return net.gameCfg;
+    return { r: !!settings.useReaction, y: activeYakuList().map(y => ({ id: y.id, label: y.label, pts: y.pts, set: y.set, count: y.count || y.set.length, text: y.text, custom: !!y.custom })) };
+}
 function applyHostState(v) {
     if (!v || !Array.isArray(v.players) || v.players.length !== 4) return;
+    if (v.gcfg) net.gameCfg = sanitizeGameCfg(v.gcfg);
     if (Array.isArray(v.mols)) {
         const j = JSON.stringify(v.mols);
         if (j !== __lastMolsJson) { __lastMolsJson = j; applyCustomMolecules(sanitizeMolList(v.mols)); }
@@ -2789,7 +2814,7 @@ function applyHostState(v) {
         roundScores: v.roundScores,
         roundBonus: v.roundBonus || [0, 0, 0, 0],
         yakuLog: v.yakuLog || [[], [], [], []],
-        moleculeLog: v.moleculeLog || [[], [], [], []],
+        moleculeLog: Array.isArray(v.moleculeLog) && v.moleculeLog.length === 4 ? v.moleculeLog.map(a => Array.isArray(a) ? a.filter(x => typeof x === 'string').slice(0, 60) : []) : [[], [], [], []],
         deck: new Array(Math.max(0, v.deckCount | 0)).fill(0),
         players: v.players,
         turn: v.turn,
@@ -3221,6 +3246,7 @@ function copyInviteLink() {
 
 // true を返したら、通常のクリック処理は行わない
 function handleOnlineAction(action, btn) {
+    if (action === 'open-yaku') { openYakuPanel(); return true; }
     if (action === 'open-settings') {
         if (state.gameState === 'TITLE' || (isHost() && state.gameState === 'LOBBY')) openSettingsDialog();
         return true;
@@ -3242,6 +3268,61 @@ function handleOnlineAction(action, btn) {
         if (HOST_ONLY_ACTIONS.includes(action)) return true;
     }
     return false;
+}
+
+// ---------- ゲーム中に見られる「役・反応」一覧（ゲストにもホストの設定を表示） ----------
+let ykOverlay = null, ykTimer = null;
+function openYakuPanel() {
+    if (!ykOverlay) {
+        ykOverlay = document.createElement('div');
+        ykOverlay.className = 'st-overlay';
+        document.body.appendChild(ykOverlay);
+        ykOverlay.addEventListener('click', (e) => { if (e.target === ykOverlay || e.target.closest('[data-yk="close"]')) closeYakuPanel(); });
+    }
+    renderYakuPanel();
+    ykOverlay.classList.add('is-open');
+    clearInterval(ykTimer);
+    ykTimer = setInterval(() => { if (ykOverlay.classList.contains('is-open')) renderYakuPanel(); }, 1000); // 盤面の進行に合わせて更新
+}
+function closeYakuPanel() {
+    if (ykOverlay) ykOverlay.classList.remove('is-open');
+    clearInterval(ykTimer); ykTimer = null;
+}
+function renderYakuPanel() {
+    if (!ykOverlay) return;
+    const cfg = currentGameCfg();
+    const myLog = (state.moleculeLog && state.moleculeLog[0]) || [];
+    const myDone = ((state.yakuLog && state.yakuLog[0]) || []).filter(e => e.kind === '役').map(e => e.id);
+    const yakuRows = cfg.y.length ? cfg.y.map(y => {
+        const have = y.set.filter(f => myLog.includes(f)).length;
+        const need = y.count;
+        const done = myDone.includes(y.id);
+        return `<div class="yk-row is-yaku" style="flex-wrap:wrap">
+            <b>${done ? '✅' : '👑'} ${esc(y.label)}${y.custom ? ' <small>(自作)</small>' : ''}<span class="yk-prog ${done ? 'yk-done' : ''}">${done ? '達成！' : Math.min(have, need) + '/' + need}</span></b>
+            <em>+${y.pts}</em>
+            <div class="st-chips" style="width:100%">${y.set.map(f => `<span class="st-chip sm ${myLog.includes(f) ? 'is-on' : ''}" style="cursor:default;min-height:26px">${esc(f)}</span>`).join('')}</div>
+            <i style="width:100%;text-align:left">${esc(y.text)}</i>
+        </div>`;
+    }).join('') : '<p class="yk-note">この部屋では役は使いません。</p>';
+    const reactRows = cfg.r
+        ? REACTION_RULES.map(r => `<div class="yk-row"><b>${esc(r.label)}</b><i>${esc(r.from.join('・'))} → ${esc(r.to.join('・'))}</i><em>+${r.pts}</em></div>`).join('')
+        : '<p class="yk-note">この部屋では反応ボーナスは使いません。</p>';
+    const customMols = MOLECULES.filter(m => m.custom);
+    const molRows = customMols.length ? customMols.map(m => `<div class="yk-row"><b>✏️ ${esc(m.name)}</b><i>${esc(Object.entries(m.req).map(([e, n]) => e + '×' + n).join(' + '))}</i></div>`).join('') : '';
+    const players = [0, 1, 2, 3].sort((a, b) => pNum(a) - pNum(b)).map(i => {
+        const who = `P${pNum(i)}${i === 0 ? '（あなた）' : (isOnline() ? '（' + esc(seatName(i)) + '）' : '')}`;
+        const sum = yakuSummaryHTML(i);
+        return sum ? `<div style="margin-bottom:6px;font-weight:800">${who}${sum}</div>` : '';
+    }).join('');
+    ykOverlay.innerHTML = `<div class="st-panel" role="dialog" aria-label="役と反応">
+        <div class="st-head">📖 役・反応 <small style="font-size:13px;color:#94a3b8">第${state.round}回戦／${isOnline() ? 'この部屋（ホスト）の設定' : 'この対戦の設定'}</small></div>
+        <div class="st-sub">役は「そのラウンドで自分が出した分子」で数えます（光っている分子は出した分）。反応は、場の直前の分子につなげて出すとボーナスです。</div>
+        <div class="st-sec"><h3>今ラウンドの獲得ボーナス</h3>${players || '<p class="yk-note">まだ誰も獲得していません。</p>'}</div>
+        <div class="st-sec"><h3>👑 役（あなたの進み具合）</h3><div class="yk-grid">${yakuRows}</div></div>
+        <div class="st-sec"><h3>⚡ 反応ボーナス</h3><div class="yk-grid">${reactRows}</div></div>
+        ${molRows ? `<div class="st-sec"><h3>✏️ 自作の分子</h3><div class="yk-grid">${molRows}</div></div>` : ''}
+        <div class="st-actions"><button type="button" class="st-btn primary" data-yk="close">閉じる</button></div>
+    </div>`;
 }
 
 // ---------- ゲーム設定ダイアログ（#app の外に作るので、再描画で消えない） ----------
