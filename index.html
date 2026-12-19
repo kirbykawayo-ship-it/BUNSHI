@@ -262,6 +262,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     <div id="online-dialog-title">オンライン対戦</div>
     <div id="online-dialog-hint"></div>
     <label class="ol-field"><span>なまえ（8文字まで）</span><input id="online-name" type="text" maxlength="8" autocomplete="off" placeholder="例: たろう"></label>
+    <label class="ol-field" id="online-roomname-field"><span>部屋名（12文字まで・省略できます）</span><input id="online-roomname" type="text" maxlength="12" autocomplete="off" placeholder="例: 理科室の部屋"></label>
     <label class="ol-field" id="online-code-field"><span>部屋コード</span><input id="online-code" type="text" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7M2Q"></label>
     <label class="ol-check" id="online-public-field"><input id="online-public" type="checkbox" checked><span>部屋一覧に公開する（ほかの人が一覧から入れます）</span></label>
     <div id="online-rooms" style="display:none"><div class="ol-rooms-head">公開中の部屋</div><div id="online-rooms-list" class="ol-rooms-list"></div></div>
@@ -733,6 +734,7 @@ const net = {
     mySeat: 0,         // 実際の座席番号（0〜3）
     code: '',
     name: '',
+    roomName: '',
     seats: defaultSeats(), // 実座席の情報 { kind: 'human'|'cpu'|'empty', name }
     lastSeen: {},      // host: 座席 -> 最後にメッセージを受け取った時刻
     hostSeen: 0        // guest: ホストから最後にメッセージが届いた時刻
@@ -2751,6 +2753,9 @@ function genCode() {
     for (let i = 0; i < 5; i++) c += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
     return c;
 }
+function cleanRoomName(n) {
+    return String(n == null ? '' : n).replace(/[\u0000-\u001f<>&"'`]/g, '').trim().slice(0, 12);
+}
 function cleanName(n) {
     return String(n == null ? '' : n).replace(/[\u0000-\u001f<>&"'`]/g, '').trim().slice(0, 8);
 }
@@ -2922,6 +2927,7 @@ function onHostData(m) {
             net.mySeat = Math.min(3, Math.max(0, m.seat | 0));
             break;
         case 'lobby':
+            net.roomName = cleanRoomName(m.rn);
             if (Array.isArray(m.seats) && m.seats.length === 4) net.seats = m.seats;
             if (m.difficulty) state = { ...state, difficulty: m.difficulty };
             if (m.cfg && typeof m.cfg === 'object') {
@@ -3029,7 +3035,7 @@ function onGuestData(seat, m) {
 }
 
 function lobbyPayload() {
-    return { t: 'lobby', seats: net.seats.map(s => ({ kind: s.kind, name: s.name || '' })), difficulty: state.difficulty, cfg: settingsSummary() };
+    return { t: 'lobby', rn: net.roomName || '', seats: net.seats.map(s => ({ kind: s.kind, name: s.name || '' })), difficulty: state.difficulty, cfg: settingsSummary() };
 }
 function broadcastLobby() { netBroadcast(lobbyPayload()); }
 
@@ -3124,8 +3130,8 @@ function publishRoom() {
 }
 function updatePublishedRoom(force) {
     if (!roomPub || !isHost()) return;
-    const info = { room: true, code: net.code, name: net.name, n: net.seats.filter(s => s.kind === 'human').length, open: state.gameState === 'LOBBY' };
-    const key = JSON.stringify([info.n, info.open, info.name]);
+    const info = { room: true, code: net.code, name: net.name, rn: net.roomName || '', n: net.seats.filter(s => s.kind === 'human').length, open: state.gameState === 'LOBBY' };
+    const key = JSON.stringify([info.n, info.open, info.name, info.rn]);
     if (!force && key === roomPub.last) return;
     roomPub.last = key;
     try { roomPub.ch.track(info); } catch (err) {}
@@ -3148,7 +3154,7 @@ function renderRoomList(rooms) {
     if (rooms === null) { box.innerHTML = '<div class="ol-rooms-empty">一覧を取得できませんでした。部屋コードを入力して入ってください。</div>'; return; }
     if (rooms === undefined) { box.innerHTML = '<div class="ol-rooms-empty">読み込み中…</div>'; return; }
     const open = rooms.filter(r => r.open && r.n < 4).sort((a, b) => b.n - a.n);
-    box.innerHTML = open.length ? open.map(r => `<div class="ol-room"><div><b>${esc(r.name)}の部屋</b><small>${r.n}/4人 ・ コード ${esc(r.code)}</small></div><button type="button" data-room="${esc(r.code)}">入る</button></div>`).join('')
+    box.innerHTML = open.length ? open.map(r => `<div class="ol-room"><div><b>${esc(r.rn || (r.name + 'の部屋'))}</b><small>${r.rn ? 'ホスト: ' + esc(r.name) + ' ・ ' : ''}${r.n}/4人 ・ コード ${esc(r.code)}</small></div><button type="button" data-room="${esc(r.code)}">入る</button></div>`).join('')
         : '<div class="ol-rooms-empty">いま公開中の部屋はありません。部屋をつくって、友だちを待ちましょう。</div>';
 }
 function startRoomWatch() {
@@ -3161,7 +3167,7 @@ function startRoomWatch() {
             const seen = new Map();
             Object.values(ch.presenceState() || {}).forEach(arr => (arr || []).forEach(m => {
                 if (!m || !m.room || !/^[A-Z0-9]{5}$/.test(String(m.code))) return;
-                seen.set(m.code, { code: m.code, name: cleanName(m.name) || 'ホスト', n: Math.max(1, Math.min(4, (m.n | 0) || 1)), open: !!m.open });
+                seen.set(m.code, { code: m.code, name: cleanName(m.name) || 'ホスト', rn: cleanRoomName(m.rn), n: Math.max(1, Math.min(4, (m.n | 0) || 1)), open: !!m.open });
             }));
             renderRoomList([...seen.values()]);
         });
@@ -3169,7 +3175,7 @@ function startRoomWatch() {
     } catch (err) { renderRoomList(null); }
 }
 
-async function hostCreateRoom(name, isPublic = true) {
+async function hostCreateRoom(name, isPublic = true, roomName = '') {
     let peer = null, code = '';
     for (let i = 0; i < 6 && !peer; i++) {
         code = genCode();
@@ -3181,6 +3187,7 @@ async function hostCreateRoom(name, isPublic = true) {
     net.peer = peer;
     net.code = code;
     net.name = name;
+    net.roomName = cleanRoomName(roomName);
     net.mySeat = 0;
     net.conns = {};
     net.hostConn = null;
@@ -3310,7 +3317,7 @@ function renderLobbyHTML() {
             <div class="ol-kicker">ONLINE MATCH</div>
             <div class="ol-heading">オンライン対戦ロビー</div>
             <div class="ol-code-box">
-                <div><div class="ol-code-label">部屋コード</div><div class="ol-code">${esc(net.code)}</div></div>
+                <div><div class="ol-code-label">部屋コード</div><div class="ol-code">${esc(net.code)}</div>${net.roomName ? `<div class="ol-code-label" style="margin-top:6px">${esc(net.roomName)}</div>` : ''}</div>
                 ${host ? `<button type="button" class="ol-btn ol-btn-primary" data-action="online-copy">招待リンクをコピー</button>` : ''}
             </div>
             <div class="ol-seats">${seatsHTML}</div>
@@ -3609,6 +3616,9 @@ function openOnlineDialog(mode, presetCode) {
     olCodeField.style.display = mode === 'join' ? '' : 'none';
     const pubField = document.getElementById('online-public-field'), roomsBox = document.getElementById('online-rooms');
     if (pubField) pubField.style.display = mode === 'create' ? '' : 'none';
+    const rnField = document.getElementById('online-roomname-field'), rnInput = document.getElementById('online-roomname');
+    if (rnField) rnField.style.display = mode === 'create' ? '' : 'none';
+    if (rnInput) { try { rnInput.value = localStorage.getItem('bunshi-online-roomname') || ''; } catch (err) { rnInput.value = ''; } }
     if (roomsBox) roomsBox.style.display = mode === 'join' ? '' : 'none';
     if (mode === 'join') { if (window.supabase && window.supabase.createClient) startRoomWatch(); else renderRoomList(null); } else stopRoomWatch();
     olHint.textContent = mode === 'create'
@@ -3647,7 +3657,7 @@ async function submitOnlineDialog() {
     olOk.disabled = true;
     olOk.textContent = '接続中…';
     try {
-        if (olMode === 'create') await hostCreateRoom(name, !document.getElementById('online-public') || document.getElementById('online-public').checked);
+        if (olMode === 'create') { const rn = cleanRoomName((document.getElementById('online-roomname') || {}).value); try { localStorage.setItem('bunshi-online-roomname', rn); } catch (err) {} await hostCreateRoom(name, !document.getElementById('online-public') || document.getElementById('online-public').checked, rn); }
         else await guestJoin(name, code);
         closeOnlineDialog();
         try { history.replaceState(null, '', location.href.split('#')[0]); } catch (err) {}
