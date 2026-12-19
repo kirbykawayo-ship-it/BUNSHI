@@ -189,6 +189,31 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
 .ol-toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:2147483647;max-width:min(92vw,520px);padding:12px 18px;border-radius:14px;background:rgba(15,23,42,.96);border:1px solid rgba(103,232,249,.6);color:#fff;font-weight:800;font-size:14px;line-height:1.5;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.5);pointer-events:none}
 </style>
+<style id="bunshi-account-style">
+.bs-acc{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin:0 0 10px}
+.bs-acc button{min-height:40px;padding:6px 14px;border-radius:12px;font-weight:800;font-size:13px;color:#e0f2fe;background:rgba(30,41,59,.85);border:1px solid rgba(148,163,184,.5);touch-action:manipulation}
+.bs-acc button.bs-g{background:#fff;color:#1f2937;border-color:#fff}
+.bs-acc button.bs-g small{margin-left:6px;font-size:10.5px;font-weight:700;color:#64748b}
+.bs-user{font-size:13px;font-weight:800;color:#a5f3fc;padding:0 4px}
+.bs-msg{flex:1 1 100%;text-align:center;font-size:11.5px;color:#fda4af}
+.bs-overlay{position:fixed;inset:0;z-index:1600;display:none;align-items:center;justify-content:center;padding:44px 12px 12px;background:rgba(2,6,23,.78)}
+.bs-overlay.is-open{display:flex}
+.bs-panel{width:min(100%,640px);max-height:calc(100dvh - 58px);display:flex;flex-direction:column;border-radius:20px;border:1px solid rgba(103,232,249,.4);background:#0f172a;color:#fff;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.55)}
+.bs-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 8px;font-size:19px;font-weight:900}
+.bs-head button{min-width:44px;min-height:40px;padding:6px 14px;border-radius:12px;font-weight:900;color:#e2e8f0;background:#334155;border:1px solid #64748b}
+.bs-body{overflow:auto;padding:0 16px 14px}
+.bs-sync{font-size:12px;color:#94a3b8;margin:0 0 10px}
+.bs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-bottom:14px}
+.bs-stat{padding:8px 10px;border-radius:12px;background:#16223a;border:1px solid rgba(148,163,184,.2)}
+.bs-stat b{display:block;font-size:20px;color:#fde68a}.bs-stat small{font-size:11px;color:#94a3b8}
+.bs-sec{margin:4px 0 6px;font-size:13px;font-weight:900;color:#a5f3fc}
+.bs-badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+.bs-badge{display:flex;gap:8px;align-items:center;padding:8px 10px;border-radius:12px;background:#16223a;border:1px solid rgba(148,163,184,.2)}
+.bs-badge i{font-style:normal;font-size:24px;flex:0 0 auto}
+.bs-badge b{display:block;font-size:13px}.bs-badge small{font-size:11px;color:#94a3b8}
+.bs-badge.is-locked{opacity:.45;filter:grayscale(1)}
+.bs-badge.is-got{border-color:rgba(250,204,21,.6);background:#2a2410}
+</style>
 <style id="bunshi-rooms-style">
 .ol-check{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:13px;font-weight:700;color:#cbd5e1;cursor:pointer}
 .ol-check input{width:18px;height:18px;accent-color:#22d3ee;flex:0 0 auto}
@@ -1885,6 +1910,7 @@ function render() {
                 </div>
 
                 <div class="title-start-zone">
+                    ${accountBarHTML()}
                     <button type="button" data-action="open-settings" class="title-settings-btn">⚙ ゲーム設定（使う原子・反応・役）</button>
                     <div class="title-start-label">難易度を選んでスタート</div>
                     <div class="title-start-buttons">
@@ -2397,6 +2423,9 @@ document.addEventListener('click', (e) => {
         return;
     }
 
+    if (action === 'login-google') { loginGoogle(); return; }
+    if (action === 'logout') { logoutAccount(); return; }
+    if (action === 'open-stats') { openStatsDialog(); return; }
     // 「作った分子」の表の開閉（自分の画面だけの操作。ゲストもいつでも使える）
     if (action === 'toggle-mol-table' || action === 'close-mol-table') {
         updateState({ showMolTable: action === 'toggle-mol-table' ? !state.showMolTable : false });
@@ -2540,7 +2569,7 @@ function getSb() {
     if (!__sbClient) {
         if (!(window.supabase && typeof window.supabase.createClient === 'function')) throw { type: 'lib' };
         __sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
-            auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+            auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce', storageKey: 'bunshi-auth-v1' },
             realtime: { params: { eventsPerSecond: 40 } }
         });
     }
@@ -3628,6 +3657,7 @@ function openOnlineDialog(mode, presetCode) {
     olOk.disabled = false;
     olError.textContent = '';
     try { olName.value = localStorage.getItem('bunshi-online-name') || ''; } catch (err) { olName.value = ''; }
+    if (!olName.value && typeof authUser !== 'undefined' && authUser) olName.value = authName(authUser);
     olCode.value = presetCode || '';
     olOverlay.classList.add('is-open');
     olOverlay.setAttribute('aria-hidden', 'false');
@@ -3743,8 +3773,194 @@ function renderMolTableHTML() {
     };
 })();
 
+// =====================================================================
+// 成績・実績（この端末に保存。Googleでログインすると、クラウドにも保存して端末をまたいで引き継げる）
+// =====================================================================
+const STATS_KEY = 'bunshi-stats-v1';
+const STATS_COUNTERS = ['games', 'wins', 'rounds', 'roundWins', 'online', 'molecules', 'reactions', 'yaku'];
+function emptyStats() { return { v: 1, games: 0, wins: 0, rounds: 0, roundWins: 0, online: 0, molecules: 0, reactions: 0, yaku: 0, points: 0, mol: {}, yk: {} }; }
+function sanitizeStats(raw) {
+    const s = emptyStats();
+    if (!raw || typeof raw !== 'object') return s;
+    STATS_COUNTERS.forEach(k => { const n = Number(raw[k]); s[k] = Number.isFinite(n) ? Math.max(0, Math.min(1e7, Math.floor(n))) : 0; });
+    const pn = Number(raw.points); s.points = Number.isFinite(pn) ? Math.max(-1e7, Math.min(1e7, Math.round(pn))) : 0;
+    ['mol', 'yk'].forEach(k => {
+        if (!raw[k] || typeof raw[k] !== 'object') return;
+        Object.keys(raw[k]).slice(0, 300).forEach(key => {
+            const n = Number(raw[k][key]);
+            if (Number.isFinite(n) && n > 0) s[k][String(key).replace(/[<>&"'`]/g, '').slice(0, 40)] = Math.min(1e6, Math.floor(n));
+        });
+    });
+    return s;
+}
+function mergeStats(a, b) {
+    const out = emptyStats();
+    STATS_COUNTERS.forEach(k => { out[k] = Math.max(a[k], b[k]); });
+    out.points = a.games >= b.games ? a.points : b.points;
+    ['mol', 'yk'].forEach(k => { new Set([...Object.keys(a[k]), ...Object.keys(b[k])]).forEach(key => { out[k][key] = Math.max(a[k][key] || 0, b[k][key] || 0); }); });
+    return out;
+}
+let statsData = (() => { try { return sanitizeStats(JSON.parse(localStorage.getItem(STATS_KEY))); } catch (err) { return emptyStats(); } })();
+function saveStatsLocal() { try { localStorage.setItem(STATS_KEY, JSON.stringify(statsData)); } catch (err) {} }
+function recordRoundStats() {
+    const s = statsData;
+    s.rounds++;
+    if (state.roundWinner === 0) s.roundWins++;
+    const rs = (state.roundScores || [])[0];
+    if (Number.isFinite(rs)) s.points += rs;
+    const formulas = new Set(MOLECULES.map(m => getMoleculeFormula(m.name)));
+    ((state.moleculeLog || [])[0] || []).forEach(f => { s.mol[f] = (s.mol[f] || 0) + 1; if (formulas.has(f)) s.molecules++; });
+    ((state.yakuLog || [])[0] || []).forEach(e => {
+        if (!e) return;
+        if (e.kind === '役') s.yaku++; else s.reactions++;
+        const key = String(e.label || '').slice(0, 40);
+        if (key) s.yk[key] = (s.yk[key] || 0) + 1;
+    });
+    if (state.round >= MAX_ROUNDS) {
+        s.games++;
+        if (isOnline()) s.online++;
+        const max = Math.max(...state.scores);
+        if (state.scores[0] === max) s.wins++;
+    }
+    saveStatsLocal();
+    schedulePushStats();
+}
+// ラウンド終了を検知して1回だけ記録（ホスト・ゲスト・一人用で共通）
+(function watchRoundEnd() {
+    let locked = false;
+    const orig = render;
+    render = function () {
+        const r = orig.apply(this, arguments);
+        try {
+            if (state.gameState === 'PLAYING' && state.roundWinner !== null) {
+                if (!locked) { locked = true; recordRoundStats(); }
+            } else if (state.roundWinner === null) locked = false;
+        } catch (err) { console.error(err); }
+        return r;
+    };
+})();
+const BADGES = [
+    { id: 'first', icon: '🌱', name: 'はじめの一歩', text: '1ラウンド遊ぶ', ok: s => s.rounds >= 1 },
+    { id: 'win1', icon: '🎉', name: 'はじめての勝利', text: 'ラウンドで上がる', ok: s => s.roundWins >= 1 },
+    { id: 'win10', icon: '🔥', name: '上がり上手', text: 'ラウンドで10回上がる', ok: s => s.roundWins >= 10 },
+    { id: 'champ1', icon: '🏆', name: '総合優勝', text: '総合優勝を1回', ok: s => s.wins >= 1 },
+    { id: 'champ5', icon: '👑', name: '常勝プレイヤー', text: '総合優勝を5回', ok: s => s.wins >= 5 },
+    { id: 'games10', icon: '🎮', name: '常連さん', text: '10ゲーム遊ぶ', ok: s => s.games >= 10 },
+    { id: 'mol10', icon: '🧪', name: '分子コレクター', text: '10種類の分子を作る', ok: s => Object.keys(s.mol).filter(k => !SPECIAL_ELEMENTS.includes(k)).length >= 10 },
+    { id: 'mol20', icon: '🔬', name: '分子博士', text: '20種類の分子を作る', ok: s => Object.keys(s.mol).filter(k => !SPECIAL_ELEMENTS.includes(k)).length >= 20 },
+    { id: 'molall', icon: '🧬', name: '分子マスター', text: 'すべての分子を作る', ok: s => MOLECULES.filter(m => !m.custom).every(m => s.mol[getMoleculeFormula(m.name)] > 0) },
+    { id: 'react10', icon: '⚡', name: '反応マスター', text: '反応ボーナスを10回', ok: s => s.reactions >= 10 },
+    { id: 'yaku1', icon: '🎴', name: '役、成立！', text: '役を1回達成する', ok: s => s.yaku >= 1 },
+    { id: 'yaku10', icon: '🎖️', name: '役満の達人', text: '役を10回達成する', ok: s => s.yaku >= 10 },
+    { id: 'noble', icon: '🌌', name: '希ガスコンプリート', text: 'He・Ne・Ar を全部出す', ok: s => ['He', 'Ne', 'Ar'].every(e => s.mol[e] > 0) },
+    { id: 'online1', icon: '🌐', name: 'ネット対戦デビュー', text: 'オンラインで1ゲーム遊ぶ', ok: s => s.online >= 1 }
+];
+// ---------- ログイン（任意。しなくても遊べる） ----------
+let authUser = null, authMsg = '', cloudMsg = '';
+function authName(u) {
+    const m = (u && u.user_metadata) || {};
+    return cleanName(m.name || m.full_name || (u && u.email ? String(u.email).split('@')[0] : ''));
+}
+function accountBarHTML() {
+    const msg = authMsg ? `<div class="bs-msg">${esc(authMsg)}</div>` : '';
+    if (authUser) return `<div class="bs-acc"><span class="bs-user">👤 ${esc(authName(authUser) || 'ログイン中')}</span><button type="button" data-action="open-stats">📊 成績・実績</button><button type="button" data-action="logout">ログアウト</button>${msg}</div>`;
+    return `<div class="bs-acc"><button type="button" data-action="login-google" class="bs-g">Googleでログイン<small>しなくても遊べます</small></button><button type="button" data-action="open-stats">📊 成績・実績</button>${msg}</div>`;
+}
+function refreshTitleIfNeeded() { if (state.gameState === 'TITLE') render(); }
+function setAuthUser(u) {
+    const changed = (authUser && authUser.id) !== (u && u.id);
+    authUser = u || null;
+    if (!changed) return;
+    if (authUser) { authMsg = ''; setTimeout(syncStatsFromCloud, 0); }
+    refreshTitleIfNeeded();
+    refreshStatsDialog();
+}
+function initAuth() {
+    try {
+        if (!(window.supabase && typeof window.supabase.createClient === 'function')) return;
+        const sb = getSb();
+        if (!sb.auth) return;
+        sb.auth.onAuthStateChange((ev, session) => { setTimeout(() => setAuthUser(session ? session.user : null), 0); });
+        sb.auth.getSession().then(r => setAuthUser(r && r.data && r.data.session ? r.data.session.user : null)).catch(() => {});
+    } catch (err) {}
+}
+async function loginGoogle() {
+    authMsg = '';
+    if (!/^https?:$/.test(location.protocol)) { authMsg = 'ログインは、公開されたページ（https）で開いたときだけ使えます。'; refreshTitleIfNeeded(); return; }
+    try {
+        const { error } = await getSb().auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
+        if (error) throw error;
+    } catch (err) {
+        authMsg = 'ログインを始められませんでした。インターネット接続と、Supabase 側の Google ログイン設定を確認してください。';
+        refreshTitleIfNeeded();
+    }
+}
+async function logoutAccount() {
+    try { await getSb().auth.signOut(); } catch (err) {}
+    authUser = null; cloudMsg = '';
+    refreshTitleIfNeeded(); refreshStatsDialog();
+}
+let pushTimer = null;
+function schedulePushStats() {
+    if (!authUser) return;
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(() => { pushStatsToCloud(); }, 1500);
+}
+async function pushStatsToCloud() {
+    if (!authUser) return;
+    try {
+        const { error } = await getSb().from('bunshi_profiles').upsert({ user_id: authUser.id, name: authName(authUser), stats: statsData, updated_at: new Date().toISOString() });
+        if (error) throw error;
+        cloudMsg = 'クラウドに保存しました';
+    } catch (err) { cloudMsg = 'クラウドに保存できませんでした（Supabase にテーブルがない可能性があります）。この端末には保存されています。'; }
+    refreshStatsDialog();
+}
+async function syncStatsFromCloud() {
+    if (!authUser) return;
+    try {
+        const { data, error } = await getSb().from('bunshi_profiles').select('stats').eq('user_id', authUser.id).maybeSingle();
+        if (error) throw error;
+        if (data && data.stats) statsData = mergeStats(statsData, sanitizeStats(data.stats));
+        saveStatsLocal();
+        await pushStatsToCloud();
+    } catch (err) { cloudMsg = 'クラウドと同期できませんでした（Supabase にテーブルがない可能性があります）。この端末には保存されています。'; refreshStatsDialog(); }
+}
+// ---------- 成績ダイアログ ----------
+let statsOverlay = null;
+function statsDialogHTML() {
+    const s = statsData;
+    const kinds = Object.keys(s.mol).filter(k => !SPECIAL_ELEMENTS.includes(k)).length;
+    const total = MOLECULES.filter(m => !m.custom).length;
+    const rate = s.games ? Math.round(s.wins / s.games * 100) + '%' : '–';
+    const cells = [['遊んだゲーム', s.games], ['総合優勝', s.wins], ['優勝率', rate], ['遊んだラウンド', s.rounds], ['ラウンド勝利', s.roundWins],
+        ['累計点', s.points], ['作った分子の種類', kinds + '/' + total], ['作った分子の回数', s.molecules], ['反応ボーナス', s.reactions], ['役の達成', s.yaku], ['オンライン対戦', s.online]];
+    const got = BADGES.filter(b => b.ok(s)).length;
+    const sync = authUser ? `ログイン中（${esc(authName(authUser) || 'Google')}）。${esc(cloudMsg || '成績はクラウドにも保存されます。')}` : 'この端末にだけ保存されています。Googleでログインすると、クラウドにも保存されて、ほかの端末に引き継げます。';
+    return `<div class="bs-panel" role="dialog" aria-label="成績・実績">
+        <div class="bs-head"><span>📊 成績・実績</span><button type="button" data-bs="close">閉じる</button></div>
+        <div class="bs-body">
+            <div class="bs-sync">${sync}</div>
+            <div class="bs-grid">${cells.map(([k, v]) => `<div class="bs-stat"><b>${esc(String(v))}</b><small>${esc(k)}</small></div>`).join('')}</div>
+            <div class="bs-sec">実績バッジ（${got}/${BADGES.length}）</div>
+            <div class="bs-badges">${BADGES.map(b => { const ok = b.ok(s); return `<div class="bs-badge ${ok ? 'is-got' : 'is-locked'}"><i>${ok ? b.icon : '🔒'}</i><div><b>${esc(b.name)}</b><small>${esc(b.text)}</small></div></div>`; }).join('')}</div>
+        </div></div>`;
+}
+function openStatsDialog() {
+    if (!statsOverlay) {
+        statsOverlay = document.createElement('div');
+        statsOverlay.className = 'bs-overlay';
+        statsOverlay.addEventListener('click', (e) => { if (e.target === statsOverlay || (e.target.closest && e.target.closest('[data-bs="close"]'))) statsOverlay.classList.remove('is-open'); });
+        document.body.appendChild(statsOverlay);
+    }
+    statsOverlay.innerHTML = statsDialogHTML();
+    statsOverlay.classList.add('is-open');
+}
+function refreshStatsDialog() { if (statsOverlay && statsOverlay.classList.contains('is-open')) statsOverlay.innerHTML = statsDialogHTML(); }
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && statsOverlay && statsOverlay.classList.contains('is-open')) statsOverlay.classList.remove('is-open'); });
+
 // 初期描画
 render();
+initAuth();
 
 </script>
 
