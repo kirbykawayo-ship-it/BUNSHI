@@ -194,14 +194,23 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 .bs-acc button{min-height:40px;padding:6px 14px;border-radius:12px;font-weight:800;font-size:13px;color:#e0f2fe;background:rgba(30,41,59,.85);border:1px solid rgba(148,163,184,.5);touch-action:manipulation}
 .bs-acc button.bs-g{background:#fff;color:#1f2937;border-color:#fff}
 .bs-acc button.bs-g small{margin-left:6px;font-size:10.5px;font-weight:700;color:#64748b}
+.bs-acc button.bs-user-btn{background:rgba(14,116,144,.55);border-color:rgba(103,232,249,.5)}
 .bs-user{font-size:13px;font-weight:800;color:#a5f3fc;padding:0 4px}
 .bs-msg{flex:1 1 100%;text-align:center;font-size:11.5px;color:#fda4af}
-.bs-overlay{position:fixed;inset:0;z-index:1600;display:none;align-items:center;justify-content:center;padding:44px 12px 12px;background:rgba(2,6,23,.78)}
+.bs-overlay{position:fixed;inset:0;z-index:2147483647;display:none;align-items:center;justify-content:center;padding:44px 12px 12px;background:rgba(2,6,23,.78)}
 .bs-overlay.is-open{display:flex}
 .bs-panel{width:min(100%,640px);max-height:calc(100dvh - 58px);display:flex;flex-direction:column;border-radius:20px;border:1px solid rgba(103,232,249,.4);background:#0f172a;color:#fff;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.55)}
 .bs-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 8px;font-size:19px;font-weight:900}
 .bs-head button{min-width:44px;min-height:40px;padding:6px 14px;border-radius:12px;font-weight:900;color:#e2e8f0;background:#334155;border:1px solid #64748b}
 .bs-body{overflow:auto;padding:0 16px 14px}
+.ol-who{display:none;align-items:center;justify-content:space-between;gap:8px;margin:0 0 12px;padding:9px 12px;border-radius:12px;background:#16223a;border:1px solid rgba(103,232,249,.35);font-size:14px;font-weight:800;color:#e0f2fe}
+.ol-who button{flex:0 0 auto;padding:5px 12px;border-radius:10px;font-weight:800;font-size:12px;color:#e2e8f0;background:#334155;border:1px solid #64748b}
+.bs-nameform{display:flex;flex-direction:column;gap:10px;padding:0 16px 16px}
+.bs-nameform input{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:12px;border:1px solid #475569;background:#0b1220;color:#fff;font-size:18px;font-weight:800;outline:none}
+.bs-nameform input:focus{border-color:#22d3ee;box-shadow:0 0 0 3px rgba(34,211,238,.25)}
+.bs-nameform .row{display:flex;gap:8px;justify-content:flex-end}
+.bs-nameform .row button{min-height:40px;padding:6px 18px;border-radius:12px;font-weight:900;color:#e2e8f0;background:#334155;border:1px solid #64748b}
+.bs-nameform .row button.ok{color:#06202b;background:#22d3ee;border-color:#22d3ee}
 .bs-sync{font-size:12px;color:#94a3b8;margin:0 0 10px}
 .bs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-bottom:14px}
 .bs-stat{padding:8px 10px;border-radius:12px;background:#16223a;border:1px solid rgba(148,163,184,.2)}
@@ -287,6 +296,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     <div id="online-dialog-title">オンライン対戦</div>
     <div id="online-dialog-hint"></div>
     <label class="ol-field"><span>なまえ（8文字まで）</span><input id="online-name" type="text" maxlength="8" autocomplete="off" placeholder="例: たろう"></label>
+    <div class="ol-who" id="online-who"></div>
     <label class="ol-field" id="online-roomname-field"><span>部屋名（12文字まで・省略できます）</span><input id="online-roomname" type="text" maxlength="12" autocomplete="off" placeholder="例: 理科室の部屋"></label>
     <label class="ol-field" id="online-code-field"><span>部屋コード</span><input id="online-code" type="text" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7M2Q"></label>
     <label class="ol-check" id="online-public-field"><input id="online-public" type="checkbox" checked><span>部屋一覧に公開する（ほかの人が一覧から入れます）</span></label>
@@ -3658,6 +3668,7 @@ function openOnlineDialog(mode, presetCode) {
     olError.textContent = '';
     try { olName.value = localStorage.getItem('bunshi-online-name') || ''; } catch (err) { olName.value = ''; }
     if (!olName.value && typeof authUser !== 'undefined' && authUser) olName.value = authName(authUser);
+    updateOnlineWho();
     olCode.value = presetCode || '';
     olOverlay.classList.add('is-open');
     olOverlay.setAttribute('aria-hidden', 'false');
@@ -3676,7 +3687,7 @@ async function submitOnlineDialog() {
         olError.textContent = 'オンライン通信の部品（supabase-js）を読み込めませんでした。インターネット接続を確認して、ページを再読み込みしてください。学校・会社のネットワークでは cdn.jsdelivr.net が止められていることがあります。';
         return;
     }
-    const name = cleanName(olName.value) || (olMode === 'create' ? 'ホスト' : 'ゲスト');
+    const name = (authUser ? getMyName() : cleanName(olName.value)) || (olMode === 'create' ? 'ホスト' : 'ゲスト');
     let code = '';
     if (olMode === 'join') {
         code = String(olCode.value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -3861,9 +3872,34 @@ function authName(u) {
     const m = (u && u.user_metadata) || {};
     return cleanName(m.name || m.full_name || (u && u.email ? String(u.email).split('@')[0] : ''));
 }
+const NAME_KEY = 'bunshi-online-name';
+function getMyName() {
+    let n = '';
+    try { n = cleanName(localStorage.getItem(NAME_KEY) || ''); } catch (err) {}
+    return n || (authUser ? authName(authUser) : '');
+}
+function setMyName(n) {
+    n = cleanName(n);
+    try { localStorage.setItem(NAME_KEY, n); } catch (err) {}
+    if (authUser) schedulePushStats();
+    return n;
+}
+function updateOnlineWho() {
+    const who = document.getElementById('online-who'), field = olName && olName.closest ? olName.closest('.ol-field') : null;
+    if (!who) return;
+    if (authUser) {
+        const n = getMyName() || 'ゲスト';
+        who.style.display = 'flex';
+        who.innerHTML = `<span>👤 「${esc(n)}」として${olMode === 'create' ? '部屋をつくります' : '入ります'}</span><button type="button" data-bs-name="1">名前を変える</button>`;
+        if (field) field.style.display = 'none';
+    } else {
+        who.style.display = 'none';
+        if (field) field.style.display = '';
+    }
+}
 function accountBarHTML() {
     const msg = authMsg ? `<div class="bs-msg">${esc(authMsg)}</div>` : '';
-    if (authUser) return `<div class="bs-acc"><span class="bs-user">👤 ${esc(authName(authUser) || 'ログイン中')}</span><button type="button" data-action="open-stats">📊 成績・実績</button><button type="button" data-action="logout">ログアウト</button>${msg}</div>`;
+    if (authUser) return `<div class="bs-acc"><button type="button" data-bs-name="1" class="bs-user-btn">👤 ${esc(getMyName() || 'ログイン中')} ✏️</button><button type="button" data-action="open-stats">📊 成績・実績</button><button type="button" data-action="logout">ログアウト</button>${msg}</div>`;
     return `<div class="bs-acc"><button type="button" data-action="login-google" class="bs-g">Googleでログイン<small>しなくても遊べます</small></button><button type="button" data-action="open-stats">📊 成績・実績</button>${msg}</div>`;
 }
 function refreshTitleIfNeeded() { if (state.gameState === 'TITLE') render(); }
@@ -3874,6 +3910,7 @@ function setAuthUser(u) {
     if (authUser) { authMsg = ''; setTimeout(syncStatsFromCloud, 0); }
     refreshTitleIfNeeded();
     refreshStatsDialog();
+    updateOnlineWho();
 }
 function initAuth() {
     try {
@@ -3898,7 +3935,7 @@ async function loginGoogle() {
 async function logoutAccount() {
     try { await getSb().auth.signOut(); } catch (err) {}
     authUser = null; cloudMsg = '';
-    refreshTitleIfNeeded(); refreshStatsDialog();
+    refreshTitleIfNeeded(); refreshStatsDialog(); updateOnlineWho();
 }
 let pushTimer = null;
 function schedulePushStats() {
@@ -3909,7 +3946,7 @@ function schedulePushStats() {
 async function pushStatsToCloud() {
     if (!authUser) return;
     try {
-        const { error } = await getSb().from('bunshi_profiles').upsert({ user_id: authUser.id, name: authName(authUser), stats: statsData, updated_at: new Date().toISOString() });
+        const { error } = await getSb().from('bunshi_profiles').upsert({ user_id: authUser.id, name: getMyName(), stats: statsData, updated_at: new Date().toISOString() });
         if (error) throw error;
         cloudMsg = 'クラウドに保存しました';
     } catch (err) { cloudMsg = 'クラウドに保存できませんでした（Supabase にテーブルがない可能性があります）。この端末には保存されています。'; }
@@ -3918,9 +3955,13 @@ async function pushStatsToCloud() {
 async function syncStatsFromCloud() {
     if (!authUser) return;
     try {
-        const { data, error } = await getSb().from('bunshi_profiles').select('stats').eq('user_id', authUser.id).maybeSingle();
+        const { data, error } = await getSb().from('bunshi_profiles').select('name,stats').eq('user_id', authUser.id).maybeSingle();
         if (error) throw error;
         if (data && data.stats) statsData = mergeStats(statsData, sanitizeStats(data.stats));
+        const cloudName = data ? cleanName(data.name) : '';
+        if (cloudName) { try { localStorage.setItem(NAME_KEY, cloudName); } catch (err) {} }
+        else if (!getMyName() && authUser) { try { localStorage.setItem(NAME_KEY, authName(authUser)); } catch (err) {} }
+        refreshTitleIfNeeded(); updateOnlineWho();
         saveStatsLocal();
         await pushStatsToCloud();
     } catch (err) { cloudMsg = 'クラウドと同期できませんでした（Supabase にテーブルがない可能性があります）。この端末には保存されています。'; refreshStatsDialog(); }
@@ -3949,13 +3990,38 @@ function openStatsDialog() {
     if (!statsOverlay) {
         statsOverlay = document.createElement('div');
         statsOverlay.className = 'bs-overlay';
-        statsOverlay.addEventListener('click', (e) => { if (e.target === statsOverlay || (e.target.closest && e.target.closest('[data-bs="close"]'))) statsOverlay.classList.remove('is-open'); });
+        statsOverlay.addEventListener('click', (e) => {
+            if (e.target.closest && e.target.closest('[data-bs="save-name"]')) { saveNameFromDialog(); return; }
+            if (e.target === statsOverlay || (e.target.closest && e.target.closest('[data-bs="close"]'))) statsOverlay.classList.remove('is-open');
+        });
         document.body.appendChild(statsOverlay);
     }
     statsOverlay.innerHTML = statsDialogHTML();
     statsOverlay.classList.add('is-open');
 }
-function refreshStatsDialog() { if (statsOverlay && statsOverlay.classList.contains('is-open')) statsOverlay.innerHTML = statsDialogHTML(); }
+function openNameDialog() {
+    openStatsDialog();
+    statsOverlay.innerHTML = `<div class="bs-panel" role="dialog" aria-label="名前を変える">
+        <div class="bs-head"><span>👤 表示名を決める</span><button type="button" data-bs="close">閉じる</button></div>
+        <div class="bs-nameform">
+            <div class="bs-sync">対戦やロビーに表示される名前です（8文字まで）。部屋をつくる・入るときは、この名前が自動で使われます。</div>
+            <input id="bs-name-input" type="text" maxlength="8" autocomplete="off" placeholder="例: たろう" value="${esc(getMyName())}">
+            <div class="row"><button type="button" data-bs="close">キャンセル</button><button type="button" class="ok" data-bs="save-name">保存</button></div>
+        </div></div>`;
+    const inp = statsOverlay.querySelector('#bs-name-input');
+    if (inp) { setTimeout(() => { try { inp.focus(); inp.select(); } catch (err) {} }, 30); inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); saveNameFromDialog(); } }); }
+}
+function saveNameFromDialog() {
+    const inp = statsOverlay && statsOverlay.querySelector('#bs-name-input');
+    if (!inp) return;
+    const n = cleanName(inp.value);
+    if (!n) { inp.style.borderColor = '#f87171'; return; }
+    setMyName(n);
+    statsOverlay.classList.remove('is-open');
+    refreshTitleIfNeeded(); updateOnlineWho();
+}
+function refreshStatsDialog() { if (statsOverlay && statsOverlay.classList.contains('is-open') && !statsOverlay.querySelector('#bs-name-input')) statsOverlay.innerHTML = statsDialogHTML(); }
+document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-bs-name]'); if (b) { e.preventDefault(); openNameDialog(); } });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && statsOverlay && statsOverlay.classList.contains('is-open')) statsOverlay.classList.remove('is-open'); });
 
 // 初期描画
