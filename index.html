@@ -189,6 +189,17 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
 .ol-toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:2147483647;max-width:min(92vw,520px);padding:12px 18px;border-radius:14px;background:rgba(15,23,42,.96);border:1px solid rgba(103,232,249,.6);color:#fff;font-weight:800;font-size:14px;line-height:1.5;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.5);pointer-events:none}
 </style>
+<style id="bunshi-rooms-style">
+.ol-check{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:13px;font-weight:700;color:#cbd5e1;cursor:pointer}
+.ol-check input{width:18px;height:18px;accent-color:#22d3ee;flex:0 0 auto}
+.ol-rooms-head{font-size:12px;font-weight:800;color:#a5f3fc;letter-spacing:.08em;margin:2px 0 6px}
+.ol-rooms-list{display:flex;flex-direction:column;gap:6px;max-height:190px;overflow:auto;margin-bottom:10px}
+.ol-room{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:12px;background:#16223a;border:1px solid rgba(148,163,184,.25)}
+.ol-room b{font-size:15px;color:#fff;word-break:break-all}.ol-room small{display:block;font-size:11px;color:#94a3b8}
+.ol-room button{flex:0 0 auto;padding:7px 16px;border-radius:10px;font-weight:900;color:#06202b;background:#22d3ee;border:0}
+.ol-room button:disabled{opacity:.5}
+.ol-rooms-empty{padding:10px;text-align:center;font-size:12.5px;color:#94a3b8}
+</style>
 <style id="bunshi-noble-style">.el-kr{background:#ccfbf1;color:#134e4a;border-color:#2dd4bf}.el-xe{background:#ffedd5;color:#7c2d12;border-color:#fb923c}</style>
 <style id="bunshi-moltable-style">
 .mt-btn{flex:0 0 auto;white-space:nowrap;font-size:12px;font-weight:800;padding:8px 12px;border-radius:12px;color:#e0f2fe;background:rgba(14,116,144,.55);border:1px solid rgba(103,232,249,.5);touch-action:manipulation}
@@ -252,6 +263,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     <div id="online-dialog-hint"></div>
     <label class="ol-field"><span>なまえ（8文字まで）</span><input id="online-name" type="text" maxlength="8" autocomplete="off" placeholder="例: たろう"></label>
     <label class="ol-field" id="online-code-field"><span>部屋コード</span><input id="online-code" type="text" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7M2Q"></label>
+    <label class="ol-check" id="online-public-field"><input id="online-public" type="checkbox" checked><span>部屋一覧に公開する（ほかの人が一覧から入れます）</span></label>
+    <div id="online-rooms" style="display:none"><div class="ol-rooms-head">公開中の部屋</div><div id="online-rooms-list" class="ol-rooms-list"></div></div>
     <div id="online-dialog-error" role="alert"></div>
     <div id="online-dialog-actions">
       <button id="online-dialog-cancel" type="button" class="ol-btn">キャンセル</button>
@@ -3098,7 +3111,65 @@ function openPeer(id) {
     });
 }
 
-async function hostCreateRoom(name) {
+// ---------- 公開ルーム一覧（Realtime の Presence を使う。データベースは不要） ----------
+const ROOMS_CHANNEL = 'bunshi:rooms';
+let roomPub = null;
+function publishRoom() {
+    unpublishRoom();
+    try {
+        const ch = getSb().channel(ROOMS_CHANNEL, { config: { presence: { key: 'h-' + net.code } } });
+        roomPub = { ch, last: '' };
+        ch.subscribe((st) => { if (st === 'SUBSCRIBED') updatePublishedRoom(true); });
+    } catch (err) { roomPub = null; }
+}
+function updatePublishedRoom(force) {
+    if (!roomPub || !isHost()) return;
+    const info = { room: true, code: net.code, name: net.name, n: net.seats.filter(s => s.kind === 'human').length, open: state.gameState === 'LOBBY' };
+    const key = JSON.stringify([info.n, info.open, info.name]);
+    if (!force && key === roomPub.last) return;
+    roomPub.last = key;
+    try { roomPub.ch.track(info); } catch (err) {}
+}
+function unpublishRoom() {
+    if (!roomPub) return;
+    const ch = roomPub.ch; roomPub = null;
+    try { ch.untrack(); } catch (err) {}
+    setTimeout(() => { try { getSb().removeChannel(ch); } catch (err) {} }, 300);
+}
+let roomWatch = null;
+function stopRoomWatch() {
+    if (!roomWatch) return;
+    const ch = roomWatch.ch; roomWatch = null;
+    try { getSb().removeChannel(ch); } catch (err) {}
+}
+function renderRoomList(rooms) {
+    const box = document.getElementById('online-rooms-list');
+    if (!box) return;
+    if (rooms === null) { box.innerHTML = '<div class="ol-rooms-empty">一覧を取得できませんでした。部屋コードを入力して入ってください。</div>'; return; }
+    if (rooms === undefined) { box.innerHTML = '<div class="ol-rooms-empty">読み込み中…</div>'; return; }
+    const open = rooms.filter(r => r.open && r.n < 4).sort((a, b) => b.n - a.n);
+    box.innerHTML = open.length ? open.map(r => `<div class="ol-room"><div><b>${esc(r.name)}の部屋</b><small>${r.n}/4人 ・ コード ${esc(r.code)}</small></div><button type="button" data-room="${esc(r.code)}">入る</button></div>`).join('')
+        : '<div class="ol-rooms-empty">いま公開中の部屋はありません。部屋をつくって、友だちを待ちましょう。</div>';
+}
+function startRoomWatch() {
+    stopRoomWatch();
+    renderRoomList(undefined);
+    try {
+        const ch = getSb().channel(ROOMS_CHANNEL, { config: { presence: { key: 'v-' + sbRand(8) } } });
+        roomWatch = { ch };
+        ch.on('presence', { event: 'sync' }, () => {
+            const seen = new Map();
+            Object.values(ch.presenceState() || {}).forEach(arr => (arr || []).forEach(m => {
+                if (!m || !m.room || !/^[A-Z0-9]{5}$/.test(String(m.code))) return;
+                seen.set(m.code, { code: m.code, name: cleanName(m.name) || 'ホスト', n: Math.max(1, Math.min(4, (m.n | 0) || 1)), open: !!m.open });
+            }));
+            renderRoomList([...seen.values()]);
+        });
+        ch.subscribe((st) => { if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') renderRoomList(null); });
+    } catch (err) { renderRoomList(null); }
+}
+
+async function hostCreateRoom(name, isPublic = true) {
     let peer = null, code = '';
     for (let i = 0; i < 6 && !peer; i++) {
         code = genCode();
@@ -3115,6 +3186,7 @@ async function hostCreateRoom(name) {
     net.hostConn = null;
     net.seats = [{ kind: 'human', name }, { kind: 'empty' }, { kind: 'empty' }, { kind: 'empty' }];
     peer.on('connection', onGuestConnection);
+    if (isPublic) publishRoom();
     // シグナリングサーバーとの接続が切れても、新規参加を受けられるよう再接続を試みる。
     peer.on('disconnected', () => { try { if (net.peer === peer) peer.reconnect(); } catch (err) {} });
     state = { ...state, gameState: 'LOBBY', round: 1, scores: [0, 0, 0, 0] };
@@ -3169,6 +3241,7 @@ function netHeartbeat() {
     const now = Date.now();
     if (isHost()) {
         netBroadcast({ t: 'ping' });
+        updatePublishedRoom(false);
         Object.entries(net.conns).forEach(([seat, conn]) => {
             if (now - (net.lastSeen[seat] || now) > NET_IDLE_MS) {
                 onGuestGone(conn);
@@ -3196,6 +3269,7 @@ function describeNetError(err) {
 }
 
 function netShutdown() {
+    unpublishRoom();
     const peer = net.peer, wasHost = isHost(), hostConn = net.hostConn;
     if (wasHost) netBroadcast({ t: 'closed' });
     // 先に状態を初期化してから閉じる（close イベントの再入を防ぐ）
@@ -3533,9 +3607,13 @@ function openOnlineDialog(mode, presetCode) {
     olBusy = false;
     olTitle.textContent = mode === 'create' ? '部屋をつくる' : '部屋に入る';
     olCodeField.style.display = mode === 'join' ? '' : 'none';
+    const pubField = document.getElementById('online-public-field'), roomsBox = document.getElementById('online-rooms');
+    if (pubField) pubField.style.display = mode === 'create' ? '' : 'none';
+    if (roomsBox) roomsBox.style.display = mode === 'join' ? '' : 'none';
+    if (mode === 'join') { if (window.supabase && window.supabase.createClient) startRoomWatch(); else renderRoomList(null); } else stopRoomWatch();
     olHint.textContent = mode === 'create'
         ? '部屋コードが発行されます。友だちに伝えて、全員そろったらゲーム開始です（最大4人。空席はCPU）。'
-        : 'ホストから教えてもらった5文字の部屋コードを入力してください。';
+        : '下の一覧から選ぶか、ホストから教えてもらった5文字の部屋コードを入力してください。';
     olOk.textContent = mode === 'create' ? '部屋をつくる' : '入る';
     olOk.disabled = false;
     olError.textContent = '';
@@ -3547,6 +3625,7 @@ function openOnlineDialog(mode, presetCode) {
 }
 function closeOnlineDialog() {
     if (!olOverlay) return;
+    stopRoomWatch();
     olOverlay.classList.remove('is-open');
     olOverlay.setAttribute('aria-hidden', 'true');
 }
@@ -3568,7 +3647,7 @@ async function submitOnlineDialog() {
     olOk.disabled = true;
     olOk.textContent = '接続中…';
     try {
-        if (olMode === 'create') await hostCreateRoom(name);
+        if (olMode === 'create') await hostCreateRoom(name, !document.getElementById('online-public') || document.getElementById('online-public').checked);
         else await guestJoin(name, code);
         closeOnlineDialog();
         try { history.replaceState(null, '', location.href.split('#')[0]); } catch (err) {}
@@ -3580,6 +3659,13 @@ async function submitOnlineDialog() {
         olOk.textContent = olMode === 'create' ? '部屋をつくる' : '入る';
     }
 }
+document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('#online-rooms-list [data-room]');
+    if (!b || olBusy || !olOverlay || !olOverlay.classList.contains('is-open')) return;
+    e.preventDefault();
+    olCode.value = b.getAttribute('data-room');
+    submitOnlineDialog();
+});
 if (olOk) olOk.addEventListener('click', (e) => { e.preventDefault(); submitOnlineDialog(); });
 if (olCancel) olCancel.addEventListener('click', (e) => { e.preventDefault(); if (!olBusy) closeOnlineDialog(); });
 if (olOverlay) olOverlay.addEventListener('click', (e) => { if (e.target === olOverlay && !olBusy) closeOnlineDialog(); });
