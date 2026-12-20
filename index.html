@@ -430,6 +430,8 @@ const YAKU_LIST = [
     { id: 'carbonate', label: '炭酸ファミリー', pts: 10, set: ['H₂CO₃', 'Na₂CO₃', 'NaHCO₃'], text: 'H₂CO₃・Na₂CO₃・NaHCO₃' },
     { id: 'strongacid', label: '強酸トリオ', pts: 12, set: ['HCl', 'H₂SO₄', 'HNO₃'], text: 'HCl・H₂SO₄・HNO₃' },
     { id: 'noble', label: '希ガス・コンプリート', pts: 10, set: ['He', 'Ne', 'Ar'], text: 'He・Ne・Ar を全部出す' },
+    { id: 'tenhou', label: '天和', pts: 30, cond: 'tenhou', set: [], text: 'P1（最初の番の人）が、自分の最初の番で上がる' },
+    { id: 'chiihou', label: '地和', pts: 20, cond: 'chiihou', set: [], text: 'P1以外の人が、自分の最初の番で上がる' },
     { id: 'noble5', label: '希ガス・フルセット', pts: 15, set: ['He', 'Ne', 'Ar', 'Kr', 'Xe'], text: 'He・Ne・Ar・Kr・Xe を全部出す' }
 ];
 // プレイヤー（席）の数。一人用は 1人+CPU、オンラインはホストが 2〜6 に設定する。
@@ -445,7 +447,7 @@ function findReaction(prevName, nextName) {
     return REACTION_RULES.find(r => r.from.includes(a) && r.to.includes(b) && (!r.differ || a !== b)) || null;
 }
 // 1回のプレイで得られる反応・役を計算する（場の直前の状態 state.lastPlayed を見る）
-function evaluatePlayBonuses(playerIdx, moleculeName, isSpecial, specialElement) {
+function evaluatePlayBonuses(playerIdx, moleculeName, isSpecial, specialElement, isWin = false) {
     const log = (state.moleculeLog || emptyLists()).map(a => a.slice());
     const yaku = (state.yakuLog || emptyLists()).map(a => a.slice());
     const gained = [];
@@ -459,6 +461,12 @@ function evaluatePlayBonuses(playerIdx, moleculeName, isSpecial, specialElement)
     if (!log[playerIdx].includes(key)) log[playerIdx].push(key);
     activeYakuList().forEach(y => {
         if (yaku[playerIdx].some(e => e.id === y.id)) return;
+        if (y.cond) {
+            // 天和・地和：自分の最初の番で上がったとき（P1=親が天和、ほかの人が地和）
+            const first = ((state.turnsTaken || [])[playerIdx] | 0) === 0;
+            if (isWin && first && ((y.cond === 'tenhou' && playerIdx === 0) || (y.cond === 'chiihou' && playerIdx !== 0))) gained.push({ kind: '役', id: y.id, label: y.label, pts: y.pts });
+            return;
+        }
         const have = y.set.filter(f => log[playerIdx].includes(f)).length;
         if (have >= (y.count || y.set.length)) gained.push({ kind: '役', id: y.id, label: y.label, pts: y.pts });
     });
@@ -767,7 +775,7 @@ let state = {
     difficulty: 'normal',
     round: 1,
     scores: zeros(),
-    roundScores: zeros(), roundBonus: zeros(), moleculeLog: emptyLists(), yakuLog: emptyLists(),
+    roundScores: zeros(), roundBonus: zeros(), moleculeLog: emptyLists(), yakuLog: emptyLists(), turnsTaken: zeros(),
     deck: [],
     players: emptyLists(),
     turn: 0,
@@ -875,7 +883,7 @@ function returnToTitleNow(notice) {
         difficulty: state.difficulty || 'normal',
         round: 1,
         scores: zeros(),
-        roundScores: zeros(), roundBonus: zeros(), moleculeLog: emptyLists(), yakuLog: emptyLists(),
+        roundScores: zeros(), roundBonus: zeros(), moleculeLog: emptyLists(), yakuLog: emptyLists(), turnsTaken: zeros(),
         deck: [],
         players: emptyLists(),
         turn: 0,
@@ -1049,7 +1057,7 @@ function startRound(difficulty = null) {
         totalTurns: 0,
         roundWinner: null,
         showScoreModal: false,
-        roundScores: zeros(), roundBonus: zeros(), moleculeLog: emptyLists(), yakuLog: emptyLists(),
+        roundScores: zeros(), roundBonus: zeros(), moleculeLog: emptyLists(), yakuLog: emptyLists(), turnsTaken: zeros(),
         isAnimating: false
     });
 }
@@ -1090,6 +1098,7 @@ function finishTurn(playerIdx, nextDir, skipNext, again = false) {
         phase: 'INIT',
         selectedCards: [],
         totalTurns: state.totalTurns + 1,
+        turnsTaken: (state.turnsTaken || zeros()).map((v, i) => i === playerIdx ? v + 1 : v),
         isAnimating: false
     });
 }
@@ -1363,7 +1372,7 @@ function executePlayCards(playerIdx, cardsToPlay, moleculeName = null, isSpecial
                     if (!checkIsMolqState(newPlayers[i])) xeMolq[i] = false;
                 }
             }
-            const bonusResult = evaluatePlayBonuses(playerIdx, moleculeName, isSpecial, specialElement);
+            const bonusResult = evaluatePlayBonuses(playerIdx, moleculeName, isSpecial, specialElement, willWin);
             state = { ...state, deck: xeDeck, molqStatus: xeMolq, players: newPlayers, lastPlayed: newLastPlayed, direction: nextDir, heStack: newHeStack,
                 moleculeLog: bonusResult.moleculeLog, yakuLog: bonusResult.yakuLog };
             bonusResult.gained.forEach((g, i) => {
@@ -3282,7 +3291,7 @@ function hostReturnToLobby() {
     try { Sound.stopHeartbeat(); } catch (err) {}
     document.querySelectorAll('[data-game-transient="1"]').forEach(el => el.remove());
     net.seats = net.seats.map(s => s.kind === 'cpu' ? { kind: 'empty' } : s); // 自動で入ったCPU・途中で抜けた人の席は空席に戻す
-    state = { ...state, gameState: 'LOBBY', round: 1, scores: zeros(), roundScores: zeros(), roundBonus: zeros(), moleculeLog: emptyLists(), yakuLog: emptyLists(),
+    state = { ...state, gameState: 'LOBBY', round: 1, scores: zeros(), roundScores: zeros(), roundBonus: zeros(), moleculeLog: emptyLists(), yakuLog: emptyLists(), turnsTaken: zeros(),
         deck: [], players: emptyLists(), turn: 0, direction: 1, heStack: 0, phase: 'INIT', lastPlayed: null, selectedCards: [], molqStatus: falses(),
         molqDeclaredAt: neg1s(), totalTurns: 0, roundWinner: null, isAnimating: false, showScoreModal: false, showCPUCards: false };
     netBroadcast(Object.assign(lobbyPayload(), { back: true }));
@@ -3700,6 +3709,8 @@ function renderSettingsDialog() {
             ${y.custom ? `<button type="button" data-sa="del-custom" data-id="${esc(y.id)}">削除</button>` : ''}
         </div>`).join('');
     const pickChips = allFormulas().map(f => `<button type="button" class="st-chip sm ${stDraft.set.includes(f) ? 'is-on' : ''}" data-sa="pick" data-f="${esc(f)}">${esc(f)}</button>`).join('');
+    const keepPanel = stOverlay.classList.contains('is-open') ? stOverlay.querySelector('.st-panel') : null;
+    const keepTop = keepPanel ? keepPanel.scrollTop : 0;
     stOverlay.innerHTML = `
     <div class="st-panel" role="dialog" aria-label="ゲーム設定">
         <div class="st-head">⚙ ゲーム設定</div>
@@ -3752,6 +3763,8 @@ function renderSettingsDialog() {
             <button type="button" class="st-btn primary" data-sa="close">閉じる</button>
         </div>
     </div>`;
+    // ＋／−などで再描画しても、画面が先頭に戻らないようにスクロール位置を戻す
+    if (keepTop > 0) { const np = stOverlay.querySelector('.st-panel'); if (np) np.scrollTop = keepTop; }
 }
 function stMsgMol(text) { const el = stOverlay && stOverlay.querySelector('#st-msg-mol'); if (el) el.textContent = text || ''; }
 function stMsg(text) { const el = stOverlay && stOverlay.querySelector('#st-msg'); if (el) el.textContent = text || ''; }
@@ -4054,6 +4067,8 @@ const BADGES = [
     { id: 'react10', icon: '⚡', name: '反応マスター', text: '反応ボーナスを10回', ok: s => s.reactions >= 10 },
     { id: 'yaku1', icon: '🎴', name: '役、成立！', text: '役を1回達成する', ok: s => s.yaku >= 1 },
     { id: 'yaku10', icon: '🎖️', name: '役満の達人', text: '役を10回達成する', ok: s => s.yaku >= 10 },
+    { id: 'tenhou', icon: '🌟', name: '天和！', text: 'P1が最初の番で上がる', ok: s => (s.yk['天和'] || 0) > 0 },
+    { id: 'chiihou', icon: '✨', name: '地和！', text: '最初の番で上がる（P1以外）', ok: s => (s.yk['地和'] || 0) > 0 },
     { id: 'noble', icon: '🌌', name: '希ガスコンプリート', text: 'He・Ne・Ar を全部出す', ok: s => ['He', 'Ne', 'Ar'].every(e => s.mol[e] > 0) },
     { id: 'online1', icon: '🌐', name: 'ネット対戦デビュー', text: 'オンラインで1ゲーム遊ぶ', ok: s => s.online >= 1 }
 ];
