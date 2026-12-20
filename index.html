@@ -747,9 +747,11 @@ const generateDeck = () => {
     return deck;
 };
 
+// 手札に残ったときの減点は、1枚あたり最大20点まで（Kr・Xe・Rnの原子番号が大きすぎるため）
+const HAND_PENALTY_CAP = 20;
 const calculateHandScore = (hand) => {
     if (!hand) return 0;
-    return hand.reduce((sum, card) => sum + (card && card.element ? ATOMIC_NUMBERS[card.element] : 0), 0);
+    return hand.reduce((sum, card) => sum + (card && card.element ? Math.min(ATOMIC_NUMBERS[card.element], HAND_PENALTY_CAP) : 0), 0);
 };
 
 const checkIsMolqState = (hand) => {
@@ -1987,7 +1989,7 @@ function render() {
                         </section>
                         <section>
                             <h3 class="text-lg font-black text-cyan-300 mb-2">04　スコアと勝敗</h3>
-                            <p class="pl-6">誰かが手札を0枚にする（上がる）とラウンド終了です。残った手札の「原子番号の合計」がマイナス点（ペナルティ）として計算されます。<br/>全${MAX_ROUNDS}ラウンドの合計得点で最終順位が決まります。</p>
+                            <p class="pl-6">誰かが手札を0枚にする（上がる）とラウンド終了です。残った手札の「原子番号の合計」がマイナス点（ペナルティ）として計算されます（1枚あたり最大20点。Kr・Xe・Rnは20点）。<br/>全${MAX_ROUNDS}ラウンドの合計得点で最終順位が決まります。</p>
                         </section>
 
                         <section class="bg-slate-900/80 p-5 rounded-xl border-l-4 border-amber-400 shadow-md">
