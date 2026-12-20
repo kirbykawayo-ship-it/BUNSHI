@@ -127,6 +127,24 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 .st-btn.primary{background:#0284c7;border-color:#38bdf8}
 .st-btn.add{background:#7c3aed;border-color:#c4b5fd}
 .title-settings-btn{display:block;width:100%;margin:0 0 10px;min-height:46px;border-radius:12px;border:1px solid #38bdf8;background:rgba(2,132,199,.25);color:#e0f2fe;font-weight:900;font-size:16px;cursor:pointer;touch-action:manipulation}
+body.is-spectator [data-action="draw-card"],body.is-spectator [data-action="pass"],body.is-spectator [data-action="play-cards"],body.is-spectator [data-action="declare-molq"],body.is-spectator [data-action="he-defense-use"],body.is-spectator [data-action="he-defense-skip"]{display:none!important}
+.spec-banner{position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:130;padding:4px 16px;border-radius:999px;background:rgba(14,116,144,.92);color:#ecfeff;font-weight:900;font-size:13px;pointer-events:none;border:1px solid #67e8f9;white-space:nowrap}
+.ol-check{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px;color:#cbd5e1;font-weight:700}
+.ol-check input{width:20px;height:20px}
+.title-btn-row{display:flex;gap:8px;margin-bottom:10px}
+.title-btn-row .title-settings-btn{margin:0;flex:1}
+.ach-toast-wrap{position:fixed;top:44px;left:50%;transform:translateX(-50%);z-index:300;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none}
+.ach-toast{padding:10px 18px;border-radius:14px;border:2px solid #facc15;background:rgba(30,27,75,.95);color:#fef9c3;font-weight:900;font-size:15px;box-shadow:0 0 24px rgba(250,204,21,.6);animation:popUp 3.4s ease forwards}
+.ach-toast small{display:block;font-size:12px;font-weight:700;color:#e9d5ff}
+.ach-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:8px}
+.ach-item{display:flex;gap:10px;align-items:center;padding:9px 11px;border-radius:12px;background:#1e293b;border:1px solid #334155}
+.ach-item.is-on{border-color:#facc15;background:linear-gradient(135deg,#422006,#1e293b)}
+.ach-ico{font-size:26px;filter:grayscale(1);opacity:.45;flex:none}
+.ach-item.is-on .ach-ico{filter:none;opacity:1}
+.ach-item b{display:block;color:#e2e8f0;font-size:14px}.ach-item.is-on b{color:#fde68a}
+.ach-item small{display:block;color:#94a3b8;font-size:12px;line-height:1.35}
+.ach-bar{height:5px;border-radius:3px;background:#334155;margin-top:4px;overflow:hidden}
+.ach-bar i{display:block;height:100%;background:#38bdf8}
 .yk-open-btn{min-height:30px;padding:2px 12px;border-radius:999px;border:1px solid #fbbf24;background:rgba(251,191,36,.16);color:#fde68a;font-weight:900;font-size:13px;cursor:pointer;touch-action:manipulation;white-space:nowrap}
 .yk-prog{font-size:12px;color:#94a3b8;margin-left:6px}
 .yk-done{color:#6ee7b7;font-weight:900}
@@ -222,6 +240,12 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 .mc-He{background:#f3e8ff;color:#581c87;border-color:#c084fc}
 .mc-Ne{background:#fce7f3;color:#831843;border-color:#f472b6}
 .mc-Ar{background:#e0e7ff;color:#312e81;border-color:#818cf8}
+.mc-Kr{background:#cffafe;color:#164e63;border-color:#22d3ee}
+.mc-Xe{background:#ccfbf1;color:#134e4a;border-color:#2dd4bf}
+.mc-Rn{background:#365314;color:#ecfccb;border-color:#a3e635}
+.nk-Kr{background:#cffafe;color:#164e63;border-color:#22d3ee}
+.nk-Xe{background:#ccfbf1;color:#134e4a;border-color:#2dd4bf}
+.nk-Rn{background:#365314;color:#ecfccb;border-color:#a3e635}
 .mt-sec{margin:6px 2px 6px;font-size:13px;font-weight:900;color:#a5f3fc}
 .mt-sp{display:flex;flex-wrap:wrap;gap:8px;padding:0 2px 12px}
 .mt-sp .mt-item{flex:1 1 150px}
@@ -249,6 +273,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     <div id="online-dialog-hint"></div>
     <label class="ol-field"><span>なまえ（8文字まで）</span><input id="online-name" type="text" maxlength="8" autocomplete="off" placeholder="例: たろう"></label>
     <label class="ol-field" id="online-code-field"><span>部屋コード</span><input id="online-code" type="text" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7M2Q"></label>
+    <label class="ol-check" id="online-spec-field"><input id="online-spec" type="checkbox"><span>👀 観戦で入る（プレイせず、盤面を見るだけ）</span></label>
     <div id="online-dialog-error" role="alert"></div>
     <div id="online-dialog-actions">
       <button id="online-dialog-cancel" type="button" class="ol-btn">キャンセル</button>
@@ -259,8 +284,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
 <script>
 // --- 定数定義 ---
-const ATOMIC_NUMBERS = { H: 1, He: 2, C: 6, N: 7, O: 8, Ne: 10, Na: 11, S: 16, Cl: 17, Ar: 18 };
-const SPECIAL_LABELS = { He: '+2', Ne: 'SKIP', Ar: 'REV' };
+const ATOMIC_NUMBERS = { H: 1, He: 2, C: 6, N: 7, O: 8, Ne: 10, Na: 11, S: 16, Cl: 17, Ar: 18, Kr: 36, Xe: 54, Rn: 86 };
+// 特殊カード（希ガス）。He=+2 / Ne=スキップ / Ar=リバース / Kr=もう一度 / Xe=手札交換 / Rn=ほかの全員が1枚引く
+const NOBLE_GASES = ['He', 'Ne', 'Ar', 'Kr', 'Xe', 'Rn'];
+const SPECIAL_LABELS = { He: '+2', Ne: 'SKIP', Ar: 'REV', Kr: 'AGAIN', Xe: 'SWAP', Rn: '+1 ALL' };
 const ELEMENT_COLORS = {
     H: 'bg-white text-gray-800 border-gray-300',
     He: 'bg-purple-100 text-purple-900 border-purple-400',
@@ -272,6 +299,7 @@ const ELEMENT_COLORS = {
     S: 'bg-yellow-300 text-yellow-900 border-yellow-500',
     Cl: 'bg-green-100 text-green-900 border-green-400',
     Ar: 'bg-indigo-100 text-indigo-900 border-indigo-400',
+    Kr: 'nk-Kr', Xe: 'nk-Xe', Rn: 'nk-Rn',
 };
 
 const BASE_MOLECULES = [
@@ -347,7 +375,10 @@ const YAKU_LIST = [
     { id: 'sodium', label: 'ナトリウム大集合', pts: 10, set: ['NaCl', 'NaOH', 'Na₂SO₄', 'Na₂CO₃', 'NaHCO₃'], count: 3, text: 'Naを含む分子を3種類' },
     { id: 'carbonate', label: '炭酸ファミリー', pts: 10, set: ['H₂CO₃', 'Na₂CO₃', 'NaHCO₃'], text: 'H₂CO₃・Na₂CO₃・NaHCO₃' },
     { id: 'strongacid', label: '強酸トリオ', pts: 12, set: ['HCl', 'H₂SO₄', 'HNO₃'], text: 'HCl・H₂SO₄・HNO₃' },
-    { id: 'noble', label: '希ガス・コンプリート', pts: 10, set: ['He', 'Ne', 'Ar'], text: 'He・Ne・Ar を全部出す' }
+    { id: 'noble', label: '希ガス・コンプリート', pts: 10, set: ['He', 'Ne', 'Ar'], text: 'He・Ne・Ar を全部出す' },
+    { id: 'tenhou', label: '天和', pts: 30, special: true, set: [], text: '親（P1）が最初のターンでそのまま上がる' },
+    { id: 'chihou', label: '地和', pts: 20, special: true, set: [], text: '子が自分の最初のターンで上がる（誰よりも先）' },
+    { id: 'noble6', label: 'ノーブルマスター', pts: 20, set: ['He', 'Ne', 'Ar', 'Kr', 'Xe', 'Rn'], text: '希ガス6種をすべて出す' }
 ];
 const emptyLists = () => [[], [], [], []];
 function findReaction(prevName, nextName) {
@@ -368,6 +399,7 @@ function evaluatePlayBonuses(playerIdx, moleculeName, isSpecial, specialElement)
     }
     if (!log[playerIdx].includes(key)) log[playerIdx].push(key);
     activeYakuList().forEach(y => {
+        if (y.special) return;
         if (yaku[playerIdx].some(e => e.id === y.id)) return;
         const have = y.set.filter(f => log[playerIdx].includes(f)).length;
         if (have >= (y.count || y.set.length)) gained.push({ kind: '役', id: y.id, label: y.label, pts: y.pts });
@@ -376,7 +408,7 @@ function evaluatePlayBonuses(playerIdx, moleculeName, isSpecial, specialElement)
     return { moleculeLog: log, yakuLog: yaku, gained };
 }
 // --- 自作の分子 ---
-const CUSTOM_MOL_ELEMENTS = ['H', 'C', 'N', 'O', 'Na', 'Cl', 'S']; // He・Ne・Ar は特殊カードなので対象外
+const CUSTOM_MOL_ELEMENTS = ['H', 'C', 'N', 'O', 'Na', 'Cl', 'S']; // 希ガス（He・Ne・Ar・Kr・Xe・Rn）は特殊カードなので対象外
 const MAX_CUSTOM_MOLECULES = 10;
 const SUB_DIGITS = '₀₁₂₃₄₅₆₇₈₉';
 const toSub = (n) => String(n).split('').map(d => SUB_DIGITS[+d]).join('');
@@ -411,13 +443,13 @@ function applyCustomMolecules(list) {
 
 // --- ゲーム設定（この端末に保存。オンラインではホストの設定が使われる） ---
 const SETTINGS_KEY = 'bunshi-settings-v1';
-const ALL_ELEMENTS = ['H', 'O', 'C', 'N', 'Na', 'Cl', 'S', 'He', 'Ne', 'Ar'];
-const BASE_DECK_COUNTS = { H: 35, O: 25, C: 15, N: 10, Na: 10, Cl: 10, S: 5, He: 8, Ne: 6, Ar: 6 };
+const ALL_ELEMENTS = ['H', 'O', 'C', 'N', 'Na', 'Cl', 'S', 'He', 'Ne', 'Ar', 'Kr', 'Xe', 'Rn'];
+const BASE_DECK_COUNTS = { H: 35, O: 25, C: 15, N: 10, Na: 10, Cl: 10, S: 5, He: 8, Ne: 6, Ar: 6, Kr: 4, Xe: 3, Rn: 2 };
 const MAX_CUSTOM_YAKU = 10;
 function defaultSettings() {
-    return { atoms: Object.fromEntries(ALL_ELEMENTS.map(e => [e, true])), useReaction: true, useYaku: true, offYaku: [], customYaku: [], customMolecules: [] };
+    return { atoms: Object.fromEntries(ALL_ELEMENTS.map(e => [e, true])), useReaction: true, useYaku: true, teamMode: false, offYaku: [], customYaku: [], customMolecules: [] };
 }
-function allFormulas() { return MOLECULES.map(m => getMoleculeFormula(m.name)).concat(['He', 'Ne', 'Ar']); }
+function allFormulas() { return MOLECULES.map(m => getMoleculeFormula(m.name)).concat(NOBLE_GASES); }
 function sanitizeSettings(raw) {
     const d = defaultSettings();
     if (!raw || typeof raw !== 'object') { applyCustomMolecules([]); return d; }
@@ -426,6 +458,7 @@ function sanitizeSettings(raw) {
     ALL_ELEMENTS.forEach(e => { if (raw.atoms && raw.atoms[e] === false) d.atoms[e] = false; });
     d.useReaction = raw.useReaction !== false;
     d.useYaku = raw.useYaku !== false;
+    d.teamMode = raw.teamMode === true;
     d.offYaku = Array.isArray(raw.offYaku) ? raw.offYaku.filter(x => typeof x === 'string').slice(0, 60) : [];
     const known = new Set(allFormulas());
     if (Array.isArray(raw.customYaku)) {
@@ -463,7 +496,7 @@ function enabledAtoms() {
     return list.length ? list : ALL_ELEMENTS.slice();
 }
 function settingsSummary() {
-    return { off: ALL_ELEMENTS.filter(e => settings.atoms[e] === false), r: !!settings.useReaction, y: !!settings.useYaku,
+    return { off: ALL_ELEMENTS.filter(e => settings.atoms[e] === false), r: !!settings.useReaction, y: !!settings.useYaku, tm: !!settings.teamMode,
         names: activeYakuList().map(y => y.label).slice(0, 40), mols: settings.customMolecules };
 }
 function cfgSummaryHTML(c) {
@@ -471,7 +504,7 @@ function cfgSummaryHTML(c) {
     const off = Array.isArray(c.off) ? c.off.filter(e => ALL_ELEMENTS.includes(e)) : [];
     const names = Array.isArray(c.names) ? c.names.map(n => String(n).slice(0, 12)) : [];
     const mols = sanitizeMolList(c.mols);
-    return `⚡反応ボーナス: ${c.r ? 'あり' : 'なし'} ／ 👑役: ${c.y ? 'あり（' + names.length + '種類）' : 'なし'} ／ 使わない原子: ${off.length ? off.join('・') : 'なし'}` +
+    return `${c.tm ? '👥チーム戦（向かいが味方） ／ ' : ''}⚡反応ボーナス: ${c.r ? 'あり' : 'なし'} ／ 👑役: ${c.y ? 'あり（' + names.length + '種類）' : 'なし'} ／ 使わない原子: ${off.length ? off.join('・') : 'なし'}` +
         (mols.length ? ` ／ ✏️自作分子: ${mols.map(m => m.label + '(' + customMolFormula(m) + ')').join('・')}` : '');
 }
 function yakuSummaryHTML(i) {
@@ -676,7 +709,7 @@ let state = {
     difficulty: 'normal',
     round: 1,
     scores: [0, 0, 0, 0],
-    roundScores: [0, 0, 0, 0], roundBonus: [0, 0, 0, 0], moleculeLog: [[], [], [], []], yakuLog: [[], [], [], []],
+    roundScores: [0, 0, 0, 0], turnCount: [0, 0, 0, 0], roundBonus: [0, 0, 0, 0], moleculeLog: [[], [], [], []], yakuLog: [[], [], [], []],
     deck: [],
     players: [[], [], [], []],
     turn: 0,
@@ -708,6 +741,8 @@ const net = {
     role: 'none',      // 'none'（一人用）| 'host' | 'guest'
     peer: null,
     conns: {},         // host: 座席番号 -> DataConnection
+    specs: {},         // host: 観戦者ID -> DataConnection（席を持たない）
+    spectator: false,  // guest: 観戦として参加しているか
     hostConn: null,    // guest: ホストへの接続
     mySeat: 0,         // 実際の座席番号（0〜3）
     code: '',
@@ -779,7 +814,7 @@ function returnToTitleNow(notice) {
         difficulty: state.difficulty || 'normal',
         round: 1,
         scores: [0, 0, 0, 0],
-        roundScores: [0, 0, 0, 0], roundBonus: [0, 0, 0, 0], moleculeLog: [[], [], [], []], yakuLog: [[], [], [], []],
+        roundScores: [0, 0, 0, 0], turnCount: [0, 0, 0, 0], roundBonus: [0, 0, 0, 0], moleculeLog: [[], [], [], []], yakuLog: [[], [], [], []],
         deck: [],
         players: [[], [], [], []],
         turn: 0,
@@ -939,6 +974,7 @@ function startRound(difficulty = null) {
     
     updateState({
         gameState: 'PLAYING',
+        teamMode: !!settings.teamMode,
         difficulty: diff,
         deck: newDeck,
         players: initialPlayers,
@@ -953,7 +989,7 @@ function startRound(difficulty = null) {
         totalTurns: 0,
         roundWinner: null,
         showScoreModal: false,
-        roundScores: [0, 0, 0, 0], roundBonus: [0, 0, 0, 0], moleculeLog: [[], [], [], []], yakuLog: [[], [], [], []],
+        roundScores: [0, 0, 0, 0], turnCount: [0, 0, 0, 0], roundBonus: [0, 0, 0, 0], moleculeLog: [[], [], [], []], yakuLog: [[], [], [], []],
         isAnimating: false
     });
 }
@@ -968,10 +1004,20 @@ function nextTurn(currentTurn, dir, skip = false) {
 function endRound(winnerIndex) {
     if (state.gameState !== 'PLAYING' || state.roundWinner !== null) return;
     const roundBonus = [0, 1, 2, 3].map(i => ((state.yakuLog && state.yakuLog[i]) || []).reduce((sum, e) => sum + (e.pts || 0), 0));
-    const roundScores = state.players.map((hand, idx) => {
-        const base = idx === winnerIndex ? 0 : -calculateHandScore(hand);
-        return base + roundBonus[idx];
-    });
+    let roundScores;
+    if (state.teamMode) {
+        // チーム戦: 上がった人のチームは手札の減点なし。負けたチームは2人の手札の合計を引かれる。ボーナスはチームで合算。
+        const winTeam = winnerIndex % 2;
+        const teamPoints = [0, 0];
+        state.players.forEach((hand, idx) => { if (idx % 2 !== winTeam) teamPoints[idx % 2] -= calculateHandScore(hand); });
+        roundBonus.forEach((b, idx) => { teamPoints[idx % 2] += b; });
+        roundScores = state.players.map((hand, idx) => teamPoints[idx % 2]);
+    } else {
+        roundScores = state.players.map((hand, idx) => {
+            const base = idx === winnerIndex ? 0 : -calculateHandScore(hand);
+            return base + roundBonus[idx];
+        });
+    }
     
     const newScores = state.scores.map((s, i) => s + roundScores[i]);
     
@@ -984,16 +1030,21 @@ function endRound(winnerIndex) {
         selectedCards: [],
         isAnimating: false 
     });
+    const best = Math.max(...newScores);
+    emitGameEvent({ k: 'roundEnd', winner: winnerIndex, bonus: roundBonus, team: !!state.teamMode, over: state.round >= MAX_ROUNDS,
+        online: isOnline() && net.seats.filter(x => x.kind === 'human').length >= 2, round: state.round, rounds: MAX_ROUNDS,
+        winners: [0, 1, 2, 3].filter(i => newScores[i] === best) });
 }
 
-function finishTurn(playerIdx, nextDir, skipNext) {
+function finishTurn(playerIdx, nextDir, skipNext, playAgain = false) {
     if (state.gameState !== 'PLAYING') return;
     // ターン交代とアニメーション解除を1回の状態更新で行い、CPU再実行の競合を防ぐ。
     updateState({
-        turn: nextTurn(playerIdx, nextDir, skipNext),
+        turn: playAgain ? playerIdx : nextTurn(playerIdx, nextDir, skipNext),
         phase: 'INIT',
         selectedCards: [],
         totalTurns: state.totalTurns + 1,
+        turnCount: (state.turnCount || [0, 0, 0, 0]).map((n, i) => i === playerIdx ? n + 1 : n),
         isAnimating: false
     });
 }
@@ -1230,6 +1281,8 @@ function executePlayCards(playerIdx, cardsToPlay, moleculeName = null, isSpecial
             let nextDir = state.direction;
             let skipNext = false;
             let newHeStack = state.heStack;
+            const heCounter = isSpecial && specialElement === 'He' && state.heStack > 0;
+            let playAgain = false, swapSeats = [], drawnSeats = [], extraDeck = null;
 
             if (isSpecial) {
                 newLastPlayed = { type: 'special', name: specialElement, cards: cardsToPlay };
@@ -1245,12 +1298,41 @@ function executePlayCards(playerIdx, cardsToPlay, moleculeName = null, isSpecial
                 } else if (specialElement === 'Ne') {
                     skipNext = true;
                     if (!willWin) showPopup('Ne: Skip!', 'special');
+                } else if (specialElement === 'Kr') {
+                    playAgain = true;
+                    if (!willWin) showPopup('Kr: もう一度！', 'special');
+                } else if (specialElement === 'Xe' && !willWin) {
+                    const other = nextTurn(playerIdx, nextDir, false);
+                    const tmp = newPlayers[playerIdx];
+                    newPlayers[playerIdx] = newPlayers[other];
+                    newPlayers[other] = tmp;
+                    swapSeats = [playerIdx, other];
+                    showPopup(`Xe: 手札交換！<br>${playerIdx === 0 && !isOnline() ? 'あなた' : 'P' + (playerIdx + 1)} ⇄ P${other + 1}`, 'special');
+                } else if (specialElement === 'Rn' && !willWin) {
+                    extraDeck = [...state.deck];
+                    [0, 1, 2, 3].filter(i => i !== playerIdx && !(state.teamMode && i % 2 === playerIdx % 2)).forEach(i => {
+                        if (extraDeck.length === 0) extraDeck = generateDeck();
+                        newPlayers[i] = [...(newPlayers[i] || []), extraDeck.pop()];
+                        drawnSeats.push(i);
+                    });
+                    showPopup(state.teamMode ? 'Rn: 相手に1枚！' : 'Rn: みんなに1枚！', 'special');
                 }
             }
 
             const bonusResult = evaluatePlayBonuses(playerIdx, moleculeName, isSpecial, specialElement);
+            // 手札が変わった人の「アトム！」宣言は無効にする（手札交換・ほかの全員ドロー）
+            const resetSeats = swapSeats.concat(drawnSeats);
+            const molqStatusNext = state.molqStatus.map((v, i) => resetSeats.includes(i) ? false : v);
+            const molqAtNext = state.molqDeclaredAt.map((v, i) => resetSeats.includes(i) ? -1 : v);
             state = { ...state, players: newPlayers, lastPlayed: newLastPlayed, direction: nextDir, heStack: newHeStack,
+                deck: extraDeck || state.deck, molqStatus: molqStatusNext, molqDeclaredAt: molqAtNext,
                 moleculeLog: bonusResult.moleculeLog, yakuLog: bonusResult.yakuLog };
+            emitGameEvent({ k: 'play', seat: playerIdx, sp: isSpecial ? specialElement : null, f: isSpecial ? null : getMoleculeFormula(moleculeName),
+                custom: !isSpecial && !!(MOLECULES.find(m => m.name === moleculeName) || {}).custom, defense: heCounter });
+            bonusResult.gained.forEach(g => {
+                if (g.kind === '反応') emitGameEvent({ k: 'react', seat: playerIdx, label: g.label });
+                else emitGameEvent({ k: 'yaku', seat: playerIdx, id: g.id, label: g.label });
+            });
             bonusResult.gained.forEach((g, i) => {
                 scheduleGameTimeout(() => {
                     const who = (playerIdx === 0 && !isOnline()) ? '' : `P${playerIdx + 1} `;
@@ -1264,6 +1346,7 @@ function executePlayCards(playerIdx, cardsToPlay, moleculeName = null, isSpecial
                 const isValidMolq = isMolqDeclared && !isMolqDeclaredThisTurn;
 
                 if (!isValidMolq) {
+                    emitGameEvent({ k: 'penalty', seat: playerIdx });
                     if (!isMolqDeclared) {
                         showPopup(`宣言忘れ！<br>${ATOM_DECLARATION_PENALTY}枚ペナルティ`, 'danger');
                     } else {
@@ -1278,6 +1361,19 @@ function executePlayCards(playerIdx, cardsToPlay, moleculeName = null, isSpecial
                     }, newHand);
                     return;
                 } else {
+                    // 天和・地和：最初の自分のターンで上がった
+                    if (settings.useYaku && ((state.turnCount || [0, 0, 0, 0])[playerIdx] || 0) === 0) {
+                        const yid = playerIdx === 0 ? 'tenhou' : 'chihou';
+                        const ty = activeYakuList().find(y => y.id === yid);
+                        const mine = (state.yakuLog && state.yakuLog[playerIdx]) || [];
+                        if (ty && !mine.some(e => e.id === yid)) {
+                            const nyl = (state.yakuLog || [[], [], [], []]).map(l => l.slice());
+                            nyl[playerIdx].push({ kind: '役', id: ty.id, label: ty.label, pts: ty.pts });
+                            updateState({ yakuLog: nyl });
+                            emitGameEvent({ k: 'yaku', seat: playerIdx, id: ty.id, label: ty.label, pts: ty.pts });
+                            showPopup(`🀄 ${ty.label}！<br>+${ty.pts}`, 'molq-win', 2500);
+                        }
+                    }
                     scheduleGameTimeout(() => {
                         setProcessingAction(false);
                         endRound(playerIdx);
@@ -1291,7 +1387,7 @@ function executePlayCards(playerIdx, cardsToPlay, moleculeName = null, isSpecial
             }
             
             setProcessingAction(false); 
-            finishTurn(playerIdx, nextDir, skipNext);
+            finishTurn(playerIdx, nextDir, skipNext, playAgain);
         });
     };
 
@@ -1334,7 +1430,7 @@ function getPlayableOptions(hand) {
         }
     }
 
-    ['He', 'Ne', 'Ar'].forEach(ng => {
+    NOBLE_GASES.forEach(ng => {
         const card = hand.find(c => c && c.element === ng);
         if (card) {
             options.push({ isSpecial: true, element: ng, cards: [card] });
@@ -1406,7 +1502,7 @@ function getBeginnerPlayableHintHTML() {
 
 
     specialOptions.forEach(option => {
-        if (!['He', 'Ne', 'Ar'].includes(option.element) || seen.has(`special:${option.element}`)) return;
+        if (!NOBLE_GASES.includes(option.element) || seen.has(`special:${option.element}`)) return;
         seen.add(`special:${option.element}`);
         patternHTML.push(`<span class="beginner-pattern special">${option.element}</span>`);
     });
@@ -1487,6 +1583,10 @@ function processCPUTurn() {
                 let scoreB = calculateHandScore(b.cards);
                 if(a.isSpecial && a.element === 'He') scoreA -= 20; 
                 if(b.isSpecial && b.element === 'He') scoreB -= 20;
+                // 新しい希ガス: Xe は手札が多い時ほど交換が得。Kr/Rn は早めに使う
+                const nextSeatCards = (state.players[nextTurn(currentTurn, state.direction, false)] || []).length;
+                const noblePref = (o) => !o.isSpecial ? 0 : o.element === 'Xe' ? (hand.length - nextSeatCards) * 12 - 40 : o.element === 'Kr' ? 15 : o.element === 'Rn' ? -20 : 0;
+                scoreA += noblePref(a); scoreB += noblePref(b);
                 const lpm = state.lastPlayed && state.lastPlayed.type === 'molecule' ? state.lastPlayed.name : null;
                 if (lpm && settings.useReaction && state.difficulty !== 'easy') {
                     const ra = !a.isSpecial && findReaction(lpm, a.molecule.name);
@@ -1558,7 +1658,7 @@ function getValidPlayFor(hand, ids) {
     const cards = [...new Set(ids)].map(id => hand.find(c => c && c.id === id)).filter(Boolean); 
     if (cards.length === 0) return null;
 
-    if (cards.length === 1 && ['He', 'Ne', 'Ar'].includes(cards[0].element)) {
+    if (cards.length === 1 && NOBLE_GASES.includes(cards[0].element)) {
         return { isSpecial: true, element: cards[0].element, cards };
     }
 
@@ -1744,7 +1844,15 @@ function fitUniformCpuCards(){
     }
 }
 
+function updateSpectatorUI() {
+    const on = isSpectator();
+    document.body.classList.toggle('is-spectator', on);
+    let b = document.getElementById('spec-banner');
+    if (on && !b) { b = document.createElement('div'); b.id = 'spec-banner'; b.className = 'spec-banner'; document.body.appendChild(b); }
+    if (b) { b.style.display = on ? '' : 'none'; if (on) b.textContent = '👀 観戦中（手札は見えません）'; }
+}
 function render() {
+    updateSpectatorUI();
     const app = document.getElementById('app');
     
     if (state.gameState === 'LOBBY') {
@@ -1800,6 +1908,9 @@ function render() {
                                 <li><span class="font-bold text-purple-400 px-1 bg-purple-900/40 rounded">He (ヘリウム)</span>: 次の人にカードを2枚引かせます（+2）。Heを出された時にHeを出し返すと、効果を上乗せして回せます。</li>
                                 <li><span class="font-bold text-pink-400 px-1 bg-pink-900/40 rounded">Ne (ネオン)</span>: 次の人の順番を飛ばします（スキップ）。</li>
                                 <li><span class="font-bold text-indigo-400 px-1 bg-indigo-900/40 rounded">Ar (アルゴン)</span>: 順番の進行方向を逆にします（リバース）。</li>
+                                <li><span class="font-bold text-cyan-300 px-1 bg-cyan-900/40 rounded">Kr (クリプトン)</span> <span class="text-xs bg-amber-300 text-slate-950 px-1.5 rounded-full">NEW</span>: もう一度、自分の番になります（連続プレイ）。</li>
+                                <li><span class="font-bold text-teal-300 px-1 bg-teal-900/40 rounded">Xe (キセノン)</span> <span class="text-xs bg-amber-300 text-slate-950 px-1.5 rounded-full">NEW</span>: 次の人と手札をそっくり交換します。</li>
+                                <li><span class="font-bold text-lime-300 px-1 bg-lime-900/40 rounded">Rn (ラドン)</span> <span class="text-xs bg-amber-300 text-slate-950 px-1.5 rounded-full">NEW</span>: 自分以外の全員が1枚引きます。持ったまま負けると原子番号の86点を引かれるので、早めに使いましょう。</li>
                             </ul>
                         </section>
                         <section class="bg-slate-900/80 p-5 rounded-xl border-l-4 border-yellow-500 shadow-md">
@@ -1817,8 +1928,13 @@ function render() {
                             <p class="pl-6">誰かが手札を0枚にする（上がる）とラウンド終了です。残った手札の「原子番号の合計」がマイナス点（ペナルティ）として計算されます。<br/>全${MAX_ROUNDS}ラウンドの合計得点で最終順位が決まります。</p>
                         </section>
 
+                        <section class="bg-slate-900/80 p-5 rounded-xl border-l-4 border-sky-400 shadow-md">
+                            <h3 class="text-xl font-black text-sky-300 mb-3">05　チーム戦（2対2） <span class="text-xs bg-amber-300 text-slate-950 px-2 py-1 rounded-full ml-2 align-middle">NEW</span></h3>
+                            <p class="text-slate-300">「ゲーム設定」でオンにすると、向かいの席が味方（P1とP3 対 P2とP4）になります。誰かが上がると、その人のチームは手札の減点なし。負けたチームは2人の手札の合計を引かれます。反応・役のボーナスはチームで合算され、点数はチームごとの合計です。Rn（ラドン）は相手にだけ効きます。</p>
+                        </section>
+
                         <section class="bg-slate-900/80 p-5 rounded-xl border-l-4 border-amber-400 shadow-md">
-                            <h3 class="text-xl font-black text-amber-300 mb-3">05　反応ボーナスと役 <span class="text-xs bg-amber-300 text-slate-950 px-2 py-1 rounded-full ml-2 align-middle">NEW</span></h3>
+                            <h3 class="text-xl font-black text-amber-300 mb-3">06　反応ボーナスと役 <span class="text-xs bg-amber-300 text-slate-950 px-2 py-1 rounded-full ml-2 align-middle">NEW</span></h3>
                             <p class="mb-3 text-slate-300">⚡<strong class="text-white">反応</strong>：場に出ている分子から、化学反応でつながる分子を出すとボーナス点！（例：N₂のあとにNH₃）<br/>👑<strong class="text-white">役</strong>：同じラウンドの間に自分が出した分子の組み合わせがそろうと、1ラウンドに1回ずつボーナス点。<br/>ボーナスはラウンド終了時の点数に加算されます（上がれなかった人も加点されます）。</p>
                             <h4 class="font-black text-amber-200 mt-4 mb-2">⚡ 反応一覧</h4>
                             <div class="yk-grid">${reactionListHTML}</div>
@@ -1838,7 +1954,10 @@ function render() {
                 </div>
 
                 <div class="title-start-zone">
-                    <button type="button" data-action="open-settings" class="title-settings-btn">⚙ ゲーム設定（使う原子・反応・役）</button>
+                    <div class="title-btn-row">
+                        <button type="button" data-action="open-settings" class="title-settings-btn">⚙ ゲーム設定</button>
+                        <button type="button" data-action="open-achv" class="title-settings-btn" style="border-color:#facc15;background:rgba(250,204,21,.14);color:#fef9c3">🏅 実績 ${achvProgressText()}</button>
+                    </div>
                     <div class="title-start-label">難易度を選んでスタート</div>
                     <div class="title-start-buttons">
                         <button data-action="start-game" data-difficulty="easy" class="bg-green-600 hover:bg-green-500 active:scale-95 text-white rounded-xl font-bold shadow-lg transition-all touch-manipulation border border-green-400">
@@ -1944,7 +2063,14 @@ function render() {
             const winners = [];
             state.scores.forEach((s, i) => { if (s === maxScore) winners.push(i); });
             
-            if (winners.length === 1 && winners[0] === 0) {
+            if (state.teamMode) {
+                const teams = [...new Set(winners.map(w => w % 2))];
+                winMessage = teams.length > 1 ? '🤝 チーム戦は引き分け！'
+                    : isSpectator() ? `🏆 総合優勝: ${teams[0] === 0 ? '🟦' : '🟥'}チーム！`
+                    : (teams[0] === 0 ? '🏆 総合優勝: あなたのチーム！' : '🏆 総合優勝: 相手チーム');
+            } else if (isSpectator()) {
+                winMessage = `🏆 総合優勝: ${winners.map(w => `P${pNum(w)}`).join(' と ')}！`;
+            } else if (winners.length === 1 && winners[0] === 0) {
                 winMessage = '🏆 総合優勝: あなた！';
             } else if (winners.length > 1 && winners.includes(0)) {
                 winMessage = '🏆 総合優勝: あなた (同点)';
@@ -1952,7 +2078,12 @@ function render() {
                 winMessage = `🏆 総合優勝: ${winners.map(w => `P${pNum(w)}`).join(' と ')}！`;
             }
         } else {
-            winMessage = state.roundWinner === 0 ? '🎉 あなたの勝ち！' : `🎉 P${pNum(state.roundWinner)} の勝ち！`;
+            winMessage = (state.roundWinner === 0 && !isSpectator()) ? '🎉 あなたの勝ち！' : `🎉 P${pNum(state.roundWinner)} の勝ち！`;
+            if (state.teamMode) {
+                const wp = `P${pNum(state.roundWinner)} が上がり`;
+                winMessage = isSpectator() ? `🎉 ${wp}！（${state.roundWinner % 2 === 0 ? '🟦' : '🟥'}チームの勝ち）`
+                    : (state.roundWinner % 2 === 0 ? `🎉 あなたのチームの勝ち！（${wp}）` : `😖 相手チームの勝ち（${wp}）`);
+            }
         }
 
         scoreModalHTML = `
@@ -1968,7 +2099,7 @@ function render() {
                     
                     <div class="bg-slate-900 rounded-xl p-4 mb-6 shadow-inner border border-slate-700 text-left">
                         <div class="flex justify-between text-xs text-slate-400 mb-2 border-b border-slate-700 pb-2 px-2">
-                            <span>プレイヤー</span>
+                            <span>${state.teamMode ? 'プレイヤー（🟦＝あなたのチーム／🟥＝相手チーム。点数はチーム合計）' : 'プレイヤー'}</span>
                             <div class="flex gap-4"><span class="w-16 text-right">今回の点</span><span class="w-16 text-right">累計</span></div>
                         </div>
                         ${(() => {
@@ -1998,7 +2129,7 @@ function render() {
                                 <div class="flex justify-between items-center py-2 px-2 border-b border-slate-700/50 last:border-0 ${i === 0 ? 'text-emerald-400 font-bold text-lg bg-emerald-900/20 rounded' : 'text-base text-gray-200'}">
                                     <span>
                                         <span class="inline-block w-8 font-bold text-slate-500 text-sm mr-1">${currentRank}位</span>
-                                        ${isFinalWinner ? '👑 ' : ''}P${pNum(i)} ${i === 0 ? '(あなた)' : (isOnline() ? '(' + esc(seatName(i)) + ')' : '')}
+                                        ${isFinalWinner ? '👑 ' : ''}${state.teamMode ? (i % 2 === 0 ? '🟦' : '🟥') : ''}P${pNum(i)} ${(i === 0 && !isSpectator()) ? '(あなた)' : (isOnline() ? '(' + esc(seatName(i)) + ')' : '')}
                                         ${yakuSummaryHTML(i)}
                                     </span>
                                     <div class="flex gap-4 items-center">
@@ -2057,6 +2188,7 @@ function render() {
                         <span class="text-xs md:text-sm opacity-80 bg-white/10 px-2 py-1 rounded-full">R ${state.round}/${MAX_ROUNDS}</span>
                         <span class="text-xs md:text-sm opacity-80 bg-white/10 px-2 py-1 rounded-full">${difficultyLabel}</span>
                         <button type="button" data-action="open-yaku" class="yk-open-btn">📖 役・反応</button>
+                        ${specCount() > 0 ? `<span class="text-xs md:text-sm opacity-80 bg-white/10 px-2 py-1 rounded-full">👀 観戦 ${specCount()}</span>` : ''}
                         <span id="reset-button-anchor" class="text-xs md:text-sm bg-white/5 text-slate-300 border border-white/10 px-3 py-1 rounded-full whitespace-nowrap" style="visibility:hidden; pointer-events:none;">スタートに戻る</span>
                     </div>
                     <div class="phase-badge fixed-turn-status bg-cyan-400/12 text-cyan-200 border border-cyan-300/20 text-xs md:text-sm" role="status"><span class="turn-main-line">${turnSummaryText}</span></div>
@@ -2070,7 +2202,7 @@ function render() {
                         <div class="score-strip text-sm font-medium">
                         ${[0, 1, 2, 3].sort((x, y) => pNum(x) - pNum(y)).map((i) => { const s = state.scores[i]; return `
                             <div class="rounded-xl px-3 py-2 border ${i === state.turn && state.roundWinner === null ? 'border-blue-400 bg-blue-500/12 text-blue-200 turn-glow' : 'border-white/10 bg-white/5 text-gray-300'}">
-                                <div class="text-[11px] uppercase tracking-wider opacity-70">P${pNum(i)}</div>
+                                <div class="text-[11px] uppercase tracking-wider opacity-70">${state.teamMode ? (i % 2 === 0 ? '🟦' : '🟥') : ''}P${pNum(i)}</div>
                                 <div class="font-black text-base ${s < 0 ? 'text-red-300' : 'text-white'}">${s}</div>
                             </div>
                         `; }).join('')}
@@ -2635,6 +2767,7 @@ class SupaPeer extends SbEmitter {
         if (this._seenPairs.has(m.pair)) return; // 申し込みの再送は無視
         this._seenPairs.add(m.pair);
         const conn = new SupaConn(this, m.from, 'host');
+        conn.metadata = { spectate: m.spec === true };
         this._conns.add(conn);
         this.emit('connection', conn);
         conn._attach(m.pair).then(() => {
@@ -2645,8 +2778,9 @@ class SupaPeer extends SbEmitter {
         }).catch(() => conn._remoteClosed());
     }
     // ゲスト: 部屋(受付チャンネル)にホストがいるか確かめ、専用チャンネルを作って参加を申し込む
-    connect(to) {
+    connect(to, opts) {
         const conn = new SupaConn(this, to, 'guest');
+        conn.metadata = { spectate: !!(opts && opts.spectate) };
         this._conns.add(conn);
         this._startGuest(conn, to);
         return conn;
@@ -2671,7 +2805,7 @@ class SupaPeer extends SbEmitter {
                     this.emit('error', { type: 'peer-unavailable' });
                     return;
                 }
-                sbSend(inbox, { t: 'connect', from: this.id, pair });
+                sbSend(inbox, { t: 'connect', from: this.id, pair, spec: !!(conn.metadata && conn.metadata.spectate) });
                 setTimeout(tick, 1500);
             };
             tick();
@@ -2715,11 +2849,15 @@ function safeSend(conn, msg) {
 function netBroadcast(msg) {
     if (!isHost()) return;
     Object.values(net.conns).forEach(c => safeSend(c, msg));
+    Object.values(net.specs || {}).forEach(c => safeSend(c, msg));
 }
 function netSendEach(makeMsg) {
     if (!isHost()) return;
     Object.entries(net.conns).forEach(([seat, c]) => safeSend(c, makeMsg(Number(seat))));
+    Object.values(net.specs || {}).forEach(c => safeSend(c, makeMsg(-1))); // -1 = 観戦者（手札は全員伏せる）
 }
+const specCount = () => isHost() ? Object.keys(net.specs || {}).length : (state.specCount || 0);
+const isSpectator = () => isGuest() && !!net.spectator;
 
 function showToast(text, ms = 4200) {
     const el = document.createElement('div');
@@ -2732,13 +2870,15 @@ function showToast(text, ms = 4200) {
 // ---------- 盤面の配信（ホスト → ゲスト） ----------
 // 座席を回して「受け取る人が P1（画面下）」になる視点に変換し、他人の手札は伏せる。
 function buildViewFor(seat) {
+    const spec = seat < 0; // 観戦者: ホスト視点で、全員の手札を伏せる
+    if (spec) seat = 0;
     const rot = (arr) => [0, 1, 2, 3].map(v => arr[(v + seat) % 4]);
     const reveal = state.roundWinner !== null; // ラウンド終了後は全員の手札を公開
     const players = [0, 1, 2, 3].map(v => {
         const real = (v + seat) % 4;
         return (state.players[real] || []).map(c => {
             if (!c) return c;
-            return (v === 0 || reveal) ? { id: c.id, element: c.element } : { id: c.id, element: null };
+            return ((v === 0 && !spec) || reveal) ? { id: c.id, element: c.element } : { id: c.id, element: null };
         });
     });
     const lp = state.lastPlayed;
@@ -2749,7 +2889,9 @@ function buildViewFor(seat) {
         roundScores: rot(state.roundScores),
         roundBonus: rot(state.roundBonus || [0, 0, 0, 0]),
         mols: settings.customMolecules,
-        gcfg: { r: !!settings.useReaction, y: activeYakuList().map(y => ({ id: y.id, label: y.label, pts: y.pts, set: y.set, count: y.count || y.set.length, text: y.text, custom: !!y.custom })) },
+        team: !!state.teamMode,
+        sc: specCount(),
+        gcfg: { r: !!settings.useReaction, y: activeYakuList().map(y => ({ id: y.id, label: y.label, pts: y.pts, set: y.set, count: y.count || y.set.length, text: y.text, custom: !!y.custom, sp: !!y.special })) },
         yakuLog: rot(state.yakuLog || [[], [], [], []]),
         moleculeLog: rot(state.moleculeLog || [[], [], [], []]),
         deckCount: state.deck.length,
@@ -2783,16 +2925,16 @@ function sanitizeGameCfg(g) {
     if (Array.isArray(g.y)) g.y.slice(0, 40).forEach(y => {
         if (!y || typeof y.label !== 'string' || !Array.isArray(y.set)) return;
         const set = y.set.filter(x => typeof x === 'string').slice(0, 40).map(x => x.slice(0, 20));
-        if (!set.length) return;
+        if (!set.length && !(y.sp && (y.id === 'tenhou' || y.id === 'chihou'))) return;
         out.y.push({ id: String(y.id).slice(0, 40), label: y.label.slice(0, 12), pts: Math.max(0, Math.min(99, parseInt(y.pts, 10) || 0)),
-            set, count: Math.max(1, Math.min(set.length, parseInt(y.count, 10) || set.length)), text: String(y.text || '').slice(0, 80), custom: !!y.custom });
+            set, count: Math.max(1, Math.min(set.length || 1, parseInt(y.count, 10) || set.length || 1)), text: String(y.text || '').slice(0, 80), custom: !!y.custom, sp: !!y.sp });
     });
     return out;
 }
 // いま遊んでいる部屋の「役・反応」設定（ゲストはホストの設定を受け取って使う）
 function currentGameCfg() {
     if (isGuest() && net.gameCfg) return net.gameCfg;
-    return { r: !!settings.useReaction, y: activeYakuList().map(y => ({ id: y.id, label: y.label, pts: y.pts, set: y.set, count: y.count || y.set.length, text: y.text, custom: !!y.custom })) };
+    return { r: !!settings.useReaction, y: activeYakuList().map(y => ({ id: y.id, label: y.label, pts: y.pts, set: y.set, count: y.count || y.set.length, text: y.text, custom: !!y.custom, sp: !!y.special })) };
 }
 function applyHostState(v) {
     if (!v || !Array.isArray(v.players) || v.players.length !== 4) return;
@@ -2813,6 +2955,8 @@ function applyHostState(v) {
         scores: v.scores,
         roundScores: v.roundScores,
         roundBonus: v.roundBonus || [0, 0, 0, 0],
+        specCount: Math.max(0, Math.min(99, v.sc | 0)),
+        teamMode: v.team === true,
         yakuLog: v.yakuLog || [[], [], [], []],
         moleculeLog: Array.isArray(v.moleculeLog) && v.moleculeLog.length === 4 ? v.moleculeLog.map(a => Array.isArray(a) ? a.filter(x => typeof x === 'string').slice(0, 60) : []) : [[], [], [], []],
         deck: new Array(Math.max(0, v.deckCount | 0)).fill(0),
@@ -2839,6 +2983,7 @@ function applyHostState(v) {
 
 // ゲストの操作 → ホストへ送信
 function guestSend(action) {
+    if (isSpectator()) return;
     const conn = net.hostConn;
     if (!conn || state.gameState !== 'PLAYING' || state.roundWinner !== null) return;
     const myTurn = state.turn === 0 && !state.isAnimating;
@@ -2875,10 +3020,16 @@ function onHostData(m) {
     switch (m.t) {
         case 'welcome':
             net.mySeat = Math.min(3, Math.max(0, m.seat | 0));
+            net.spectator = m.spectator === true;
+            if (net.spectator) {
+                showToast(m.reason === 'started' ? 'ゲーム中のため、観戦で参加しました（手札は見えません）'
+                    : m.reason === 'full' ? '満員のため、観戦で参加しました' : '観戦で参加しました（手札は見えません）', 5000);
+            }
             break;
         case 'lobby':
             if (Array.isArray(m.seats) && m.seats.length === 4) net.seats = m.seats;
             if (m.difficulty) state = { ...state, difficulty: m.difficulty };
+            state = { ...state, specCount: Math.max(0, Math.min(99, m.sc | 0)) };
             if (m.cfg && typeof m.cfg === 'object') {
                 net.cfg = m.cfg;
                 if (isGuest()) applyCustomMolecules(sanitizeMolList(m.cfg.mols));
@@ -2897,6 +3048,11 @@ function onHostData(m) {
         case 'anim':
             runRemoteAnim(m);
             break;
+        case 'ev': {
+            const e = sanitizeGameEvent(m.ev);
+            if (e) { try { achvHandle(e, net.mySeat); } catch (err) {} }
+            break;
+        }
         case 'reject':
             returnToTitleNow(m.reason || '参加できませんでした');
             break;
@@ -2984,22 +3140,39 @@ function onGuestData(seat, m) {
 }
 
 function lobbyPayload() {
-    return { t: 'lobby', seats: net.seats.map(s => ({ kind: s.kind, name: s.name || '' })), difficulty: state.difficulty, cfg: settingsSummary() };
+    return { t: 'lobby', seats: net.seats.map(s => ({ kind: s.kind, name: s.name || '' })), difficulty: state.difficulty, cfg: settingsSummary(), sc: Object.keys(net.specs || {}).length };
 }
 function broadcastLobby() { netBroadcast(lobbyPayload()); }
 
 function onGuestConnection(conn) {
     conn.on('open', () => {
-        if (!isHost() || state.gameState !== 'LOBBY') {
-            safeSend(conn, { t: 'reject', reason: 'この部屋ではすでにゲームが始まっています' });
+        if (!isHost() || (state.gameState !== 'LOBBY' && state.gameState !== 'PLAYING')) {
+            safeSend(conn, { t: 'reject', reason: 'この部屋は参加を受け付けていません' });
             setTimeout(() => { try { conn.close(); } catch (err) {} }, 600);
             return;
         }
+        const wantSpec = !!(conn.metadata && conn.metadata.spectate);
         let seat = -1;
-        for (let i = 1; i < 4; i++) { if (net.seats[i].kind === 'empty') { seat = i; break; } }
+        if (!wantSpec && state.gameState === 'LOBBY') {
+            for (let i = 1; i < 4; i++) { if (net.seats[i].kind === 'empty') { seat = i; break; } }
+        }
         if (seat < 0) {
-            safeSend(conn, { t: 'reject', reason: 'この部屋は満員です' });
-            setTimeout(() => { try { conn.close(); } catch (err) {} }, 600);
+            // 席に座れない（満員・ゲーム中・観戦希望）場合は、観戦者として受け入れる
+            if (Object.keys(net.specs).length >= 8) {
+                safeSend(conn, { t: 'reject', reason: '観戦席が満員です' });
+                setTimeout(() => { try { conn.close(); } catch (err) {} }, 600);
+                return;
+            }
+            const sid = 's' + (net.specSeq = (net.specSeq || 0) + 1);
+            conn.__spec = sid;
+            net.specs[sid] = conn;
+            const reason = wantSpec ? 'spec' : (state.gameState === 'PLAYING' ? 'started' : 'full');
+            safeSend(conn, { t: 'welcome', seat: 0, spectator: true, reason });
+            safeSend(conn, lobbyPayload());
+            if (state.gameState === 'PLAYING') safeSend(conn, { t: 'state', v: buildViewFor(-1) });
+            conn.on('data', () => {});
+            broadcastLobby();
+            if (state.gameState === 'PLAYING') updateState({}); else render();
             return;
         }
         conn.__seat = seat;
@@ -3016,6 +3189,12 @@ function onGuestConnection(conn) {
 }
 
 function onGuestGone(conn) {
+    if (conn.__spec && isHost()) {
+        delete net.specs[conn.__spec];
+        broadcastLobby();
+        if (state.gameState === 'PLAYING') updateState({}); else render();
+        return;
+    }
     const seat = conn.__seat;
     if (seat === undefined || !isHost() || net.conns[seat] !== conn) return;
     delete net.conns[seat];
@@ -3080,6 +3259,7 @@ async function hostCreateRoom(name) {
     net.name = name;
     net.mySeat = 0;
     net.conns = {};
+    net.specs = {};
     net.hostConn = null;
     net.seats = [{ kind: 'human', name }, { kind: 'empty' }, { kind: 'empty' }, { kind: 'empty' }];
     peer.on('connection', onGuestConnection);
@@ -3089,11 +3269,11 @@ async function hostCreateRoom(name) {
     render();
 }
 
-async function guestJoin(name, code) {
+async function guestJoin(name, code, spectate = false) {
     const peer = await openPeer(null);
     return new Promise((resolve, reject) => {
         let done = false;
-        const conn = peer.connect(ONLINE_PREFIX + code, { reliable: true, serialization: 'json' });
+        const conn = peer.connect(ONLINE_PREFIX + code, { reliable: true, serialization: 'json', spectate: !!spectate });
         const fail = (message) => {
             if (done) return;
             done = true;
@@ -3119,12 +3299,13 @@ async function guestJoin(name, code) {
             net.code = code;
             net.name = name;
             net.mySeat = 0;
+            net.spectator = false;
             net.hostSeen = Date.now();
             net.seats = defaultSeats().map((s, i) => i === 0 ? { kind: 'human', name: '' } : { kind: 'empty' });
             conn.on('data', onHostData);
             conn.on('close', onHostGone);
             conn.on('error', onHostGone);
-            safeSend(conn, { t: 'hello', name });
+            safeSend(conn, { t: 'hello', name, spectate: !!spectate });
             state = { ...state, gameState: 'LOBBY' };
             render();
             resolve();
@@ -3167,9 +3348,12 @@ function netShutdown() {
     const peer = net.peer, wasHost = isHost(), hostConn = net.hostConn;
     if (wasHost) netBroadcast({ t: 'closed' });
     // 先に状態を初期化してから閉じる（close イベントの再入を防ぐ）
+    if (wasHost) Object.values(net.specs || {}).forEach(c => { try { c.close(); } catch (err) {} });
     net.role = 'none';
     net.peer = null;
     net.conns = {};
+    net.specs = {};
+    net.spectator = false;
     net.hostConn = null;
     net.mySeat = 0;
     net.code = '';
@@ -3186,7 +3370,7 @@ function renderLobbyHTML() {
     const seatsHTML = [0, 1, 2, 3].map(i => {
         const s = net.seats[i] || { kind: 'empty' };
         const human = s.kind === 'human';
-        const me = i === net.mySeat;
+        const me = !isSpectator() && i === net.mySeat;
         const label = human ? esc(s.name || `プレイヤー${i + 1}`) : '空席';
         const sub = human ? (i === 0 ? 'ホスト' : '参加中') : (host ? '開始時にCPUが入ります' : 'CPUが入ります');
         return `<div class="ol-seat ${human ? 'is-on' : ''} ${me ? 'is-me' : ''}">
@@ -3209,6 +3393,7 @@ function renderLobbyHTML() {
             </div>
             <div class="ol-seats">${seatsHTML}</div>
             <div class="ol-diff-row">${diffHTML}</div>
+            ${specCount() > 0 || isSpectator() ? `<div class="ol-cfg">👀 観戦者: ${specCount()}人${isSpectator() ? '（あなたは観戦で参加中）' : ''}</div>` : ''}
             <div class="ol-cfg">${esc(cfgSummaryHTML(host ? settingsSummary() : net.cfg)) || 'ゲーム設定: ホストの設定に従います'}${host ? '<div style="margin-top:6px"><button type="button" class="ol-btn" data-action="open-settings">⚙ ゲーム設定を変更</button></div>' : ''}</div>
             <div class="ol-status ${host ? '' : 'is-wait'}">${host
                 ? `${humans}人が参加中。空席はCPUが入ります。`
@@ -3246,6 +3431,7 @@ function copyInviteLink() {
 
 // true を返したら、通常のクリック処理は行わない
 function handleOnlineAction(action, btn) {
+    if (action === 'open-achv') { openAchvPanel(); return true; }
     if (action === 'open-yaku') { openYakuPanel(); return true; }
     if (action === 'open-settings') {
         if (state.gameState === 'TITLE' || (isHost() && state.gameState === 'LOBBY')) openSettingsDialog();
@@ -3270,6 +3456,181 @@ function handleOnlineAction(action, btn) {
     return false;
 }
 
+// =====================================================================
+// 実績バッジ（この端末のブラウザに保存）。ゲーム中の出来事はホストからゲストにも配られる。
+// =====================================================================
+const ACHV_KEY = 'bunshi-achv-v1';
+const countKeys = (o) => Object.keys(o || {}).length;
+const ACHIEVEMENTS = [
+    { id: 'first_mol', ico: '🧪', name: 'はじめの一歩', desc: '分子を初めて作る', prog: st => [st.molPlays, 1] },
+    { id: 'mol10', ico: '⚗️', name: '見習い化学者', desc: '分子を合計10回作る', prog: st => [st.molPlays, 10] },
+    { id: 'mol50', ico: '🔬', name: 'ベテラン化学者', desc: '分子を合計50回作る', prog: st => [st.molPlays, 50] },
+    { id: 'types10', ico: '📚', name: '分子コレクター', desc: '10種類の分子を作る', prog: st => [st.molSet.length, 10] },
+    { id: 'types_all', ico: '🎓', name: '分子博士', desc: '基本の分子を全種類作る', prog: st => [st.molSet.filter(f => BASE_MOLECULES.some(m => getMoleculeFormula(m.name) === f)).length, BASE_MOLECULES.length] },
+    { id: 'first_react', ico: '⚡', name: '化学反応！', desc: '反応ボーナスを初めて決める', prog: st => [st.reacts, 1] },
+    { id: 'react20', ico: '🌩️', name: '反応マスター', desc: '反応ボーナスを合計20回決める', prog: st => [st.reacts, 20] },
+    { id: 'neutral5', ico: '⚖️', name: '中和の達人', desc: '中和反応を5回決める', prog: st => [st.reactLabels['中和反応'] || 0, 5] },
+    { id: 'burn5', ico: '🔥', name: '燃焼ファイター', desc: '燃焼を5回決める', prog: st => [st.reactLabels['燃焼'] || 0, 5] },
+    { id: 'haber', ico: '🏭', name: '工業化学の力', desc: 'ハーバー・ボッシュ法を決める', prog: st => [st.reactLabels['ハーバー・ボッシュ法'] || 0, 1] },
+    { id: 'first_yaku', ico: '👑', name: '初めての役', desc: '役を初めてそろえる', prog: st => [countKeys(st.yakuIds), 1] },
+    { id: 'yaku5', ico: '🎴', name: '役コレクター', desc: '5種類の役をそろえる', prog: st => [countKeys(st.yakuIds), 5] },
+    { id: 'strongacid', ico: '🧫', name: '強酸トリオ', desc: '強酸トリオの役をそろえる', prog: st => [st.yakuIds.strongacid || 0, 1] },
+    { id: 'noble3', ico: '💨', name: '希ガス御三家', desc: '希ガス・コンプリートの役をそろえる', prog: st => [st.yakuIds.noble || 0, 1] },
+    { id: 'noble6', ico: '🌈', name: 'ノーブルマスター', desc: 'ノーブルマスターの役をそろえる', prog: st => [st.yakuIds.noble6 || 0, 1] },
+    { id: 'specials6', ico: '🎈', name: '希ガスコレクター', desc: '6種類の希ガスカードを使う', prog: st => [st.specials.length, 6] },
+    { id: 'round_win', ico: '🥇', name: '初勝利', desc: 'ラウンドに勝つ', prog: st => [st.roundWins, 1] },
+    { id: 'game_win', ico: '🏆', name: '初優勝', desc: 'ゲームで総合優勝する', prog: st => [st.gameWins, 1] },
+    { id: 'sweep', ico: '💯', name: '全勝優勝', desc: '全ラウンドに勝って優勝する', prog: st => [st.sweeps, 1] },
+    { id: 'big_round', ico: '💰', name: '大量得点', desc: '1ラウンドでボーナス20点以上', prog: st => [st.bigRound, 20] },
+    { id: 'he_defense', ico: '🛡️', name: 'ヘリウム返し', desc: 'Heを出されたらHeで返す', prog: st => [st.heDefense, 1] },
+    { id: 'penalty', ico: '🙈', name: 'うっかり屋さん', desc: 'アトム！の宣言を忘れてペナルティ', prog: st => [st.penalties, 1] },
+    { id: 'custom_mol', ico: '💡', name: '発明家', desc: '自作の分子を出す', prog: st => [st.customPlays, 1] },
+    { id: 'glucose', ico: '🍬', name: '光合成', desc: 'ブドウ糖を作る（24枚！）', prog: st => [st.glucose, 1] },
+    { id: 'online', ico: '🌐', name: 'オンラインデビュー', desc: 'オンライン対戦を最後まで遊ぶ', prog: st => [st.onlineGames, 1] },
+    { id: 'team_win', ico: '🤝', name: '名コンビ', desc: 'チーム戦で総合優勝する', prog: st => [st.teamWins, 1] },
+    { id: 'spectate', ico: '👀', name: '観戦デビュー', desc: '観戦で1ラウンド見届ける', prog: st => [st.spectated, 1] }
+];
+function defaultAchv() {
+    return { unlocked: {}, st: { molPlays: 0, molSet: [], reacts: 0, reactLabels: {}, yakuIds: {}, specials: [], roundWins: 0, gameWins: 0, sweeps: 0,
+        bigRound: 0, heDefense: 0, penalties: 0, customPlays: 0, glucose: 0, onlineGames: 0, teamWins: 0, spectated: 0 } };
+}
+function sanitizeAchv(raw) {
+    const d = defaultAchv();
+    if (!raw || typeof raw !== 'object') return d;
+    const num = (v) => Math.max(0, Math.min(1e6, parseInt(v, 10) || 0));
+    const strs = (a) => Array.isArray(a) ? [...new Set(a.filter(x => typeof x === 'string').map(x => x.slice(0, 24)))].slice(0, 80) : [];
+    const rs = raw.st || {};
+    ['molPlays', 'reacts', 'roundWins', 'gameWins', 'sweeps', 'bigRound', 'heDefense', 'penalties', 'customPlays', 'glucose', 'onlineGames', 'teamWins', 'spectated'].forEach(k => { d.st[k] = num(rs[k]); });
+    d.st.molSet = strs(rs.molSet);
+    d.st.specials = strs(rs.specials).filter(x => NOBLE_GASES.includes(x));
+    ['reactLabels', 'yakuIds'].forEach(k => {
+        if (rs[k] && typeof rs[k] === 'object') Object.keys(rs[k]).slice(0, 60).forEach(key => { d.st[k][String(key).slice(0, 24)] = num(rs[k][key]); });
+    });
+    if (raw.unlocked && typeof raw.unlocked === 'object') ACHIEVEMENTS.forEach(a => { if (raw.unlocked[a.id]) d.unlocked[a.id] = num(raw.unlocked[a.id]) || 1; });
+    return d;
+}
+let achv = (() => { try { return sanitizeAchv(JSON.parse(localStorage.getItem(ACHV_KEY))); } catch (err) { return defaultAchv(); } })();
+function saveAchv() { try { localStorage.setItem(ACHV_KEY, JSON.stringify(achv)); } catch (err) {} }
+function achvProgressText() { return `${Object.keys(achv.unlocked).length}/${ACHIEVEMENTS.length}`; }
+
+let achvToastWrap = null;
+function showAchvToast(a) {
+    if (!achvToastWrap) { achvToastWrap = document.createElement('div'); achvToastWrap.className = 'ach-toast-wrap'; document.body.appendChild(achvToastWrap); }
+    const el = document.createElement('div');
+    el.className = 'ach-toast';
+    el.innerHTML = `🏅 実績解除！ ${a.ico} ${esc(a.name)}<small>${esc(a.desc)}</small>`;
+    achvToastWrap.appendChild(el);
+    try { Sound.special(); } catch (err) {}
+    setTimeout(() => el.remove(), 3500);
+}
+function achvCheck() {
+    let changed = false;
+    ACHIEVEMENTS.forEach(a => {
+        if (achv.unlocked[a.id]) return;
+        const [cur, max] = a.prog(achv.st);
+        if (cur >= max) { achv.unlocked[a.id] = Date.now(); changed = true; showAchvToast(a); }
+    });
+    if (changed) { saveAchv(); const b = document.querySelector('[data-action="open-achv"]'); if (b) b.textContent = `🏅 実績 ${achvProgressText()}`; }
+}
+let achvRoundWins = 0;
+function achvHandle(ev, mySeat) {
+    const st = achv.st;
+    const mine = ev.seat === mySeat;
+    if (isSpectator()) {
+        if (ev.k === 'roundEnd') st.spectated++;
+        saveAchv(); achvCheck();
+        return;
+    }
+    if (ev.k === 'play' && mine) {
+        if (ev.sp) {
+            if (!st.specials.includes(ev.sp)) st.specials.push(ev.sp);
+            if (ev.defense) st.heDefense++;
+        } else if (ev.f) {
+            st.molPlays++;
+            if (!st.molSet.includes(ev.f)) st.molSet.push(ev.f);
+            if (ev.custom) st.customPlays++;
+            if (ev.f === 'C₆H₁₂O₆') st.glucose++;
+        }
+    } else if (ev.k === 'react' && mine) {
+        st.reacts++;
+        st.reactLabels[ev.label] = (st.reactLabels[ev.label] || 0) + 1;
+    } else if (ev.k === 'yaku' && mine) {
+        st.yakuIds[ev.id] = (st.yakuIds[ev.id] || 0) + 1;
+    } else if (ev.k === 'penalty' && mine) {
+        st.penalties++;
+    } else if (ev.k === 'roundEnd') {
+        if (ev.round === 1) achvRoundWins = 0;
+        const sameTeam = (a, b) => ev.team ? a % 2 === b % 2 : a === b;
+        if (sameTeam(ev.winner, mySeat)) { st.roundWins++; achvRoundWins++; }
+        const myBonus = ev.bonus.reduce((sum, b, i) => sum + (sameTeam(i, mySeat) ? b : 0), 0);
+        if (ev.team ? myBonus > 0 : true) st.bigRound = Math.max(st.bigRound, Math.min(ev.team ? myBonus : (ev.bonus[mySeat] || 0), 999));
+        if (ev.over) {
+            if (ev.online) st.onlineGames++;
+            if (ev.winners.some(w => sameTeam(w, mySeat))) {
+                st.gameWins++;
+                if (ev.team && new Set(ev.winners.map(w => w % 2)).size === 1) st.teamWins++;
+                if (achvRoundWins >= ev.rounds) st.sweeps++;
+            }
+        }
+    }
+    saveAchv();
+    achvCheck();
+}
+// 出来事を自分で処理し、オンラインではゲストにも配る（座席番号は実際の座席のまま）
+function emitGameEvent(ev) {
+    try { achvHandle(ev, 0); } catch (err) {}
+    if (isHost()) netBroadcast({ t: 'ev', ev });
+}
+function sanitizeGameEvent(e) {
+    if (!e || typeof e !== 'object') return null;
+    const seat = (v) => Math.max(0, Math.min(3, parseInt(v, 10) || 0));
+    const str = (v) => String(v == null ? '' : v).slice(0, 24);
+    const arr4 = (a) => [0, 1, 2, 3].map(i => Math.max(-9999, Math.min(9999, parseInt(a && a[i], 10) || 0)));
+    switch (e.k) {
+        case 'play': return { k: 'play', seat: seat(e.seat), sp: NOBLE_GASES.includes(e.sp) ? e.sp : null, f: e.f ? str(e.f) : null, custom: e.custom === true, defense: e.defense === true };
+        case 'react': return { k: 'react', seat: seat(e.seat), label: str(e.label) };
+        case 'yaku': return { k: 'yaku', seat: seat(e.seat), id: str(e.id), label: str(e.label) };
+        case 'penalty': return { k: 'penalty', seat: seat(e.seat) };
+        case 'roundEnd': return { k: 'roundEnd', seat: seat(e.winner), winner: seat(e.winner), bonus: arr4(e.bonus), team: e.team === true, over: e.over === true, online: e.online === true,
+            round: Math.max(1, Math.min(9, parseInt(e.round, 10) || 1)), rounds: Math.max(1, Math.min(9, parseInt(e.rounds, 10) || 1)),
+            winners: (Array.isArray(e.winners) ? e.winners : []).slice(0, 4).map(seat) };
+    }
+    return null;
+}
+let achvOverlay = null;
+function openAchvPanel() {
+    if (!achvOverlay) {
+        achvOverlay = document.createElement('div');
+        achvOverlay.className = 'st-overlay';
+        document.body.appendChild(achvOverlay);
+        achvOverlay.addEventListener('click', (e) => {
+            if (e.target === achvOverlay || e.target.closest('[data-av="close"]')) achvOverlay.classList.remove('is-open');
+            else if (e.target.closest('[data-av="reset"]')) {
+                if (confirm('実績と記録をすべてリセットします。よろしいですか？')) { achv = defaultAchv(); saveAchv(); renderAchvPanel(); render(); }
+            }
+        });
+    }
+    renderAchvPanel();
+    achvOverlay.classList.add('is-open');
+}
+function renderAchvPanel() {
+    const _pn = achvOverlay && achvOverlay.querySelector('.st-panel'); const _sc = _pn ? _pn.scrollTop : 0;
+    const items = ACHIEVEMENTS.map(a => {
+        const on = !!achv.unlocked[a.id];
+        const [cur, max] = a.prog(achv.st);
+        const pct = Math.max(0, Math.min(100, Math.round(cur / max * 100)));
+        return `<div class="ach-item ${on ? 'is-on' : ''}"><span class="ach-ico">${a.ico}</span><div style="flex:1"><b>${esc(a.name)}${on ? ' ✅' : ''}</b><small>${esc(a.desc)}</small>${on ? '' : `<div class="ach-bar"><i style="width:${pct}%"></i></div><small>${Math.min(cur, max)} / ${max}</small>`}</div></div>`;
+    }).join('');
+    const st = achv.st;
+    achvOverlay.innerHTML = `<div class="st-panel" role="dialog" aria-label="実績">
+        <div class="st-head">🏅 実績 <small style="font-size:14px;color:#fde68a">${achvProgressText()} 解除</small></div>
+        <div class="st-sub">この端末のブラウザに保存されます。作った分子 ${st.molPlays}回 ／ 反応 ${st.reacts}回 ／ ラウンド勝利 ${st.roundWins}回 ／ 優勝 ${st.gameWins}回</div>
+        <div class="ach-grid">${items}</div>
+        <div class="st-actions"><button type="button" class="st-btn" data-av="reset">記録をリセット</button><button type="button" class="st-btn primary" data-av="close">閉じる</button></div>
+    </div>`;
+    { const _p2 = achvOverlay && achvOverlay.querySelector('.st-panel'); if (_p2 && _sc) _p2.scrollTop = _sc; }
+}
+
 // ---------- ゲーム中に見られる「役・反応」一覧（ゲストにもホストの設定を表示） ----------
 let ykOverlay = null, ykTimer = null;
 function openYakuPanel() {
@@ -3289,6 +3650,7 @@ function closeYakuPanel() {
     clearInterval(ykTimer); ykTimer = null;
 }
 function renderYakuPanel() {
+    const _pn = ykOverlay && ykOverlay.querySelector('.st-panel'); const _sc = _pn ? _pn.scrollTop : 0;
     if (!ykOverlay) return;
     const cfg = currentGameCfg();
     const myLog = (state.moleculeLog && state.moleculeLog[0]) || [];
@@ -3297,8 +3659,9 @@ function renderYakuPanel() {
         const have = y.set.filter(f => myLog.includes(f)).length;
         const need = y.count;
         const done = myDone.includes(y.id);
+        const prog = y.sp ? (done ? '達成！' : '特殊') : (done ? '達成！' : Math.min(have, need) + '/' + need);
         return `<div class="yk-row is-yaku" style="flex-wrap:wrap">
-            <b>${done ? '✅' : '👑'} ${esc(y.label)}${y.custom ? ' <small>(自作)</small>' : ''}<span class="yk-prog ${done ? 'yk-done' : ''}">${done ? '達成！' : Math.min(have, need) + '/' + need}</span></b>
+            <b>${done ? '✅' : '👑'} ${esc(y.label)}${y.custom ? ' <small>(自作)</small>' : ''}<span class="yk-prog ${done ? 'yk-done' : ''}">${prog}</span></b>
             <em>+${y.pts}</em>
             <div class="st-chips" style="width:100%">${y.set.map(f => `<span class="st-chip sm ${myLog.includes(f) ? 'is-on' : ''}" style="cursor:default;min-height:26px">${esc(f)}</span>`).join('')}</div>
             <i style="width:100%;text-align:left">${esc(y.text)}</i>
@@ -3310,7 +3673,7 @@ function renderYakuPanel() {
     const customMols = MOLECULES.filter(m => m.custom);
     const molRows = customMols.length ? customMols.map(m => `<div class="yk-row"><b>✏️ ${esc(m.name)}</b><i>${esc(Object.entries(m.req).map(([e, n]) => e + '×' + n).join(' + '))}</i></div>`).join('') : '';
     const players = [0, 1, 2, 3].sort((a, b) => pNum(a) - pNum(b)).map(i => {
-        const who = `P${pNum(i)}${i === 0 ? '（あなた）' : (isOnline() ? '（' + esc(seatName(i)) + '）' : '')}`;
+        const who = `P${pNum(i)}${(i === 0 && !isSpectator()) ? '（あなた）' : (isOnline() ? '（' + esc(seatName(i)) + '）' : '')}`;
         const sum = yakuSummaryHTML(i);
         return sum ? `<div style="margin-bottom:6px;font-weight:800">${who}${sum}</div>` : '';
     }).join('');
@@ -3323,6 +3686,7 @@ function renderYakuPanel() {
         ${molRows ? `<div class="st-sec"><h3>✏️ 自作の分子</h3><div class="yk-grid">${molRows}</div></div>` : ''}
         <div class="st-actions"><button type="button" class="st-btn primary" data-yk="close">閉じる</button></div>
     </div>`;
+    { const _p2 = ykOverlay && ykOverlay.querySelector('.st-panel'); if (_p2 && _sc) _p2.scrollTop = _sc; }
 }
 
 // ---------- ゲーム設定ダイアログ（#app の外に作るので、再描画で消えない） ----------
@@ -3347,6 +3711,7 @@ function closeSettingsDialog() {
     if (isHost() && state.gameState === 'LOBBY') broadcastLobby();
 }
 function renderSettingsDialog() {
+    const _pn = stOverlay && stOverlay.querySelector('.st-panel'); const _sc = _pn ? _pn.scrollTop : 0;
     const possible = possibleMoleculesFor(settings).length;
     const atomChips = ALL_ELEMENTS.map(e => `<button type="button" class="st-chip ${settings.atoms[e] !== false ? 'is-on' : ''}" data-sa="atom" data-el="${e}">${e}</button>`).join('');
     const yakuRows = YAKU_LIST.concat(settings.customYaku).map(y => `
@@ -3366,7 +3731,7 @@ function renderSettingsDialog() {
             <h3>使う原子（デッキに入る元素）</h3>
             <div class="st-chips">${atomChips}</div>
             ${possible > 0 ? `<div class="st-ok">この設定で作れる分子: ${possible}種類 ／ 外した原子の分、他の原子が増えてデッキ枚数は変わりません</div>` : `<div class="st-warn">この設定では分子を作れません</div>`}
-            <div class="st-warn" style="color:#94a3b8;font-weight:400">He・Ne・Ar を外すと特殊カード（+2／スキップ／リバース）が出なくなります。</div>
+            <div class="st-warn" style="color:#94a3b8;font-weight:400">希ガスを外すと、その特殊カード（He +2／Ne スキップ／Ar リバース／Kr もう一度／Xe 交換／Rn みんな+1）が出なくなります。</div>
         </div>
 
         <div class="st-sec">
@@ -3385,6 +3750,7 @@ function renderSettingsDialog() {
 
         <div class="st-sec">
             <h3>ボーナス</h3>
+            <div class="st-switch"><span>👥 チーム戦（向かいの席が味方・2対2）</span><button type="button" data-sa="use-team" class="${settings.teamMode ? 'is-on' : ''}">${settings.teamMode ? 'オン' : 'オフ'}</button></div>
             <div class="st-switch"><span>⚡ 反応ボーナス（直前の分子からの化学反応）</span><button type="button" data-sa="use-reaction" class="${settings.useReaction ? 'is-on' : ''}">${settings.useReaction ? 'オン' : 'オフ'}</button></div>
             <div class="st-switch"><span>👑 役（出した分子の組み合わせ）</span><button type="button" data-sa="use-yaku" class="${settings.useYaku ? 'is-on' : ''}">${settings.useYaku ? 'オン' : 'オフ'}</button></div>
             <div style="margin-top:8px;font-size:13px;color:#94a3b8">使う役にチェック：</div>
@@ -3409,6 +3775,7 @@ function renderSettingsDialog() {
             <button type="button" class="st-btn primary" data-sa="close">閉じる</button>
         </div>
     </div>`;
+    { const _p2 = stOverlay && stOverlay.querySelector('.st-panel'); if (_p2 && _sc) _p2.scrollTop = _sc; }
 }
 function stMsgMol(text) { const el = stOverlay && stOverlay.querySelector('#st-msg-mol'); if (el) el.textContent = text || ''; }
 function stMsg(text) { const el = stOverlay && stOverlay.querySelector('#st-msg'); if (el) el.textContent = text || ''; }
@@ -3433,7 +3800,8 @@ function onSettingsClick(e) {
         const next = { ...settings, atoms: { ...settings.atoms, [el]: settings.atoms[el] === false } };
         if (!possibleMoleculesFor(next).length) { renderSettingsDialog(); stMsg('その設定では分子を1つも作れないので、変更できません。'); return; }
         settings = next;
-    } else if (a === 'use-reaction') settings.useReaction = !settings.useReaction;
+    } else if (a === 'use-team') settings.teamMode = !settings.teamMode;
+    else if (a === 'use-reaction') settings.useReaction = !settings.useReaction;
     else if (a === 'use-yaku') settings.useYaku = !settings.useYaku;
     else if (a === 'yaku-item') {
         const id = t.getAttribute('data-id');
@@ -3501,6 +3869,8 @@ function openOnlineDialog(mode, presetCode) {
     olBusy = false;
     olTitle.textContent = mode === 'create' ? '部屋をつくる' : '部屋に入る';
     olCodeField.style.display = mode === 'join' ? '' : 'none';
+    const specField = document.getElementById('online-spec-field');
+    if (specField) { specField.style.display = mode === 'join' ? '' : 'none'; const sp = document.getElementById('online-spec'); if (sp) sp.checked = false; }
     olHint.textContent = mode === 'create'
         ? '部屋コードが発行されます。友だちに伝えて、全員そろったらゲーム開始です（最大4人。空席はCPU）。'
         : 'ホストから教えてもらった5文字の部屋コードを入力してください。';
@@ -3537,7 +3907,7 @@ async function submitOnlineDialog() {
     olOk.textContent = '接続中…';
     try {
         if (olMode === 'create') await hostCreateRoom(name);
-        else await guestJoin(name, code);
+        else await guestJoin(name, code, !!(document.getElementById('online-spec') || {}).checked);
         closeOnlineDialog();
         try { history.replaceState(null, '', location.href.split('#')[0]); } catch (err) {}
     } catch (err) {
@@ -3583,7 +3953,7 @@ function renderMolTableHTML() {
             <div class="mt-cards">${cards}</div>
         </div>`;
     }).join('');
-    const special = [['He', 'ヘリウム', '次の人が2枚引く（Heで返せる）'], ['Ne', 'ネオン', '次の人を飛ばす'], ['Ar', 'アルゴン', '順番が逆回り']]
+    const special = [['He', 'ヘリウム', '次の人が2枚引く（Heで返せる）'], ['Ne', 'ネオン', '次の人を飛ばす'], ['Ar', 'アルゴン', '順番が逆回り'], ['Kr', 'クリプトン', 'もう一度自分の番'], ['Xe', 'キセノン', '次の人と手札を交換'], ['Rn', 'ラドン', '自分以外の全員が1枚引く']]
         .map(([el, name, eff]) => `<div class="mt-item"><div class="mt-info"><b>${el}</b><i>${name}</i></div><div class="mt-cards">${molCardGroupHTML(el, 1)}<span class="mt-note" style="padding:0">${SPECIAL_LABELS[el]}：${eff}</span></div></div>`).join('');
     const nCustom = MOLECULES.filter(m => m.custom).length;
     return `
