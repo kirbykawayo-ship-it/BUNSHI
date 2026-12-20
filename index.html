@@ -264,7 +264,7 @@ body.is-spectator [data-action="draw-card"],body.is-spectator [data-action="pass
 .ol-room button:disabled{opacity:.5}
 .ol-rooms-empty{padding:10px;text-align:center;font-size:12.5px;color:#94a3b8}
 </style>
-<style id="bunshi-noble-style">.el-kr{background:#ccfbf1;color:#134e4a;border-color:#2dd4bf}.el-xe{background:#ffedd5;color:#7c2d12;border-color:#fb923c}</style>
+<style id="bunshi-noble-style">.el-kr{background:#ccfbf1;color:#134e4a;border-color:#2dd4bf}.el-xe{background:#ffedd5;color:#7c2d12;border-color:#fb923c}.el-rn{background:#ede9fe;color:#4c1d95;border-color:#8b5cf6}</style>
 <style id="bunshi-moltable-style">
 .mt-btn{flex:0 0 auto;white-space:nowrap;font-size:12px;font-weight:800;padding:8px 12px;border-radius:12px;color:#e0f2fe;background:rgba(14,116,144,.55);border:1px solid rgba(103,232,249,.5);touch-action:manipulation}
 .mt-btn:hover{filter:brightness(1.15)}.mt-btn:active{transform:scale(.96)}
@@ -299,6 +299,7 @@ body.is-spectator [data-action="draw-card"],body.is-spectator [data-action="pass
 .mc-Ne{background:#fce7f3;color:#831843;border-color:#f472b6}
 .mc-Kr{background:#ccfbf1;color:#134e4a;border-color:#2dd4bf}
 .mc-Xe{background:#ffedd5;color:#7c2d12;border-color:#fb923c}
+.mc-Rn{background:#ede9fe;color:#4c1d95;border-color:#8b5cf6}
 .mc-Ar{background:#e0e7ff;color:#312e81;border-color:#818cf8}
 .mt-sec{margin:6px 2px 6px;font-size:13px;font-weight:900;color:#a5f3fc}
 .mt-sp{display:flex;flex-wrap:wrap;gap:8px;padding:0 2px 12px}
@@ -342,10 +343,10 @@ body.is-spectator [data-action="draw-card"],body.is-spectator [data-action="pass
 
 <script>
 // --- 定数定義 ---
-const ATOMIC_NUMBERS = { H: 1, He: 2, C: 6, N: 7, O: 8, Ne: 10, Na: 11, S: 16, Cl: 17, Ar: 18, Kr: 36, Xe: 54 };
-const SPECIAL_LABELS = { He: '+2', Ne: 'SKIP', Ar: 'REV', Kr: 'AGAIN', Xe: 'ALL+1' };
+const ATOMIC_NUMBERS = { H: 1, He: 2, C: 6, N: 7, O: 8, Ne: 10, Na: 11, S: 16, Cl: 17, Ar: 18, Kr: 36, Xe: 54, Rn: 86 };
+const SPECIAL_LABELS = { He: '+2', Ne: 'SKIP', Ar: 'REV', Kr: 'AGAIN', Xe: 'ALL+1', Rn: 'SWAP' };
 // 特殊カード（希ガス）。1枚ずつしか出せず、分子とは同時に出せない
-const SPECIAL_ELEMENTS = ['He', 'Ne', 'Ar', 'Kr', 'Xe'];
+const SPECIAL_ELEMENTS = ['He', 'Ne', 'Ar', 'Kr', 'Xe', 'Rn'];
 const ELEMENT_COLORS = {
     H: 'bg-white text-gray-800 border-gray-300',
     He: 'bg-purple-100 text-purple-900 border-purple-400',
@@ -359,6 +360,7 @@ const ELEMENT_COLORS = {
     Ar: 'bg-indigo-100 text-indigo-900 border-indigo-400',
     Kr: 'el-kr',
     Xe: 'el-xe',
+    Rn: 'el-rn',
 };
 
 const BASE_MOLECULES = [
@@ -437,6 +439,7 @@ const YAKU_LIST = [
     { id: 'noble', label: '希ガス・コンプリート', pts: 10, set: ['He', 'Ne', 'Ar'], text: 'He・Ne・Ar を全部出す' },
     { id: 'tenhou', label: '天和', pts: 30, cond: 'tenhou', set: [], text: 'P1（最初の番の人）が、自分の最初の番で上がる' },
     { id: 'chiihou', label: '地和', pts: 20, cond: 'chiihou', set: [], text: 'P1以外の人が、自分の最初の番で上がる' },
+    { id: 'noble6', label: 'ノーブルマスター', pts: 20, set: ['He', 'Ne', 'Ar', 'Kr', 'Xe', 'Rn'], text: '希ガス6種（Rn含む）をすべて出す' },
     { id: 'noble5', label: '希ガス・フルセット', pts: 15, set: ['He', 'Ne', 'Ar', 'Kr', 'Xe'], text: 'He・Ne・Ar・Kr・Xe を全部出す' }
 ];
 // プレイヤー（席）の数。一人用は 1人+CPU、オンラインはホストが 2〜6 に設定する。
@@ -479,7 +482,7 @@ function evaluatePlayBonuses(playerIdx, moleculeName, isSpecial, specialElement,
     return { moleculeLog: log, yakuLog: yaku, gained };
 }
 // --- 自作の分子 ---
-const CUSTOM_MOL_ELEMENTS = ['H', 'C', 'N', 'O', 'Na', 'Cl', 'S']; // 希ガス(He・Ne・Ar・Kr・Xe)は特殊カードなので対象外
+const CUSTOM_MOL_ELEMENTS = ['H', 'C', 'N', 'O', 'Na', 'Cl', 'S']; // 希ガス(He・Ne・Ar・Kr・Xe・Rn)は特殊カードなので対象外
 const MAX_CUSTOM_MOLECULES = 10;
 const SUB_DIGITS = '₀₁₂₃₄₅₆₇₈₉';
 const toSub = (n) => String(n).split('').map(d => SUB_DIGITS[+d]).join('');
@@ -514,8 +517,8 @@ function applyCustomMolecules(list) {
 
 // --- ゲーム設定（この端末に保存。オンラインではホストの設定が使われる） ---
 const SETTINGS_KEY = 'bunshi-settings-v1';
-const ALL_ELEMENTS = ['H', 'O', 'C', 'N', 'Na', 'Cl', 'S', 'He', 'Ne', 'Ar', 'Kr', 'Xe'];
-const BASE_DECK_COUNTS = { H: 35, O: 25, C: 15, N: 10, Na: 10, Cl: 10, S: 5, He: 8, Ne: 6, Ar: 6, Kr: 4, Xe: 4 };
+const ALL_ELEMENTS = ['H', 'O', 'C', 'N', 'Na', 'Cl', 'S', 'He', 'Ne', 'Ar', 'Kr', 'Xe', 'Rn'];
+const BASE_DECK_COUNTS = { H: 35, O: 25, C: 15, N: 10, Na: 10, Cl: 10, S: 5, He: 8, Ne: 6, Ar: 6, Kr: 4, Xe: 4, Rn: 3 };
 const MAX_CUSTOM_YAKU = 10;
 function defaultSettings() {
     return { atoms: Object.fromEntries(ALL_ELEMENTS.map(e => [e, true])), useReaction: true, useYaku: true, offYaku: [], customYaku: [], customMolecules: [] };
@@ -1343,6 +1346,7 @@ function executePlayCards(playerIdx, cardsToPlay, moleculeName = null, isSpecial
             let skipNext = false;
             let againTurn = false;
             let xeDraw = false;
+            let rnSwap = false;
             let newHeStack = state.heStack;
 
             if (isSpecial) {
@@ -1365,6 +1369,9 @@ function executePlayCards(playerIdx, cardsToPlay, moleculeName = null, isSpecial
                 } else if (specialElement === 'Xe') {
                     xeDraw = true;
                     if (!willWin) showPopup('Xe: みんな1枚ドロー！', 'special');
+                } else if (specialElement === 'Rn') {
+                    rnSwap = true;
+                    if (!willWin) showPopup('Rn: 次の人と手札を交換！', 'special');
                 }
             }
 
@@ -1377,6 +1384,16 @@ function executePlayCards(playerIdx, cardsToPlay, moleculeName = null, isSpecial
                     if (xeDeck.length === 0) xeDeck = generateDeck();
                     newPlayers[i] = [...(newPlayers[i] || []), xeDeck.pop()];
                     if (!checkIsMolqState(newPlayers[i])) xeMolq[i] = false;
+                }
+            }
+            // Rn: 次の順番の人と手札を入れ替える（上がりの手では使わない）
+            if (rnSwap && !willWin) {
+                const other = nextTurn(playerIdx, nextDir, false);
+                if (other !== playerIdx) {
+                    const a = newPlayers[playerIdx] || [], b = newPlayers[other] || [];
+                    newPlayers[playerIdx] = b; newPlayers[other] = a;
+                    xeMolq = [...xeMolq];
+                    [playerIdx, other].forEach(i => { if (!checkIsMolqState(newPlayers[i])) xeMolq[i] = false; });
                 }
             }
             const bonusResult = evaluatePlayBonuses(playerIdx, moleculeName, isSpecial, specialElement, willWin);
@@ -1619,7 +1636,9 @@ function processCPUTurn() {
                 if(a.isSpecial && a.element === 'He') scoreA -= 20; 
                 if(b.isSpecial && b.element === 'He') scoreB -= 20;
                 if(a.isSpecial && a.element === 'Xe') scoreA += 6;
+                if(a.isSpecial && a.element === 'Rn') scoreA += 3;
                 if(b.isSpecial && b.element === 'Xe') scoreB += 6;
+                if(b.isSpecial && b.element === 'Rn') scoreB += 3;
                 const lpm = state.lastPlayed && state.lastPlayed.type === 'molecule' ? state.lastPlayed.name : null;
                 if (lpm && settings.useReaction && state.difficulty !== 'easy') {
                     const ra = !a.isSpecial && findReaction(lpm, a.molecule.name);
@@ -1952,6 +1971,7 @@ function render() {
                                 <li><span class="font-bold text-indigo-400 px-1 bg-indigo-900/40 rounded">Ar (アルゴン)</span>: 順番の進行方向を逆にします（リバース）。</li>
                                 <li><span class="font-bold text-teal-300 px-1 bg-teal-900/40 rounded">Kr (クリプトン)</span>: もう一度、自分の番になります（山札から1枚引いてから出します）。</li>
                                 <li><span class="font-bold text-orange-300 px-1 bg-orange-900/40 rounded">Xe (キセノン)</span>: 自分以外の全員が、山札から1枚ずつ引きます。</li>
+                                <li><span class="font-bold text-violet-300 px-1 bg-violet-900/40 rounded">Rn (ラドン)</span>: 次に順番が回る人と、手札を丸ごと入れ替えます。</li>
                                 <li class="list-none -ml-5 text-slate-400 text-sm">特殊カードは1枚ずつしか出せません。分子や、ほかの特殊カードと同時には出せません。</li>
                             </ul>
                         </section>
@@ -3783,7 +3803,7 @@ function renderSettingsDialog() {
             <h3>使う原子（デッキに入る元素）</h3>
             <div class="st-chips">${atomChips}</div>
             ${possible > 0 ? `<div class="st-ok">この設定で作れる分子: ${possible}種類 ／ 外した原子の分、他の原子が増えてデッキ枚数は変わりません</div>` : `<div class="st-warn">この設定では分子を作れません</div>`}
-            <div class="st-warn" style="color:#94a3b8;font-weight:400">He・Ne・Ar・Kr・Xe を外すと、その特殊カード（+2／スキップ／リバース／もう一度／全員1枚ドロー）が出なくなります。</div>
+            <div class="st-warn" style="color:#94a3b8;font-weight:400">He・Ne・Ar・Kr・Xe・Rn を外すと、その特殊カード（+2／スキップ／リバース／もう一度／全員1枚ドロー／手札交換）が出なくなります。</div>
         </div>
 
         <div class="st-sec">
@@ -4021,7 +4041,7 @@ function renderMolTableHTML() {
             <div class="mt-cards">${cards}</div>
         </div>`;
     }).join('');
-    const special = [['He', 'ヘリウム', '次の人が2枚引く（Heで返せる）'], ['Ne', 'ネオン', '次の人を飛ばす'], ['Ar', 'アルゴン', '順番が逆回り'], ['Kr', 'クリプトン', 'もう一度自分の番'], ['Xe', 'キセノン', '自分以外が1枚ずつ引く']]
+    const special = [['He', 'ヘリウム', '次の人が2枚引く（Heで返せる）'], ['Ne', 'ネオン', '次の人を飛ばす'], ['Ar', 'アルゴン', '順番が逆回り'], ['Kr', 'クリプトン', 'もう一度自分の番'], ['Xe', 'キセノン', '自分以外が1枚ずつ引く'], ['Rn', 'ラドン', '次の人と手札を交換']]
         .map(([el, name, eff]) => `<div class="mt-item"><div class="mt-info"><b>${el}</b><i>${name}</i></div><div class="mt-cards">${molCardGroupHTML(el, 1)}<span class="mt-note" style="padding:0">${SPECIAL_LABELS[el]}：${eff}</span></div></div>`).join('');
     const nCustom = MOLECULES.filter(m => m.custom).length;
     return `
