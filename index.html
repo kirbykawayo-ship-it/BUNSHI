@@ -359,10 +359,13 @@ const FX_CHOICES = [
     { id: 'alldraw', short: 'ALL+1', text: '自分以外が1枚ずつ引く' },
     { id: 'give', short: 'GIVE', text: '自分の手札を1枚、次の人に渡す' },
     { id: 'draw3', short: '+3', text: '次の人が3枚引く（Heで返せる）' },
-    { id: 'skipdraw', short: 'SKIP+1', text: '次の人は1枚引いて、飛ばされる' }
+    { id: 'skipdraw', short: 'SKIP+1', text: '次の人は1枚引いて、飛ばされる' },
+    { id: 'shield', short: 'SHIELD', text: '🛡 次に受ける悪い効果を1回防ぐ' },
+    { id: 'coin', short: 'COIN', text: '🪙 コイントス（表:次の人が2枚／裏:自分が2枚引く）' },
+    { id: 'peek', short: 'PICK3', text: '🔍 山札の上3枚から1枚を選んで引く' }
 ];
 const FXC_PRESET = {
-    skip: { skip: 1 }, reverse: { rev: 1 }, again: { again: 1 }, alldraw: { all: 1 }, give: { give: 1 }, draw3: { draw: 3 }, skipdraw: { skip: 1, nextDraw1: 1 }
+    skip: { skip: 1 }, reverse: { rev: 1 }, again: { again: 1 }, alldraw: { all: 1 }, give: { give: 1 }, draw3: { draw: 3 }, skipdraw: { skip: 1, nextDraw1: 1 }, shield: { shield: 1 }, coin: { coin: 1 }, peek: { peek: 1 }
 };
 const FXC_FIELDS = [
     { k: 'draw', label: '次の人が引く枚数（Heで返せる）', max: 5 },
@@ -372,7 +375,10 @@ const FXC_FIELDS = [
     { k: 'all', label: '自分以外の全員が引く枚数', max: 3 },
     { k: 'give', label: '自分の手札を次の人に渡す枚数', max: 3 },
     { k: 'take', label: '次の人の手札を奪う枚数', max: 2 },
-    { k: 'self', label: '自分が引く枚数', max: 3 }
+    { k: 'self', label: '自分が引く枚数', max: 3 },
+    { k: 'shield', label: '🛡 盾（次に受ける悪い効果を1回防ぐ）', max: 1 },
+    { k: 'coin', label: '🪙 コイントス（表:次の人が2枚引く／裏:自分が2枚引く）', max: 1 },
+    { k: 'peek', label: '🔍 山札の上3枚から1枚を選んで引く', max: 1 }
 ];
 function sanitizeFxc(raw) {
     const o = {};
@@ -385,13 +391,13 @@ function sanitizeFxc(raw) {
 function fxcShort(c) {
     const t = [];
     if (c.draw) t.push('+' + c.draw); if (c.skip) t.push('SKIP'); if (c.rev) t.push('REV'); if (c.again) t.push('AGAIN');
-    if (c.all) t.push('ALL+' + c.all); if (c.give) t.push('GIVE' + c.give); if (c.take) t.push('TAKE' + c.take); if (c.self) t.push('ME+' + c.self);
+    if (c.shield) t.push('SHIELD'); if (c.coin) t.push('COIN'); if (c.peek) t.push('PICK3'); if (c.all) t.push('ALL+' + c.all); if (c.give) t.push('GIVE' + c.give); if (c.take) t.push('TAKE' + c.take); if (c.self) t.push('ME+' + c.self);
     return t.join(' ').slice(0, 14);
 }
 function fxcText(c) {
     const t = [];
     if (c.draw) t.push(`次の人が${c.draw}枚引く`); if (c.skip) t.push('次の人を飛ばす'); if (c.rev) t.push('順番が逆回り'); if (c.again) t.push('もう一度自分の番');
-    if (c.nextDraw1) t.push('次の人は1枚引く'); if (c.all) t.push(`自分以外が${c.all}枚ずつ引く`); if (c.give) t.push(`手札${c.give}枚を次の人に渡す`); if (c.take) t.push(`次の人の手札を${c.take}枚奪う`); if (c.self) t.push(`自分が${c.self}枚引く`);
+    if (c.shield) t.push('盾で次の悪い効果を防ぐ'); if (c.coin) t.push('コイントス'); if (c.peek) t.push('山札3枚から1枚選ぶ'); if (c.nextDraw1) t.push('次の人は1枚引く'); if (c.all) t.push(`自分以外が${c.all}枚ずつ引く`); if (c.give) t.push(`手札${c.give}枚を次の人に渡す`); if (c.take) t.push(`次の人の手札を${c.take}枚奪う`); if (c.self) t.push(`自分が${c.self}枚引く`);
     return t.join('＋');
 }
 function atomFxText(a) { return a.fx === 'custom' ? fxcText(a.fxc || {}) : ((FX_CHOICES.find(f => f.id === a.fx) || {}).text || ''); }
@@ -581,7 +587,7 @@ function applyCustomAtoms(list) {
         BASE_DECK_COUNTS[a.sym] = a.count; ATOMIC_NUMBERS[a.sym] = a.num; ELEMENT_COLORS[a.sym] = 'el-c' + a.color;
         if (a.kind === 'special') { SPECIAL_ELEMENTS.push(a.sym); FX_OF[a.sym] = a.fx;
             if (a.fx === 'custom') { FXC_OF[a.sym] = a.fxc; SPECIAL_LABELS[a.sym] = fxcShort(a.fxc); }
-            else { FXC_OF[a.sym] = Object.assign({ draw: 0, skip: 0, rev: 0, again: 0, all: 0, give: 0, take: 0, self: 0 }, FXC_PRESET[a.fx] || { skip: 1 }); SPECIAL_LABELS[a.sym] = (FX_CHOICES.find(f => f.id === a.fx) || {}).short || ''; } }
+            else { FXC_OF[a.sym] = Object.assign({ draw: 0, skip: 0, rev: 0, again: 0, all: 0, give: 0, take: 0, self: 0, shield: 0, coin: 0, peek: 0 }, FXC_PRESET[a.fx] || { skip: 1 }); SPECIAL_LABELS[a.sym] = (FX_CHOICES.find(f => f.id === a.fx) || {}).short || ''; } }
         else CUSTOM_MOL_ELEMENTS.push(a.sym);
         css += `.mc-${a.sym}{}`;
     });
@@ -900,7 +906,7 @@ let state = {
     difficulty: 'normal',
     round: 1,
     scores: zeros(),
-    roundScores: zeros(), roundBonus: zeros(), moleculeLog: emptyLists(), yakuLog: emptyLists(), turnsTaken: zeros(),
+    roundScores: zeros(), shield: falses(), pick: null, roundBonus: zeros(), moleculeLog: emptyLists(), yakuLog: emptyLists(), turnsTaken: zeros(),
     deck: [],
     players: emptyLists(),
     turn: 0,
@@ -1010,7 +1016,7 @@ function returnToTitleNow(notice) {
         difficulty: state.difficulty || 'normal',
         round: 1,
         scores: zeros(),
-        roundScores: zeros(), roundBonus: zeros(), moleculeLog: emptyLists(), yakuLog: emptyLists(), turnsTaken: zeros(),
+        roundScores: zeros(), shield: falses(), pick: null, roundBonus: zeros(), moleculeLog: emptyLists(), yakuLog: emptyLists(), turnsTaken: zeros(),
         deck: [],
         players: emptyLists(),
         turn: 0,
@@ -1184,7 +1190,7 @@ function startRound(difficulty = null) {
         totalTurns: 0,
         roundWinner: null,
         showScoreModal: false,
-        roundScores: zeros(), roundBonus: zeros(), moleculeLog: emptyLists(), yakuLog: emptyLists(), turnsTaken: zeros(),
+        roundScores: zeros(), shield: falses(), pick: null, roundBonus: zeros(), moleculeLog: emptyLists(), yakuLog: emptyLists(), turnsTaken: zeros(),
         isAnimating: false
     });
 }
@@ -1430,6 +1436,50 @@ function executeDrawCards(playerIdx, count, callback, currentHandArray = null) {
     });
 }
 
+// ---- 山札の上3枚から1枚を選ぶ ----
+let pendingPickCont = null;
+function startPick(seat, cont) {
+    let deck = [...state.deck];
+    const cards = [];
+    for (let k = 0; k < 3; k++) {
+        if (deck.length === 0) deck = generateDeck();
+        cards.push(deck.pop());
+    }
+    pendingPickCont = cont;
+    updateState({ deck, pick: { seat, cards }, isAnimating: true });
+    if (isCpuSeat(seat)) {
+        const hand = state.players[seat] || [];
+        const score = (c) => hand.filter(h => h && h.element === c.element).length + (SPECIAL_ELEMENTS.includes(c.element) ? 0.5 : 0);
+        const best = cards.slice().sort((a, b) => score(b) - score(a))[0];
+        scheduleGameTimeout(() => resolvePick(seat, best.id), 1200);
+    } else {
+        showPopup(`🔍 P${pNum(seat)} が山札から選びます`, 'special', 1200);
+    }
+}
+function resolvePick(seat, id) {
+    const pk = state.pick;
+    if (!pk || pk.seat !== seat || state.gameState !== 'PLAYING') return;
+    const card = pk.cards.find(c => c.id === id) || pk.cards[0];
+    const rest = pk.cards.filter(c => c !== card);
+    const deck = [...rest, ...state.deck]; // 選ばれなかった2枚は山札の底へ
+    const players = [...state.players];
+    players[seat] = [...(players[seat] || []), card];
+    const molq = [...state.molqStatus];
+    if (!checkIsMolqState(players[seat])) molq[seat] = false;
+    const cont = pendingPickCont; pendingPickCont = null;
+    updateState({ deck, players, molqStatus: molq, pick: null });
+    if (cont) cont();
+}
+function pickModalHTML() {
+    const pk = state.pick;
+    if (!pk || pk.seat !== 0 || isSpectator() || !pk.cards.every(c => c && c.element)) return '';
+    return `<div class="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 p-4"><div class="bg-slate-900 border-2 border-cyan-400 rounded-2xl p-5 text-center max-w-md w-full">
+        <div class="text-xl font-black text-cyan-300 mb-1">🔍 山札の上3枚から1枚を選ぼう</div>
+        <div class="text-xs text-slate-400 mb-4">選ばなかった2枚は山札の底に戻ります</div>
+        <div class="flex justify-center gap-3">${pk.cards.map(c => `<div data-action="pick-card" data-id="${esc(c.id)}" class="cursor-pointer hover:-translate-y-2 transition-transform">${renderCardHTML(c.element, false, false, false, false, false, null)}</div>`).join('')}</div>
+    </div></div>`;
+}
+
 function executePlayCards(playerIdx, cardsToPlay, moleculeName = null, isSpecial = false, specialElement = null) {
     if (state.gameState !== 'PLAYING') return;
     if (isProcessingAction) return; 
@@ -1465,6 +1515,7 @@ function executePlayCards(playerIdx, cardsToPlay, moleculeName = null, isSpecial
             let xeDraw = false;
             let fxGive = false, fxSkipDraw = false;
             let allN = 0, giveN = 0, takeN = 0, selfN = 0, nextDrawN = 0;
+            let shieldOn = false, coinOn = false, peekOn = false;
             let newHeStack = state.heStack;
 
             if (isSpecial) {
@@ -1477,6 +1528,7 @@ function executePlayCards(playerIdx, cardsToPlay, moleculeName = null, isSpecial
                     if (cfx.rev) nextDir = -state.direction;
                     if (cfx.again) againTurn = true;
                     allN = cfx.all || 0; giveN = cfx.give || 0; takeN = cfx.take || 0; selfN = cfx.self || 0; nextDrawN = cfx.nextDraw1 || 0;
+                    shieldOn = !!cfx.shield; coinOn = !!cfx.coin; peekOn = !!cfx.peek;
                     if (!willWin) showPopup(`${specialElement}: ${fxcText(cfx) || '効果なし'}`, 'special');
                 } else if ((FX_OF[specialElement] || 'skip') === 'draw2') {
                     const fx = 'draw2';
@@ -1509,6 +1561,27 @@ function executePlayCards(playerIdx, cardsToPlay, moleculeName = null, isSpecial
                 }
             }
 
+            // ---- 盾・コイントス ----
+            const newShield = (state.shield || falses()).slice();
+            const blockedBy = (i) => {
+                if (!newShield[i]) return false;
+                newShield[i] = false;
+                showPopup(`🛡 P${pNum(i)} が防いだ！`, 'special');
+                return true;
+            };
+            if (shieldOn && !willWin) newShield[playerIdx] = true;
+            const nextSeatFx = nextTurn(playerIdx, nextDir, false);
+            if (coinOn && !willWin) {
+                const heads = Math.random() < 0.5;
+                showPopup(heads ? '🪙 表！次の人が2枚引く' : '🪙 裏！自分が2枚引く', 'special');
+                if (heads) nextDrawN += 2; else selfN += 2;
+            }
+            // 次の人に向かう悪い効果は、盾があれば全部まとめて1回で防ぐ
+            if (!willWin && nextSeatFx !== playerIdx && newShield[nextSeatFx] &&
+                (newHeStack > state.heStack || skipNext || giveN || takeN || nextDrawN || fxGive || fxSkipDraw)) {
+                blockedBy(nextSeatFx);
+                newHeStack = state.heStack; skipNext = false; giveN = 0; takeN = 0; nextDrawN = 0; fxGive = false; fxSkipDraw = false;
+            }
             // Xe: 自分以外の全員が山札から1枚引く（上がりの手では使わない）
             let xeDeck = state.deck, xeMolq = state.molqStatus;
             if (xeDraw) allN = Math.max(allN, 1);
@@ -1516,6 +1589,7 @@ function executePlayCards(playerIdx, cardsToPlay, moleculeName = null, isSpecial
                 xeDeck = [...state.deck]; xeMolq = [...state.molqStatus];
                 for (let i = 0; i < NP; i++) {
                     if (i === playerIdx) continue;
+                    if (blockedBy(i)) continue;
                     for (let k = 0; k < allN; k++) {
                         if (xeDeck.length === 0) xeDeck = generateDeck();
                         newPlayers[i] = [...(newPlayers[i] || []), xeDeck.pop()];
@@ -1542,7 +1616,7 @@ function executePlayCards(playerIdx, cardsToPlay, moleculeName = null, isSpecial
             }
             // 渡す効果: 自分の手札から1枚（ランダム）を次の人へ。 / 次の人が1枚引いて飛ばされる効果
             if (fxGive) giveN = Math.max(giveN, 1);
-            if (fxSkipDraw) nextDrawN = 1;
+            if (fxSkipDraw) nextDrawN = Math.max(nextDrawN, 1);
             if ((giveN || nextDrawN) && !willWin) {
                 const other = nextTurn(playerIdx, nextDir, false);
                 if (other !== playerIdx) {
@@ -1556,14 +1630,16 @@ function executePlayCards(playerIdx, cardsToPlay, moleculeName = null, isSpecial
                     if (giveN) [playerIdx, other].forEach(i => { if (!checkIsMolqState(newPlayers[i])) xeMolq[i] = false; });
                     if (nextDrawN) {
                         xeDeck = [...xeDeck];
-                        if (xeDeck.length === 0) xeDeck = generateDeck();
-                        newPlayers[other] = [...(newPlayers[other] || []), xeDeck.pop()];
+                        for (let k = 0; k < nextDrawN; k++) {
+                            if (xeDeck.length === 0) xeDeck = generateDeck();
+                            newPlayers[other] = [...(newPlayers[other] || []), xeDeck.pop()];
+                        }
                         if (!checkIsMolqState(newPlayers[other])) xeMolq[other] = false;
                     }
                 }
             }
             const bonusResult = evaluatePlayBonuses(playerIdx, moleculeName, isSpecial, specialElement, willWin);
-            state = { ...state, deck: xeDeck, molqStatus: xeMolq, players: newPlayers, lastPlayed: newLastPlayed, direction: nextDir, heStack: newHeStack,
+            state = { ...state, deck: xeDeck, molqStatus: xeMolq, players: newPlayers, lastPlayed: newLastPlayed, direction: nextDir, heStack: newHeStack, shield: newShield,
                 moleculeLog: bonusResult.moleculeLog, yakuLog: bonusResult.yakuLog };
             bonusResult.gained.forEach((g, i) => {
                 scheduleGameTimeout(() => {
@@ -1605,6 +1681,7 @@ function executePlayCards(playerIdx, cardsToPlay, moleculeName = null, isSpecial
             }
             
             setProcessingAction(false); 
+            if (peekOn) { startPick(playerIdx, () => finishTurn(playerIdx, nextDir, skipNext, againTurn)); return; }
             finishTurn(playerIdx, nextDir, skipNext, againTurn);
         });
     };
@@ -2395,6 +2472,7 @@ function render() {
     const molTableHTML = state.showMolTable ? renderMolTableHTML() : '';
     app.innerHTML = `
         ${scoreModalHTML}
+        ${pickModalHTML()}
         ${molTableHTML}
         <div class="game-shell">
             <header class="bg-slate-950/85 text-white px-3 md:px-5 py-3 border-b border-white/10 shadow-lg backdrop-blur-xl" style="position:relative; z-index:120;">
@@ -2418,7 +2496,7 @@ function render() {
                         <div class="score-strip text-sm font-medium" style="--np:${NP}">
                         ${seatList().sort((x, y) => pNum(x) - pNum(y)).map((i) => { const s = state.scores[i]; return `
                             <div class="rounded-xl px-3 py-2 border ${i === state.turn && state.roundWinner === null ? 'border-blue-400 bg-blue-500/12 text-blue-200 turn-glow' : 'border-white/10 bg-white/5 text-gray-300'}">
-                                <div class="text-[11px] uppercase tracking-wider opacity-70">P${pNum(i)}</div>
+                                <div class="text-[11px] uppercase tracking-wider opacity-70">P${pNum(i)}${state.shield && state.shield[i] ? " 🛡" : ""}</div>
                                 <div class="font-black text-base ${s < 0 ? 'text-red-300' : 'text-white'}">${s}</div>
                             </div>
                         `; }).join('')}
@@ -3130,6 +3208,8 @@ function buildViewFor(seat) {
         turn: (state.turn - seat + NP) % NP,
         direction: state.direction,
         heStack: state.heStack,
+        shield: rot(state.shield || falses()),
+        pick: state.pick ? { seat: (state.pick.seat - seat + NP) % NP, cards: state.pick.cards.map(c => (state.pick.seat === seat && !spec) ? { id: c.id, element: c.element } : { id: c.id, element: null }) } : null,
         phase: state.phase,
         lastPlayed: lp ? { type: lp.type, name: lp.name, cards: (lp.cards || []).filter(Boolean).map(c => ({ id: c.id, element: c.element })) } : null,
         molqStatus: rot(state.molqStatus),
@@ -3195,6 +3275,8 @@ function applyHostState(v) {
         turn: v.turn,
         direction: v.direction,
         heStack: v.heStack,
+        shield: Array.isArray(v.shield) ? v.shield.map(x => !!x) : falses(),
+        pick: v.pick && typeof v.pick === 'object' && Array.isArray(v.pick.cards) ? { seat: v.pick.seat | 0, cards: v.pick.cards.slice(0, 3).map(c => ({ id: String(c.id), element: typeof c.element === 'string' && ALL_ELEMENTS.includes(c.element) ? c.element : null })) } : null,
         phase: v.phase,
         lastPlayed: v.lastPlayed,
         molqStatus: v.molqStatus,
@@ -3317,6 +3399,10 @@ function handleGuestAction(seat, m) {
         return;
     }
 
+    if (m.a === 'pick-card') {
+        if (state.pick && state.pick.seat === seat) resolvePick(seat, String(m.id));
+        return;
+    }
     // 以降は「自分の番」の操作。古い操作（番や段階が変わった後に届いたもの）は捨てて盤面を再送する。
     const stale = state.turn !== seat || state.isAnimating || isProcessingAction ||
         m.tn !== state.totalTurns || m.ph !== state.phase;
@@ -3536,7 +3622,7 @@ function hostReturnToLobby() {
     try { Sound.stopHeartbeat(); } catch (err) {}
     document.querySelectorAll('[data-game-transient="1"]').forEach(el => el.remove());
     net.seats = net.seats.map(s => s.kind === 'cpu' ? { kind: 'empty' } : s); // 自動で入ったCPU・途中で抜けた人の席は空席に戻す
-    state = { ...state, gameState: 'LOBBY', round: 1, scores: zeros(), roundScores: zeros(), roundBonus: zeros(), moleculeLog: emptyLists(), yakuLog: emptyLists(), turnsTaken: zeros(),
+    state = { ...state, gameState: 'LOBBY', round: 1, scores: zeros(), roundScores: zeros(), shield: falses(), pick: null, roundBonus: zeros(), moleculeLog: emptyLists(), yakuLog: emptyLists(), turnsTaken: zeros(),
         deck: [], players: emptyLists(), turn: 0, direction: 1, heStack: 0, phase: 'INIT', lastPlayed: null, selectedCards: [], molqStatus: falses(),
         molqDeclaredAt: neg1s(), totalTurns: 0, roundWinner: null, isAnimating: false, showScoreModal: false, showCPUCards: false };
     netBroadcast(Object.assign(lobbyPayload(), { back: true }));
@@ -3837,6 +3923,12 @@ function copyInviteLink() {
 
 // true を返したら、通常のクリック処理は行わない
 function handleOnlineAction(action, btn) {
+    if (action === 'pick-card') {
+        const id = btn.getAttribute('data-id');
+        if (isGuest()) { if (!isSpectator() && state.pick && state.pick.seat === 0) safeSend(net.hostConn, { t: 'act', a: 'pick-card', id }); }
+        else if (state.pick && state.pick.seat === 0) resolvePick(0, id);
+        return true;
+    }
     if (action === 'open-yaku') { openYakuPanel(); return true; }
     if (action === 'open-settings') {
         if (state.gameState === 'TITLE' || (isHost() && state.gameState === 'LOBBY')) openSettingsDialog();
