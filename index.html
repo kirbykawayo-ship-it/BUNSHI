@@ -127,6 +127,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 .st-btn.primary{background:#0284c7;border-color:#38bdf8}
 .st-btn.add{background:#7c3aed;border-color:#c4b5fd}
 .title-settings-btn{display:block;width:100%;margin:0 0 10px;min-height:46px;border-radius:12px;border:1px solid #38bdf8;background:rgba(2,132,199,.25);color:#e0f2fe;font-weight:900;font-size:16px;cursor:pointer;touch-action:manipulation}
+body.is-spectator [data-action="draw-card"],body.is-spectator [data-action="pass"],body.is-spectator [data-action="declare-molq"],body.is-spectator [data-action="play-cards"]{display:none !important}
+.spec-banner{position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:130;padding:4px 16px;border-radius:999px;background:rgba(14,116,144,.92);color:#fff;font-weight:800;font-size:13px;pointer-events:none}
+.ol-check{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px;color:#cbd5e1;font-weight:700}
+.ol-check input{width:20px;height:20px}
 .yk-open-btn{min-height:30px;padding:2px 12px;border-radius:999px;border:1px solid #fbbf24;background:rgba(251,191,36,.16);color:#fde68a;font-weight:900;font-size:13px;cursor:pointer;touch-action:manipulation;white-space:nowrap}
 .yk-prog{font-size:12px;color:#94a3b8;margin-left:6px}
 .yk-done{color:#6ee7b7;font-weight:900}
@@ -327,6 +331,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     <label class="ol-field" id="online-code-field"><span>部屋コード</span><input id="online-code" type="text" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7M2Q"></label>
     <label class="ol-check" id="online-public-field"><input id="online-public" type="checkbox" checked><span>部屋一覧に公開する（ほかの人が一覧から入れます）</span></label>
     <div id="online-rooms" style="display:none"><div class="ol-rooms-head">公開中の部屋</div><div id="online-rooms-list" class="ol-rooms-list"></div></div>
+    <label class="ol-check" id="online-spec-field"><input id="online-spec" type="checkbox"> 観戦で参加する（手札は見えません）</label>
     <div id="online-dialog-error" role="alert"></div>
     <div id="online-dialog-actions">
       <button id="online-dialog-cancel" type="button" class="ol-btn">キャンセル</button>
@@ -807,6 +812,8 @@ const net = {
     role: 'none',      // 'none'（一人用）| 'host' | 'guest'
     peer: null,
     conns: {},         // host: 座席番号 -> DataConnection
+    specs: {},         // host: 観戦者ID -> DataConnection（席を持たない）
+    spectator: false,  // guest: 観戦として参加しているか
     hostConn: null,    // guest: ホストへの接続
     mySeat: 0,         // 実際の座席番号（0〜3）
     code: '',
@@ -1879,7 +1886,15 @@ function fitUniformCpuCards(){
     }
 }
 
+function updateSpectatorUI() {
+    const on = isSpectator();
+    document.body.classList.toggle('is-spectator', on);
+    let b = document.getElementById('spec-banner');
+    if (on && !b) { b = document.createElement('div'); b.id = 'spec-banner'; b.className = 'spec-banner'; document.body.appendChild(b); }
+    if (b) { b.style.display = on ? '' : 'none'; if (on) b.textContent = '👀 観戦中（手札は見えません）'; }
+}
 function render() {
+    updateSpectatorUI();
     const app = document.getElementById('app');
     
     if (state.gameState === 'LOBBY') {
@@ -2087,7 +2102,9 @@ function render() {
             const winners = [];
             state.scores.forEach((s, i) => { if (s === maxScore) winners.push(i); });
             
-            if (winners.length === 1 && winners[0] === 0) {
+            if (isSpectator()) {
+                winMessage = `🏆 総合優勝: ${winners.map(w => `P${pNum(w)}`).join(' と ')}！`;
+            } else if (winners.length === 1 && winners[0] === 0) {
                 winMessage = '🏆 総合優勝: あなた！';
             } else if (winners.length > 1 && winners.includes(0)) {
                 winMessage = '🏆 総合優勝: あなた (同点)';
@@ -2095,7 +2112,7 @@ function render() {
                 winMessage = `🏆 総合優勝: ${winners.map(w => `P${pNum(w)}`).join(' と ')}！`;
             }
         } else {
-            winMessage = state.roundWinner === 0 ? '🎉 あなたの勝ち！' : `🎉 P${pNum(state.roundWinner)} の勝ち！`;
+            winMessage = (state.roundWinner === 0 && !isSpectator()) ? '🎉 あなたの勝ち！' : `🎉 P${pNum(state.roundWinner)} の勝ち！`;
         }
 
         scoreModalHTML = `
@@ -2201,6 +2218,7 @@ function render() {
                         <span class="text-xs md:text-sm opacity-80 bg-white/10 px-2 py-1 rounded-full">R ${state.round}/${MAX_ROUNDS}</span>
                         <span class="text-xs md:text-sm opacity-80 bg-white/10 px-2 py-1 rounded-full">${difficultyLabel}</span>
                         <button type="button" data-action="open-yaku" class="yk-open-btn">📖 役・反応</button>
+                        ${specCount() > 0 ? `<span class="text-xs md:text-sm opacity-80 bg-white/10 px-2 py-1 rounded-full">👀 観戦 ${specCount()}</span>` : ''}
                         <span id="reset-button-anchor" class="text-xs md:text-sm bg-white/5 text-slate-300 border border-white/10 px-3 py-1 rounded-full whitespace-nowrap" style="visibility:hidden; pointer-events:none;">スタートに戻る</span>
                     </div>
                     <div class="phase-badge fixed-turn-status bg-cyan-400/12 text-cyan-200 border border-cyan-300/20 text-xs md:text-sm" role="status"><span class="turn-main-line">${turnSummaryText}</span></div>
@@ -2791,6 +2809,7 @@ class SupaPeer extends SbEmitter {
         if (this._seenPairs.has(m.pair)) return; // 申し込みの再送は無視
         this._seenPairs.add(m.pair);
         const conn = new SupaConn(this, m.from, 'host');
+        conn.metadata = { spectate: m.spec === true };
         this._conns.add(conn);
         this.emit('connection', conn);
         conn._attach(m.pair).then(() => {
@@ -2801,8 +2820,9 @@ class SupaPeer extends SbEmitter {
         }).catch(() => conn._remoteClosed());
     }
     // ゲスト: 部屋(受付チャンネル)にホストがいるか確かめ、専用チャンネルを作って参加を申し込む
-    connect(to) {
+    connect(to, opts) {
         const conn = new SupaConn(this, to, 'guest');
+        conn.metadata = { spectate: !!(opts && opts.spectate) };
         this._conns.add(conn);
         this._startGuest(conn, to);
         return conn;
@@ -2827,7 +2847,7 @@ class SupaPeer extends SbEmitter {
                     this.emit('error', { type: 'peer-unavailable' });
                     return;
                 }
-                sbSend(inbox, { t: 'connect', from: this.id, pair });
+                sbSend(inbox, { t: 'connect', from: this.id, pair, spec: !!(conn.metadata && conn.metadata.spectate) });
                 setTimeout(tick, 1500);
             };
             tick();
@@ -2874,11 +2894,15 @@ function safeSend(conn, msg) {
 function netBroadcast(msg) {
     if (!isHost()) return;
     Object.values(net.conns).forEach(c => safeSend(c, msg));
+    Object.values(net.specs || {}).forEach(c => safeSend(c, msg));
 }
 function netSendEach(makeMsg) {
     if (!isHost()) return;
     Object.entries(net.conns).forEach(([seat, c]) => safeSend(c, makeMsg(Number(seat))));
+    Object.values(net.specs || {}).forEach(c => safeSend(c, makeMsg(-1))); // -1 = 観戦者（手札は全員伏せる）
 }
+const specCount = () => isHost() ? Object.keys(net.specs || {}).length : (state.specCount || 0);
+const isSpectator = () => isGuest() && !!net.spectator;
 
 function showToast(text, ms = 4200) {
     const el = document.createElement('div');
@@ -2891,13 +2915,15 @@ function showToast(text, ms = 4200) {
 // ---------- 盤面の配信（ホスト → ゲスト） ----------
 // 座席を回して「受け取る人が P1（画面下）」になる視点に変換し、他人の手札は伏せる。
 function buildViewFor(seat) {
+    const spec = seat < 0; // 観戦者: ホスト視点で、全員の手札を伏せる
+    if (spec) seat = 0;
     const rot = (arr) => seatList().map(v => arr[(v + seat) % NP]);
     const reveal = state.roundWinner !== null; // ラウンド終了後は全員の手札を公開
     const players = seatList().map(v => {
         const real = (v + seat) % NP;
         return (state.players[real] || []).map(c => {
             if (!c) return c;
-            return (v === 0 || reveal) ? { id: c.id, element: c.element } : { id: c.id, element: null };
+            return ((v === 0 && !spec) || reveal) ? { id: c.id, element: c.element } : { id: c.id, element: null };
         });
     });
     const lp = state.lastPlayed;
@@ -2908,6 +2934,7 @@ function buildViewFor(seat) {
         roundScores: rot(state.roundScores),
         roundBonus: rot(state.roundBonus || zeros()),
         mols: settings.customMolecules,
+        sc: specCount(),
         gcfg: { r: !!settings.useReaction, y: activeYakuList().map(y => ({ id: y.id, label: y.label, pts: y.pts, set: y.set, count: y.count || y.set.length, text: y.text, custom: !!y.custom })) },
         yakuLog: rot(state.yakuLog || emptyLists()),
         moleculeLog: rot(state.moleculeLog || emptyLists()),
@@ -2973,6 +3000,7 @@ function applyHostState(v) {
         scores: v.scores,
         roundScores: v.roundScores,
         roundBonus: v.roundBonus || zeros(),
+        specCount: Math.max(0, Math.min(99, v.sc | 0)),
         yakuLog: v.yakuLog || emptyLists(),
         moleculeLog: Array.isArray(v.moleculeLog) && v.moleculeLog.length === NP ? v.moleculeLog.map(a => Array.isArray(a) ? a.filter(x => typeof x === 'string').slice(0, 60) : []) : emptyLists(),
         deck: new Array(Math.max(0, v.deckCount | 0)).fill(0),
@@ -2999,6 +3027,7 @@ function applyHostState(v) {
 
 // ゲストの操作 → ホストへ送信
 function guestSend(action) {
+    if (isSpectator()) return;
     const conn = net.hostConn;
     if (!conn || state.gameState !== 'PLAYING' || state.roundWinner !== null) return;
     const myTurn = state.turn === 0 && !state.isAnimating;
@@ -3035,12 +3064,18 @@ function onHostData(m) {
     switch (m.t) {
         case 'welcome':
             net.mySeat = Math.min(MAX_NP - 1, Math.max(0, m.seat | 0));
+            net.spectator = m.spectator === true;
+            if (net.spectator) {
+                showToast(m.reason === 'started' ? 'ゲーム中のため、観戦で参加しました（手札は見えません）'
+                    : m.reason === 'full' ? '満員のため、観戦で参加しました' : '観戦で参加しました（手札は見えません）', 5000);
+            }
             break;
         case 'lobby':
             net.roomName = cleanRoomName(m.rn);
             if (Array.isArray(m.seats) && m.seats.length >= MIN_NP && m.seats.length <= MAX_NP) { NP = m.seats.length; net.seats = m.seats; }
             if (m.back && state.gameState !== 'LOBBY') { try { Sound.stopHeartbeat(); } catch (err) {} state = { ...state, gameState: 'LOBBY', roundWinner: null, showScoreModal: false, round: 1, selectedCards: [] }; }
             if (m.difficulty) state = { ...state, difficulty: m.difficulty };
+            state = { ...state, specCount: Math.max(0, Math.min(99, m.sc | 0)) };
             if (m.cfg && typeof m.cfg === 'object') {
                 net.cfg = m.cfg;
                 if (isGuest()) applyCustomMolecules(sanitizeMolList(m.cfg.mols));
@@ -3154,22 +3189,39 @@ function onGuestData(seat, m) {
 }
 
 function lobbyPayload() {
-    return { t: 'lobby', rn: net.roomName || '', seats: net.seats.map(s => ({ kind: s.kind, name: s.name || '' })), difficulty: state.difficulty, cfg: settingsSummary() };
+    return { t: 'lobby', sc: Object.keys(net.specs || {}).length, rn: net.roomName || '', seats: net.seats.map(s => ({ kind: s.kind, name: s.name || '' })), difficulty: state.difficulty, cfg: settingsSummary() };
 }
 function broadcastLobby() { netBroadcast(lobbyPayload()); }
 
 function onGuestConnection(conn) {
     conn.on('open', () => {
-        if (!isHost() || state.gameState !== 'LOBBY') {
-            safeSend(conn, { t: 'reject', reason: 'この部屋ではすでにゲームが始まっています' });
+        if (!isHost() || (state.gameState !== 'LOBBY' && state.gameState !== 'PLAYING')) {
+            safeSend(conn, { t: 'reject', reason: 'この部屋は参加を受け付けていません' });
             setTimeout(() => { try { conn.close(); } catch (err) {} }, 600);
             return;
         }
+        const wantSpec = !!(conn.metadata && conn.metadata.spectate);
         let seat = -1;
-        for (let i = 1; i < NP; i++) { if (net.seats[i].kind === 'empty') { seat = i; break; } }
+        if (!wantSpec && state.gameState === 'LOBBY') {
+            for (let i = 1; i < NP; i++) { if (net.seats[i].kind === 'empty') { seat = i; break; } }
+        }
         if (seat < 0) {
-            safeSend(conn, { t: 'reject', reason: 'この部屋は満員です' });
-            setTimeout(() => { try { conn.close(); } catch (err) {} }, 600);
+            // 席に座れない（満員・ゲーム中・観戦希望）場合は、観戦者として受け入れる
+            if (Object.keys(net.specs).length >= 8) {
+                safeSend(conn, { t: 'reject', reason: '観戦席が満員です' });
+                setTimeout(() => { try { conn.close(); } catch (err) {} }, 600);
+                return;
+            }
+            const sid = 's' + (net.specSeq = (net.specSeq || 0) + 1);
+            conn.__spec = sid;
+            net.specs[sid] = conn;
+            const reason = wantSpec ? 'spec' : (state.gameState === 'PLAYING' ? 'started' : 'full');
+            safeSend(conn, { t: 'welcome', seat: 0, spectator: true, reason });
+            safeSend(conn, lobbyPayload());
+            if (state.gameState === 'PLAYING') safeSend(conn, { t: 'state', v: buildViewFor(-1) });
+            conn.on('data', () => {});
+            broadcastLobby();
+            if (state.gameState === 'PLAYING') updateState({}); else render();
             return;
         }
         conn.__seat = seat;
@@ -3187,6 +3239,12 @@ function onGuestConnection(conn) {
 }
 
 function onGuestGone(conn) {
+    if (conn.__spec && isHost()) {
+        delete net.specs[conn.__spec];
+        broadcastLobby();
+        if (state.gameState === 'PLAYING') updateState({}); else render();
+        return;
+    }
     const seat = conn.__seat;
     if (seat === undefined || !isHost() || net.conns[seat] !== conn) return;
     delete net.conns[seat];
@@ -3418,11 +3476,11 @@ async function hostCreateRoom(name, isPublic = true, roomName = '') {
     render();
 }
 
-async function guestJoin(name, code) {
+async function guestJoin(name, code, spectate = false) {
     const peer = await openPeer(null);
     return new Promise((resolve, reject) => {
         let done = false;
-        const conn = peer.connect(ONLINE_PREFIX + code, { reliable: true, serialization: 'json' });
+        const conn = peer.connect(ONLINE_PREFIX + code, { reliable: true, serialization: 'json', spectate: !!spectate });
         const fail = (message) => {
             if (done) return;
             done = true;
@@ -3448,13 +3506,14 @@ async function guestJoin(name, code) {
             net.code = code;
             net.name = name;
             net.mySeat = 0;
+            net.spectator = false;
             net.hostSeen = Date.now();
             net.seats = defaultSeats().map((s, i) => i === 0 ? { kind: 'human', name: '' } : { kind: 'empty' });
             net.chat = [];
             conn.on('data', onHostData);
             conn.on('close', onHostGone);
             conn.on('error', onHostGone);
-            safeSend(conn, { t: 'hello', name });
+            safeSend(conn, { t: 'hello', name, spectate: !!spectate });
             state = { ...state, gameState: 'LOBBY' };
             render();
             resolve();
@@ -3498,10 +3557,13 @@ function netShutdown() {
     unpublishRoom();
     const peer = net.peer, wasHost = isHost(), hostConn = net.hostConn;
     if (wasHost) netBroadcast({ t: 'closed' });
+    if (wasHost) Object.values(net.specs || {}).forEach(c => { try { c.close(); } catch (err) {} });
     // 先に状態を初期化してから閉じる（close イベントの再入を防ぐ）
     net.role = 'none';
     net.peer = null;
     net.conns = {};
+    net.specs = {};
+    net.spectator = false;
     net.hostConn = null;
     net.mySeat = 0;
     net.code = '';
@@ -3519,7 +3581,7 @@ function renderLobbyHTML() {
     const seatsHTML = seatList().map(i => {
         const s = net.seats[i] || { kind: 'empty' };
         const human = s.kind === 'human';
-        const me = i === net.mySeat;
+        const me = !isSpectator() && i === net.mySeat;
         const label = human ? esc(s.name || `プレイヤー${i + 1}`) : '空席';
         const sub = human ? (i === 0 ? 'ホスト' : '参加中') : (host ? '開始時にCPUが入ります' : 'CPUが入ります');
         return `<div class="ol-seat ${human ? 'is-on' : ''} ${me ? 'is-me' : ''}">
@@ -3549,6 +3611,7 @@ function renderLobbyHTML() {
             <div class="ol-seats">${seatsHTML}</div>
             ${npRowHTML}
             <div class="ol-diff-row">${diffHTML}</div>
+            ${specCount() > 0 || isSpectator() ? `<div class="ol-cfg">👀 観戦者: ${specCount()}人${isSpectator() ? '（あなたは観戦で参加中）' : ''}</div>` : ''}
             <div class="ol-cfg">${esc(cfgSummaryHTML(host ? settingsSummary() : net.cfg)) || 'ゲーム設定: ホストの設定に従います'}${host ? '<div style="margin-top:6px"><button type="button" class="ol-btn" data-action="open-settings">⚙ ゲーム設定を変更</button></div>' : ''}</div>
             <div class="ol-status ${host ? '' : 'is-wait'}">${host
                 ? `${humans}人が参加中。空席はCPUが入ります（CPU ${Math.max(0, NP - humans)}人）。`
@@ -3857,6 +3920,8 @@ function openOnlineDialog(mode, presetCode) {
     olBusy = false;
     olTitle.textContent = mode === 'create' ? '部屋をつくる' : '部屋に入る';
     olCodeField.style.display = mode === 'join' ? '' : 'none';
+    const specField = document.getElementById('online-spec-field');
+    if (specField) { specField.style.display = mode === 'join' ? '' : 'none'; const sp = document.getElementById('online-spec'); if (sp) sp.checked = false; }
     const pubField = document.getElementById('online-public-field'), roomsBox = document.getElementById('online-rooms');
     if (pubField) pubField.style.display = mode === 'create' ? '' : 'none';
     const rnField = document.getElementById('online-roomname-field'), rnInput = document.getElementById('online-roomname');
@@ -3903,7 +3968,7 @@ async function submitOnlineDialog() {
     olOk.textContent = '接続中…';
     try {
         if (olMode === 'create') { const rn = cleanRoomName((document.getElementById('online-roomname') || {}).value); try { localStorage.setItem('bunshi-online-roomname', rn); } catch (err) {} await hostCreateRoom(name, !document.getElementById('online-public') || document.getElementById('online-public').checked, rn); }
-        else await guestJoin(name, code);
+        else await guestJoin(name, code, !!(document.getElementById('online-spec') || {}).checked);
         closeOnlineDialog();
         try { history.replaceState(null, '', location.href.split('#')[0]); } catch (err) {}
     } catch (err) {
