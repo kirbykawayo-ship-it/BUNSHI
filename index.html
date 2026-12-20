@@ -584,11 +584,12 @@ function applyCustomAtoms(list) {
     let css = '';
     APPLIED_ATOMS.forEach(a => {
         ALL_ELEMENTS.push(a.sym);
+        CUSTOM_MOL_ELEMENTS.push(a.sym); // 特殊カードにした自作原子も、分子の材料にできる（2枚以上の分子の中では、ふつうの原子として数える）
         BASE_DECK_COUNTS[a.sym] = a.count; ATOMIC_NUMBERS[a.sym] = a.num; ELEMENT_COLORS[a.sym] = 'el-c' + a.color;
         if (a.kind === 'special') { SPECIAL_ELEMENTS.push(a.sym); FX_OF[a.sym] = a.fx;
             if (a.fx === 'custom') { FXC_OF[a.sym] = a.fxc; SPECIAL_LABELS[a.sym] = fxcShort(a.fxc); }
             else { FXC_OF[a.sym] = Object.assign({ draw: 0, skip: 0, rev: 0, again: 0, all: 0, give: 0, take: 0, self: 0, shield: 0, coin: 0, peek: 0 }, FXC_PRESET[a.fx] || { skip: 1 }); SPECIAL_LABELS[a.sym] = (FX_CHOICES.find(f => f.id === a.fx) || {}).short || ''; } }
-        else CUSTOM_MOL_ELEMENTS.push(a.sym);
+
         css += `.mc-${a.sym}{}`;
     });
     let st = document.getElementById('bunshi-custom-atoms-style');
@@ -4069,7 +4070,7 @@ function renderSettingsDialog() {
 
         <div class="st-sec">
             <h3>自作の原子・貴ガスをつくる（${settings.customAtoms.length}/${MAX_CUSTOM_ATOMS}）</h3>
-            <div class="st-sub">新しい原子カードや、効果つきの貴ガス風カードを足せます。通常の原子は、下の「自作の分子」の材料にできます。数字は手札に残ったときの減点にも使われます（最大20点）。</div>
+            <div class="st-sub">新しい原子カードや、効果つきの貴ガス風カードを足せます。自作の原子は、特殊カードにしたものも含めて、下の「自作の分子」の材料にできます。数字は手札に残ったときの減点にも使われます（最大20点）。</div>
             ${settings.customAtoms.map(a => `<div class="st-yk"><span><b class="el-c${a.color}" style="display:inline-block;min-width:34px;text-align:center;border:2px solid;border-radius:6px;padding:0 4px">${esc(a.sym)}</b> ${a.kind === 'special' ? '特殊：' + esc(atomFxText(a)) : '通常の原子'}<small>原子番号 ${a.num} ／ デッキに ${a.count} 枚</small></span><button type="button" data-sa="del-atom" data-sym="${esc(a.sym)}">削除</button></div>`).join('')}
             <div class="st-form" style="margin-top:8px">
                 <label>記号（例: Li／大文字＋小文字1字まで）<input type="text" maxlength="2" data-sa="atom-sym" value="${esc(stAtom.sym)}" placeholder="Li"></label>
