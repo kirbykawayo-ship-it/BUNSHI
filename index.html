@@ -299,6 +299,8 @@ body.is-spectator [data-action="draw-card"],body.is-spectator [data-action="pass
 .mc-Ne{background:#fce7f3;color:#831843;border-color:#f472b6}
 .mc-Kr{background:#ccfbf1;color:#134e4a;border-color:#2dd4bf}
 .mc-Xe{background:#ffedd5;color:#7c2d12;border-color:#fb923c}
+.el-c0{background:#fecaca;color:#7f1d1d;border-color:#f87171}.el-c1{background:#fed7aa;color:#7c2d12;border-color:#fb923c}.el-c2{background:#fef08a;color:#713f12;border-color:#facc15}.el-c3{background:#bbf7d0;color:#14532d;border-color:#4ade80}.el-c4{background:#a5f3fc;color:#164e63;border-color:#22d3ee}.el-c5{background:#bfdbfe;color:#1e3a8a;border-color:#60a5fa}.el-c6{background:#ddd6fe;color:#4c1d95;border-color:#a78bfa}.el-c7{background:#e2e8f0;color:#0f172a;border-color:#94a3b8}
+.st-sw{width:30px;height:30px;border-radius:8px;border:3px solid transparent;cursor:pointer;padding:0}.st-sw.is-on{border-color:#fff;box-shadow:0 0 0 2px #38bdf8}
 .mc-Rn{background:#ede9fe;color:#4c1d95;border-color:#8b5cf6}
 .mc-Ar{background:#e0e7ff;color:#312e81;border-color:#818cf8}
 .mt-sec{margin:6px 2px 6px;font-size:13px;font-weight:900;color:#a5f3fc}
@@ -344,9 +346,21 @@ body.is-spectator [data-action="draw-card"],body.is-spectator [data-action="pass
 <script>
 // --- 定数定義 ---
 const ATOMIC_NUMBERS = { H: 1, He: 2, C: 6, N: 7, O: 8, Ne: 10, Na: 11, S: 16, Cl: 17, Ar: 18, Kr: 36, Xe: 54, Rn: 86 };
-const SPECIAL_LABELS = { He: '+2', Ne: 'SKIP', Ar: 'REV', Kr: 'AGAIN', Xe: 'ALL+1', Rn: 'SWAP' };
+const SPECIAL_LABELS = { He: '+2', Ne: 'SKIP', Ar: 'REV', Kr: 'AGAIN', Xe: 'ALL+1', Rn: 'GIVE' };
 // 特殊カード（希ガス）。1枚ずつしか出せず、分子とは同時に出せない
 const SPECIAL_ELEMENTS = ['He', 'Ne', 'Ar', 'Kr', 'Xe', 'Rn'];
+// 特殊カードの効果。自作の貴ガスは、このうちから選ぶ。
+const FX_OF = { He: 'draw2', Ne: 'skip', Ar: 'reverse', Kr: 'again', Xe: 'alldraw', Rn: 'give' };
+const FX_CHOICES = [
+    { id: 'skip', short: 'SKIP', text: '次の人を飛ばす' },
+    { id: 'reverse', short: 'REV', text: '順番が逆回り' },
+    { id: 'again', short: 'AGAIN', text: 'もう一度自分の番' },
+    { id: 'alldraw', short: 'ALL+1', text: '自分以外が1枚ずつ引く' },
+    { id: 'give', short: 'GIVE', text: '自分の手札を1枚、次の人に渡す' },
+    { id: 'draw3', short: '+3', text: '次の人が3枚引く（Heで返せる）' },
+    { id: 'skipdraw', short: 'SKIP+1', text: '次の人は1枚引いて、飛ばされる' }
+];
+let APPLIED_ATOMS = []; // いま有効な自作の原子
 const ELEMENT_COLORS = {
     H: 'bg-white text-gray-800 border-gray-300',
     He: 'bg-purple-100 text-purple-900 border-purple-400',
@@ -482,6 +496,55 @@ function evaluatePlayBonuses(playerIdx, moleculeName, isSpecial, specialElement,
     return { moleculeLog: log, yakuLog: yaku, gained };
 }
 // --- 自作の分子 ---
+const MAX_CUSTOM_ATOMS = 6;
+const BASE_SYMBOLS = ['H', 'O', 'C', 'N', 'Na', 'Cl', 'S', 'He', 'Ne', 'Ar', 'Kr', 'Xe', 'Rn'];
+const ATOM_PRESETS = [
+    { sym: 'F', num: 9, name: 'フッ素' }, { sym: 'Mg', num: 12, name: 'マグネシウム' }, { sym: 'P', num: 15, name: 'リン' },
+    { sym: 'K', num: 19, name: 'カリウム' }, { sym: 'Ca', num: 20, name: 'カルシウム' }, { sym: 'Fe', num: 26, name: '鉄' }
+];
+function sanitizeAtomList(raw) {
+    const out = [];
+    if (!Array.isArray(raw)) return out;
+    const seen = new Set(BASE_SYMBOLS);
+    raw.slice(0, MAX_CUSTOM_ATOMS).forEach(a => {
+        if (!a || typeof a !== 'object') return;
+        const sym = String(a.sym || '').trim();
+        if (!/^[A-Z][a-z]?$/.test(sym) || seen.has(sym)) return;
+        seen.add(sym);
+        const special = a.kind === 'special';
+        const fx = FX_CHOICES.some(f => f.id === a.fx) ? a.fx : 'skip';
+        out.push({ sym, num: Math.max(1, Math.min(99, parseInt(a.num, 10) || 1)), kind: special ? 'special' : 'atom', fx: special ? fx : '',
+            color: Math.max(0, Math.min(7, parseInt(a.color, 10) || 0)), count: Math.max(1, Math.min(12, parseInt(a.count, 10) || (special ? 3 : 8))) });
+    });
+    return out;
+}
+function applyCustomAtoms(list) {
+    // 前に追加した自作原子を取り除いてから、あらためて追加する
+    APPLIED_ATOMS.forEach(a => {
+        [ALL_ELEMENTS, SPECIAL_ELEMENTS, CUSTOM_MOL_ELEMENTS].forEach(arr => { const i = arr.indexOf(a.sym); if (i >= 0) arr.splice(i, 1); });
+        delete BASE_DECK_COUNTS[a.sym]; delete ATOMIC_NUMBERS[a.sym]; delete SPECIAL_LABELS[a.sym]; delete ELEMENT_COLORS[a.sym]; delete FX_OF[a.sym];
+    });
+    APPLIED_ATOMS = list.map(a => ({ ...a }));
+    let css = '';
+    APPLIED_ATOMS.forEach(a => {
+        ALL_ELEMENTS.push(a.sym);
+        BASE_DECK_COUNTS[a.sym] = a.count; ATOMIC_NUMBERS[a.sym] = a.num; ELEMENT_COLORS[a.sym] = 'el-c' + a.color;
+        if (a.kind === 'special') { SPECIAL_ELEMENTS.push(a.sym); FX_OF[a.sym] = a.fx; SPECIAL_LABELS[a.sym] = (FX_CHOICES.find(f => f.id === a.fx) || {}).short || ''; }
+        else CUSTOM_MOL_ELEMENTS.push(a.sym);
+        css += `.mc-${a.sym}{}`;
+    });
+    let st = document.getElementById('bunshi-custom-atoms-style');
+    if (!st) { st = document.createElement('style'); st.id = 'bunshi-custom-atoms-style'; document.head.appendChild(st); }
+    const pal = ['#fecaca|#7f1d1d|#f87171', '#fed7aa|#7c2d12|#fb923c', '#fef08a|#713f12|#facc15', '#bbf7d0|#14532d|#4ade80', '#a5f3fc|#164e63|#22d3ee', '#bfdbfe|#1e3a8a|#60a5fa', '#ddd6fe|#4c1d95|#a78bfa', '#e2e8f0|#0f172a|#94a3b8'];
+    st.textContent = APPLIED_ATOMS.map(a => { const [b, c, d] = pal[a.color].split('|'); return `.mc-${a.sym}{background:${b};color:${c};border-color:${d}}`; }).join('');
+}
+// 自作の原子と自作の分子はセットで反映する（分子は自作の原子を使えるので、原子を先に反映する）
+function applyCustomContent(atoms, mols) {
+    const al = sanitizeAtomList(atoms);
+    applyCustomAtoms(al);
+    applyCustomMolecules(sanitizeMolList(mols));
+    return al;
+}
 const CUSTOM_MOL_ELEMENTS = ['H', 'C', 'N', 'O', 'Na', 'Cl', 'S']; // 希ガス(He・Ne・Ar・Kr・Xe・Rn)は特殊カードなので対象外
 const MAX_CUSTOM_MOLECULES = 10;
 const SUB_DIGITS = '₀₁₂₃₄₅₆₇₈₉';
@@ -518,17 +581,17 @@ function applyCustomMolecules(list) {
 // --- ゲーム設定（この端末に保存。オンラインではホストの設定が使われる） ---
 const SETTINGS_KEY = 'bunshi-settings-v1';
 const ALL_ELEMENTS = ['H', 'O', 'C', 'N', 'Na', 'Cl', 'S', 'He', 'Ne', 'Ar', 'Kr', 'Xe', 'Rn'];
-const BASE_DECK_COUNTS = { H: 35, O: 25, C: 15, N: 10, Na: 10, Cl: 10, S: 5, He: 8, Ne: 6, Ar: 6, Kr: 4, Xe: 4, Rn: 3 };
+const BASE_DECK_COUNTS = { H: 35, O: 25, C: 15, N: 10, Na: 10, Cl: 10, S: 5, He: 8, Ne: 6, Ar: 6, Kr: 4, Xe: 4, Rn: 2 };
 const MAX_CUSTOM_YAKU = 10;
 function defaultSettings() {
-    return { atoms: Object.fromEntries(ALL_ELEMENTS.map(e => [e, true])), useReaction: true, useYaku: true, offYaku: [], customYaku: [], customMolecules: [] };
+    return { atoms: Object.fromEntries(ALL_ELEMENTS.map(e => [e, true])), useReaction: true, useYaku: true, offYaku: [], customYaku: [], customMolecules: [], customAtoms: [] };
 }
 function allFormulas() { return MOLECULES.map(m => getMoleculeFormula(m.name)).concat(SPECIAL_ELEMENTS); }
 function sanitizeSettings(raw) {
     const d = defaultSettings();
-    if (!raw || typeof raw !== 'object') { applyCustomMolecules([]); return d; }
+    if (!raw || typeof raw !== 'object') { applyCustomContent([], []); return d; }
+    d.customAtoms = applyCustomContent(raw.customAtoms, raw.customMolecules); // 役の対象チェックより先に、自作の原子・分子を有効にしておく
     d.customMolecules = sanitizeMolList(raw.customMolecules);
-    applyCustomMolecules(d.customMolecules); // 役の対象チェックより先に、自作分子を有効にしておく
     ALL_ELEMENTS.forEach(e => { if (raw.atoms && raw.atoms[e] === false) d.atoms[e] = false; });
     d.useReaction = raw.useReaction !== false;
     d.useYaku = raw.useYaku !== false;
@@ -570,7 +633,7 @@ function enabledAtoms() {
 }
 function settingsSummary() {
     return { off: ALL_ELEMENTS.filter(e => settings.atoms[e] === false), r: !!settings.useReaction, y: !!settings.useYaku,
-        names: activeYakuList().map(y => y.label).slice(0, 40), mols: settings.customMolecules };
+        names: activeYakuList().map(y => y.label).slice(0, 40), mols: settings.customMolecules, atoms: settings.customAtoms };
 }
 function cfgSummaryHTML(c) {
     if (!c) return '';
@@ -872,7 +935,7 @@ function returnToTitleNow(notice) {
     try { closeReturnConfirm(); } catch (err) {}
     try { netShutdown(); } catch (err) {}
     try { closeYakuPanel(); net.gameCfg = null; } catch (err) {}
-    try { applyCustomMolecules(settings.customMolecules); __lastMolsJson = ''; } catch (err) {} // ゲストで入れ替わった分子を自分の設定に戻す
+    try { applyCustomContent(settings.customAtoms, settings.customMolecules); __lastMolsJson = ''; } catch (err) {} // ゲストで入れ替わった分子を自分の設定に戻す
     // プレイ中の再描画やCPU処理に影響されない、最優先のタイトル復帰。
     // 先に世代を進め、すでに走っているアニメーション/CPU遅延のコールバックを無効化する。
     gameSessionId++;
@@ -1348,32 +1411,39 @@ function executePlayCards(playerIdx, cardsToPlay, moleculeName = null, isSpecial
             let skipNext = false;
             let againTurn = false;
             let xeDraw = false;
-            let rnSwap = false;
+            let fxGive = false, fxSkipDraw = false;
             let newHeStack = state.heStack;
 
             if (isSpecial) {
                 newLastPlayed = { type: 'special', name: specialElement, cards: cardsToPlay };
-                if (specialElement === 'He') {
+                const fx = FX_OF[specialElement] || 'skip';
+                if (fx === 'draw2') {
                     newHeStack += 2;
                     if (!willWin) {
-                        if (state.heStack > 0) showPopup('He: カウンター！（+2追加）', 'special');
-                        else showPopup('He: Draw 2!', 'special');
+                        if (state.heStack > 0) showPopup(`${specialElement}: カウンター！（+2追加）`, 'special');
+                        else showPopup(`${specialElement}: Draw 2!`, 'special');
                     }
-                } else if (specialElement === 'Ar') {
+                } else if (fx === 'draw3') {
+                    newHeStack += 3;
+                    if (!willWin) showPopup(`${specialElement}: Draw 3!`, 'special');
+                } else if (fx === 'reverse') {
                     nextDir = -state.direction;
-                    if (!willWin) showPopup('Ar: Reverse!', 'special');
-                } else if (specialElement === 'Ne') {
+                    if (!willWin) showPopup(`${specialElement}: Reverse!`, 'special');
+                } else if (fx === 'skip') {
                     skipNext = true;
-                    if (!willWin) showPopup('Ne: Skip!', 'special');
-                } else if (specialElement === 'Kr') {
+                    if (!willWin) showPopup(`${specialElement}: Skip!`, 'special');
+                } else if (fx === 'again') {
                     againTurn = true;
-                    if (!willWin) showPopup('Kr: もう一度！', 'special');
-                } else if (specialElement === 'Xe') {
+                    if (!willWin) showPopup(`${specialElement}: もう一度！`, 'special');
+                } else if (fx === 'alldraw') {
                     xeDraw = true;
-                    if (!willWin) showPopup('Xe: みんな1枚ドロー！', 'special');
-                } else if (specialElement === 'Rn') {
-                    rnSwap = true;
-                    if (!willWin) showPopup('Rn: 次の人と手札を交換！', 'special');
+                    if (!willWin) showPopup(`${specialElement}: みんな1枚ドロー！`, 'special');
+                } else if (fx === 'give') {
+                    fxGive = true;
+                    if (!willWin) showPopup(`${specialElement}: 次の人に1枚渡す！`, 'special');
+                } else if (fx === 'skipdraw') {
+                    skipNext = true; fxSkipDraw = true;
+                    if (!willWin) showPopup(`${specialElement}: 次の人は1枚ドロー＆スキップ！`, 'special');
                 }
             }
 
@@ -1388,14 +1458,24 @@ function executePlayCards(playerIdx, cardsToPlay, moleculeName = null, isSpecial
                     if (!checkIsMolqState(newPlayers[i])) xeMolq[i] = false;
                 }
             }
-            // Rn: 次の順番の人と手札を入れ替える（上がりの手では使わない）
-            if (rnSwap && !willWin) {
+            // 渡す効果: 自分の手札から1枚（ランダム）を次の人へ。 / 次の人が1枚引いて飛ばされる効果
+            if ((fxGive || fxSkipDraw) && !willWin) {
                 const other = nextTurn(playerIdx, nextDir, false);
                 if (other !== playerIdx) {
-                    const a = newPlayers[playerIdx] || [], b = newPlayers[other] || [];
-                    newPlayers[playerIdx] = b; newPlayers[other] = a;
                     xeMolq = [...xeMolq];
-                    [playerIdx, other].forEach(i => { if (!checkIsMolqState(newPlayers[i])) xeMolq[i] = false; });
+                    if (fxGive && (newPlayers[playerIdx] || []).length > 0) {
+                        const mine = [...newPlayers[playerIdx]];
+                        const card = mine.splice(Math.floor(Math.random() * mine.length), 1)[0];
+                        newPlayers[playerIdx] = mine;
+                        newPlayers[other] = [...(newPlayers[other] || []), card];
+                        [playerIdx, other].forEach(i => { if (!checkIsMolqState(newPlayers[i])) xeMolq[i] = false; });
+                    }
+                    if (fxSkipDraw) {
+                        xeDeck = [...xeDeck];
+                        if (xeDeck.length === 0) xeDeck = generateDeck();
+                        newPlayers[other] = [...(newPlayers[other] || []), xeDeck.pop()];
+                        if (!checkIsMolqState(newPlayers[other])) xeMolq[other] = false;
+                    }
                 }
             }
             const bonusResult = evaluatePlayBonuses(playerIdx, moleculeName, isSpecial, specialElement, willWin);
@@ -1973,7 +2053,7 @@ function render() {
                                 <li><span class="font-bold text-indigo-400 px-1 bg-indigo-900/40 rounded">Ar (アルゴン)</span>: 順番の進行方向を逆にします（リバース）。</li>
                                 <li><span class="font-bold text-teal-300 px-1 bg-teal-900/40 rounded">Kr (クリプトン)</span>: もう一度、自分の番になります（山札から1枚引いてから出します）。</li>
                                 <li><span class="font-bold text-orange-300 px-1 bg-orange-900/40 rounded">Xe (キセノン)</span>: 自分以外の全員が、山札から1枚ずつ引きます。</li>
-                                <li><span class="font-bold text-violet-300 px-1 bg-violet-900/40 rounded">Rn (ラドン)</span>: 次に順番が回る人と、手札を丸ごと入れ替えます。</li>
+                                <li><span class="font-bold text-violet-300 px-1 bg-violet-900/40 rounded">Rn (ラドン)</span>: 自分の手札から1枚（ランダム）を、次に順番が回る人へ渡します。</li>
                                 <li class="list-none -ml-5 text-slate-400 text-sm">特殊カードは1枚ずつしか出せません。分子や、ほかの特殊カードと同時には出せません。</li>
                             </ul>
                         </section>
@@ -2956,6 +3036,7 @@ function buildViewFor(seat) {
         roundScores: rot(state.roundScores),
         roundBonus: rot(state.roundBonus || zeros()),
         mols: settings.customMolecules,
+        atoms: settings.customAtoms,
         sc: specCount(),
         gcfg: { r: !!settings.useReaction, y: activeYakuList().map(y => ({ id: y.id, label: y.label, pts: y.pts, set: y.set, count: y.count || y.set.length, text: y.text, custom: !!y.custom })) },
         yakuLog: rot(state.yakuLog || emptyLists()),
@@ -3007,8 +3088,8 @@ function applyHostState(v) {
     NP = v.players.length;
     if (v.gcfg) net.gameCfg = sanitizeGameCfg(v.gcfg);
     if (Array.isArray(v.mols)) {
-        const j = JSON.stringify(v.mols);
-        if (j !== __lastMolsJson) { __lastMolsJson = j; applyCustomMolecules(sanitizeMolList(v.mols)); }
+        const j = JSON.stringify([v.atoms || [], v.mols]);
+        if (j !== __lastMolsJson) { __lastMolsJson = j; applyCustomContent(v.atoms, v.mols); }
     }
     const myIds = new Set((v.players[0] || []).filter(Boolean).map(c => c.id));
     const keepSelection = (state.selectedCards || []).filter(id => myIds.has(id));
@@ -3100,7 +3181,7 @@ function onHostData(m) {
             state = { ...state, specCount: Math.max(0, Math.min(99, m.sc | 0)) };
             if (m.cfg && typeof m.cfg === 'object') {
                 net.cfg = m.cfg;
-                if (isGuest()) applyCustomMolecules(sanitizeMolList(m.cfg.mols));
+                if (isGuest()) applyCustomContent(m.cfg.atoms, m.cfg.mols);
             }
             if (state.gameState === 'LOBBY') render();
             break;
@@ -3766,6 +3847,7 @@ function renderYakuPanel() {
 let stOverlay = null;
 let stDraft = { label: '', pts: 5, count: 2, set: [] };
 let stMol = { label: '', req: {}, order: [] };
+let stAtom = { sym: '', num: 10, kind: 'atom', fx: 'skip', color: 0, count: 8 };
 function openSettingsDialog() {
     if (!stOverlay) {
         stOverlay = document.createElement('div');
@@ -3805,7 +3887,29 @@ function renderSettingsDialog() {
             <h3>使う原子（デッキに入る元素）</h3>
             <div class="st-chips">${atomChips}</div>
             ${possible > 0 ? `<div class="st-ok">この設定で作れる分子: ${possible}種類 ／ 外した原子の分、他の原子が増えてデッキ枚数は変わりません</div>` : `<div class="st-warn">この設定では分子を作れません</div>`}
-            <div class="st-warn" style="color:#94a3b8;font-weight:400">He・Ne・Ar・Kr・Xe・Rn を外すと、その特殊カード（+2／スキップ／リバース／もう一度／全員1枚ドロー／手札交換）が出なくなります。</div>
+            <div class="st-warn" style="color:#94a3b8;font-weight:400">He・Ne・Ar・Kr・Xe・Rn を外すと、その特殊カード（+2／スキップ／リバース／もう一度／全員1枚ドロー／1枚渡す）が出なくなります。</div>
+        </div>
+
+        <div class="st-sec">
+            <h3>自作の原子・貴ガスをつくる（${settings.customAtoms.length}/${MAX_CUSTOM_ATOMS}）</h3>
+            <div class="st-sub">新しい原子カードや、効果つきの貴ガス風カードを足せます。通常の原子は、下の「自作の分子」の材料にできます。数字は手札に残ったときの減点にも使われます（最大20点）。</div>
+            ${settings.customAtoms.map(a => `<div class="st-yk"><span><b class="el-c${a.color}" style="display:inline-block;min-width:34px;text-align:center;border:2px solid;border-radius:6px;padding:0 4px">${esc(a.sym)}</b> ${a.kind === 'special' ? '特殊：' + esc((FX_CHOICES.find(f => f.id === a.fx) || {}).text || '') : '通常の原子'}<small>原子番号 ${a.num} ／ デッキに ${a.count} 枚</small></span><button type="button" data-sa="del-atom" data-sym="${esc(a.sym)}">削除</button></div>`).join('')}
+            <div style="font-size:13px;color:#94a3b8;margin:6px 0">ワンタップ追加（通常の原子）：</div>
+            <div class="st-chips">${ATOM_PRESETS.map(pr => `<button type="button" class="st-chip sm" data-sa="atom-preset" data-sym="${pr.sym}">${pr.sym} ${pr.name}</button>`).join('')}</div>
+            <div class="st-form" style="margin-top:8px">
+                <label>記号（例: Li／大文字＋小文字1字まで）<input type="text" maxlength="2" data-sa="atom-sym" value="${esc(stAtom.sym)}" placeholder="Li"></label>
+                <label>原子番号（1〜99）<input type="number" min="1" max="99" data-sa="atom-num" value="${esc(stAtom.num)}"></label>
+                <label>デッキの枚数（1〜12）<input type="number" min="1" max="12" data-sa="atom-count" value="${esc(stAtom.count)}"></label>
+            </div>
+            <div class="st-chips" style="margin:8px 0">
+                <button type="button" class="st-chip ${stAtom.kind === 'atom' ? 'is-on' : ''}" data-sa="atom-kind" data-v="atom">通常の原子</button>
+                <button type="button" class="st-chip ${stAtom.kind === 'special' ? 'is-on' : ''}" data-sa="atom-kind" data-v="special">特殊カード（貴ガス風）</button>
+            </div>
+            ${stAtom.kind === 'special' ? `<div style="font-size:13px;color:#94a3b8;margin-bottom:6px">効果を選ぶ：</div><div class="st-chips">${FX_CHOICES.map(f => `<button type="button" class="st-chip sm ${stAtom.fx === f.id ? 'is-on' : ''}" data-sa="atom-fx" data-v="${f.id}">${esc(f.short)} ${esc(f.text)}</button>`).join('')}</div>` : ''}
+            <div style="font-size:13px;color:#94a3b8;margin:8px 0 6px">カードの色：</div>
+            <div class="st-chips">${[0, 1, 2, 3, 4, 5, 6, 7].map(c => `<button type="button" class="st-sw el-c${c} ${stAtom.color === c ? 'is-on' : ''}" data-sa="atom-color" data-v="${c}" aria-label="色${c + 1}"></button>`).join('')}</div>
+            <div class="st-actions" style="margin-top:10px"><button type="button" class="st-btn add" data-sa="add-atom">この原子を追加</button></div>
+            <div id="st-msg-atom" class="st-warn"></div>
         </div>
 
         <div class="st-sec">
@@ -3852,12 +3956,16 @@ function renderSettingsDialog() {
     if (keepTop > 0) { const np = stOverlay.querySelector('.st-panel'); if (np) np.scrollTop = keepTop; }
 }
 function stMsgMol(text) { const el = stOverlay && stOverlay.querySelector('#st-msg-mol'); if (el) el.textContent = text || ''; }
+function stMsgAtom(text) { const el = stOverlay && stOverlay.querySelector('#st-msg-atom'); if (el) el.textContent = text || ''; }
 function stMsg(text) { const el = stOverlay && stOverlay.querySelector('#st-msg'); if (el) el.textContent = text || ''; }
 function onSettingsInput(e) {
     const t = e.target.closest('[data-sa]');
     if (!t) return;
     const a = t.getAttribute('data-sa');
-    if (a === 'mol-label') stMol.label = t.value;
+    if (a === 'atom-sym') stAtom.sym = t.value;
+    else if (a === 'atom-num') stAtom.num = t.value;
+    else if (a === 'atom-count') stAtom.count = t.value;
+    else if (a === 'mol-label') stMol.label = t.value;
     else if (a === 'draft-label') stDraft.label = t.value;
     else if (a === 'draft-pts') stDraft.pts = t.value;
     else if (a === 'draft-count') stDraft.count = t.value;
@@ -3893,6 +4001,34 @@ function onSettingsClick(e) {
         if (!label) { stMsg('役の名前を入力してください。'); return; }
         settings.customYaku = settings.customYaku.concat({ label, pts: stDraft.pts, count: stDraft.count, set: stDraft.set.slice() });
         stDraft = { label: '', pts: 5, count: 2, set: [] };
+    } else if (a === 'atom-kind' || a === 'atom-fx' || a === 'atom-color') {
+        const v = t.getAttribute('data-v');
+        if (a === 'atom-kind') { stAtom.kind = v; stAtom.count = v === 'special' ? 3 : 8; }
+        else if (a === 'atom-fx') stAtom.fx = v;
+        else stAtom.color = parseInt(v, 10) || 0;
+        renderSettingsDialog();
+        return;
+    } else if (a === 'atom-preset') {
+        const pr = ATOM_PRESETS.find(x => x.sym === t.getAttribute('data-sym'));
+        if (pr) {
+            if (settings.customAtoms.length >= MAX_CUSTOM_ATOMS) { stMsgAtom(`自作の原子は${MAX_CUSTOM_ATOMS}個までです。`); return; }
+            if (settings.customAtoms.some(x => x.sym === pr.sym)) { stMsgAtom('その原子はすでに追加されています。'); return; }
+            settings.customAtoms = settings.customAtoms.concat({ sym: pr.sym, num: pr.num, kind: 'atom', fx: '', color: settings.customAtoms.length % 8, count: 8 });
+        }
+    } else if (a === 'add-atom') {
+        if (settings.customAtoms.length >= MAX_CUSTOM_ATOMS) { stMsgAtom(`自作の原子は${MAX_CUSTOM_ATOMS}個までです。`); return; }
+        const sym = String(stAtom.sym || '').trim();
+        if (!/^[A-Z][a-z]?$/.test(sym)) { stMsgAtom('記号は「大文字1字」または「大文字＋小文字1字」で入力してください（例: Li）。'); return; }
+        if (BASE_SYMBOLS.includes(sym) || settings.customAtoms.some(x => x.sym === sym)) { stMsgAtom('その記号はすでに使われています。'); return; }
+        settings.customAtoms = settings.customAtoms.concat({ sym, num: stAtom.num, kind: stAtom.kind, fx: stAtom.kind === 'special' ? stAtom.fx : '', color: stAtom.color, count: stAtom.count });
+        stAtom = { sym: '', num: 10, kind: 'atom', fx: 'skip', color: 0, count: 8 };
+    } else if (a === 'del-atom') {
+        const sym = t.getAttribute('data-sym');
+        settings.customAtoms = settings.customAtoms.filter(x => x.sym !== sym);
+        // その原子を使う自作の分子は、いったん取り除く
+        settings.customMolecules = settings.customMolecules.filter(m => !m.req[sym]);
+        delete settings.atoms[sym];
+        settings.customYaku = settings.customYaku.filter(y => !y.set.includes(sym));
     } else if (a === 'mol-inc' || a === 'mol-dec') {
         const el = t.getAttribute('data-el');
         const cur = stMol.req[el] || 0;
@@ -3916,6 +4052,7 @@ function onSettingsClick(e) {
         settings.customMolecules = settings.customMolecules.filter(m => molSignature(m.req) !== sig);
     } else if (a === 'reset') {
         stMol = { label: '', req: {}, order: [] };
+        stAtom = { sym: '', num: 10, kind: 'atom', fx: 'skip', color: 0, count: 8 };
         settings = defaultSettings();
         stDraft = { label: '', pts: 5, count: 2, set: [] };
     } else return;
@@ -4043,8 +4180,9 @@ function renderMolTableHTML() {
             <div class="mt-cards">${cards}</div>
         </div>`;
     }).join('');
-    const special = [['He', 'ヘリウム', '次の人が2枚引く（Heで返せる）'], ['Ne', 'ネオン', '次の人を飛ばす'], ['Ar', 'アルゴン', '順番が逆回り'], ['Kr', 'クリプトン', 'もう一度自分の番'], ['Xe', 'キセノン', '自分以外が1枚ずつ引く'], ['Rn', 'ラドン', '次の人と手札を交換']]
+    const special = [['He', 'ヘリウム', '次の人が2枚引く（Heで返せる）'], ['Ne', 'ネオン', '次の人を飛ばす'], ['Ar', 'アルゴン', '順番が逆回り'], ['Kr', 'クリプトン', 'もう一度自分の番'], ['Xe', 'キセノン', '自分以外が1枚ずつ引く'], ['Rn', 'ラドン', '自分の手札を1枚、次の人に渡す']]
         .map(([el, name, eff]) => `<div class="mt-item"><div class="mt-info"><b>${el}</b><i>${name}</i></div><div class="mt-cards">${molCardGroupHTML(el, 1)}<span class="mt-note" style="padding:0">${SPECIAL_LABELS[el]}：${eff}</span></div></div>`).join('');
+    const customSpecials = APPLIED_ATOMS.filter(a => a.kind === 'special').map(a => `<div class="mt-item"><div class="mt-info"><b>${esc(a.sym)}</b><i>自作の貴ガス</i><em>自作</em></div><div class="mt-cards">${molCardGroupHTML(a.sym, 1)}<span class="mt-note" style="padding:0">${esc(SPECIAL_LABELS[a.sym] || '')}：${esc((FX_CHOICES.find(f => f.id === a.fx) || {}).text || '')}</span></div></div>`).join('');
     const nCustom = MOLECULES.filter(m => m.custom).length;
     return `
     <div class="mt-overlay" role="dialog" aria-modal="true" aria-label="分子一覧">
@@ -4057,7 +4195,7 @@ function renderMolTableHTML() {
             <div class="mt-scroll" id="mol-table-scroll">
                 <div class="mt-list">${items}</div>
                 <div class="mt-sec">特殊カード</div>
-                <div class="mt-sp">${special}</div>
+                <div class="mt-sp">${special}${customSpecials}</div>
             </div>
         </div>
     </div>`;
