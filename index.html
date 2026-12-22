@@ -477,8 +477,8 @@ const ATOM_DECLARATION_PENALTY = 5;
 // --- 反応ボーナス・役 ---------------------------------------------------
 // 反応: 直前に場に出た分子から、化学反応でつながる分子を出すと即ボーナス（ラウンド終了時に加点）。
 // 役　: そのラウンドで自分が出した分子の組み合わせがそろうと、1ラウンドに1回ずつボーナス。
-const ACIDS = ['HCl', 'H₂SO₄', 'HNO₃', 'H₂CO₃', 'CH₃COOH'];
-const BASES = ['NaOH', 'NH₃', 'Na₂CO₃', 'NaHCO₃'];
+const ACIDS = ['HCl', 'H₂SO₄', 'HNO₃', 'H₂CO₃', 'CH₃COOH', 'HF', 'H₃PO₄'];
+const BASES = ['NaOH', 'NH₃', 'Na₂CO₃', 'NaHCO₃', 'KOH'];
 const FUELS = ['CH₄', 'CH₃OH', 'C₂H₅OH', 'C₃H₈', 'C₆H₁₂O₆'];
 const REACTION_RULES = [
     { label: 'ハーバー・ボッシュ法', pts: 5, from: ['N₂'], to: ['NH₃'] },
@@ -497,7 +497,20 @@ const REACTION_RULES = [
     { label: '塩化水素の合成', pts: 3, from: ['H₂', 'Cl₂'], to: ['HCl'] },
     { label: '塩素とナトリウム', pts: 3, from: ['Cl₂'], to: ['NaCl'] },
     { label: '一酸化炭素の酸化', pts: 3, from: ['CO'], to: ['CO₂'] },
-    { label: '酸化', pts: 3, from: ['O₂'], to: ['CO₂', 'CO', 'SO₂', 'NO₂', 'H₂O'] }
+    { label: '酸化', pts: 3, from: ['O₂'], to: ['CO₂', 'CO', 'SO₂', 'NO₂', 'H₂O'] },
+    { label: 'マグネシウムの燃焼', pts: 5, from: ['O₂'], to: ['MgO'] },
+    { label: '鉄のさび', pts: 5, from: ['O₂'], to: ['Fe₂O₃'] },
+    { label: 'リンの燃焼', pts: 5, from: ['PH₃'], to: ['P₂O₅'] },
+    { label: '五酸化二リンの水和', pts: 5, from: ['P₂O₅'], to: ['H₃PO₄'] },
+    { label: '石灰石の熱分解', pts: 5, from: ['CaCO₃'], to: ['CaO', 'CO₂'] },
+    { label: '生石灰のCO₂吸収', pts: 5, from: ['CaO'], to: ['CaCO₃'] },
+    { label: '塩化カルシウムの生成', pts: 4, from: ['CaO', 'CaCO₃'], to: ['CaCl₂'] },
+    { label: '蛍石の生成', pts: 4, from: ['HF', 'CaCl₂'], to: ['CaF₂'] },
+    { label: '塩化マグネシウムの生成', pts: 4, from: ['MgO', 'Cl₂'], to: ['MgCl₂'] },
+    { label: '塩化鉄の生成', pts: 4, from: ['Cl₂', 'Fe₂O₃'], to: ['FeCl₃'] },
+    { label: '硫化鉄の燃焼', pts: 4, from: ['FeS'], to: ['SO₂'] },
+    { label: '硝石の生成', pts: 5, from: ['HNO₃'], to: ['KNO₃'] },
+    { label: 'カリウム塩の変換', pts: 4, from: ['KOH'], to: ['KCl', 'KNO₃'] }
 ];
 const YAKU_LIST = [
     { id: 'diatomic', label: '二原子分子セット', pts: 6, set: ['H₂', 'O₂', 'N₂', 'Cl₂'], count: 3, text: 'H₂・O₂・N₂・Cl₂ のうち3種類' },
@@ -509,6 +522,12 @@ const YAKU_LIST = [
     { id: 'sodium', label: 'ナトリウム大集合', pts: 10, set: ['NaCl', 'NaOH', 'Na₂SO₄', 'Na₂CO₃', 'NaHCO₃'], count: 3, text: 'Naを含む分子を3種類' },
     { id: 'carbonate', label: '炭酸ファミリー', pts: 10, set: ['H₂CO₃', 'Na₂CO₃', 'NaHCO₃'], text: 'H₂CO₃・Na₂CO₃・NaHCO₃' },
     { id: 'strongacid', label: '強酸トリオ', pts: 12, set: ['HCl', 'H₂SO₄', 'HNO₃'], text: 'HCl・H₂SO₄・HNO₃' },
+    { id: 'oxides', label: '金属の酸化物', pts: 10, set: ['MgO', 'CaO', 'Fe₂O₃', 'P₂O₅'], count: 3, text: 'MgO・CaO・Fe₂O₃・P₂O₅ のうち3種類' },
+    { id: 'calcium', label: 'カルシウム・ファミリー', pts: 10, set: ['CaO', 'CaCl₂', 'CaCO₃', 'CaF₂'], count: 3, text: 'Caを含む分子を3種類' },
+    { id: 'npk', label: '肥料の三要素', pts: 12, set: ['NH₃', 'H₃PO₄', 'KCl'], text: 'NH₃（窒素）・H₃PO₄（リン）・KCl（カリウム）' },
+    { id: 'iron', label: '鉄マスター', pts: 10, set: ['Fe₂O₃', 'FeS', 'FeCl₃'], text: 'Fe₂O₃・FeS・FeCl₃ を全部出す' },
+    { id: 'phosphorus', label: 'リンの三兄弟', pts: 10, set: ['PH₃', 'H₃PO₄', 'P₂O₅'], text: 'PH₃・H₃PO₄・P₂O₅ を全部出す' },
+    { id: 'halide', label: 'ハロゲン化物コレクター', pts: 10, set: ['HF', 'HCl', 'NaCl', 'MgCl₂', 'CaCl₂', 'KCl', 'CaF₂', 'FeCl₃'], count: 4, text: 'F・Clを含む塩・酸を4種類' },
     { id: 'noble', label: '希ガス・コンプリート', pts: 10, set: ['He', 'Ne', 'Ar'], text: 'He・Ne・Ar を全部出す' },
     { id: 'tenhou', label: '天和', pts: 30, cond: 'tenhou', set: [], text: 'P1（最初の番の人）が、自分の最初の番で上がる' },
     { id: 'chiihou', label: '地和', pts: 20, cond: 'chiihou', set: [], text: 'P1以外の人が、自分の最初の番で上がる' },
