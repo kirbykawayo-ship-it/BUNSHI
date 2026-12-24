@@ -665,8 +665,10 @@ const MAX_DECK_COUNT = 60;
 // デッキの枚数（4人のとき）。設定で変えていなければ初期値。
 const deckCountOf = (cfg, e) => (cfg.deckCounts && Number.isFinite(cfg.deckCounts[e])) ? cfg.deckCounts[e] : BASE_DECK_COUNTS[e];
 const atomOn = (cfg, e) => cfg.atoms[e] !== false && deckCountOf(cfg, e) > 0;
+// 「アトム！宣言」を使うか。ゲストはホストの設定（state.useDeclare）に従う
+const declareOn = () => (typeof isGuest === 'function' && isGuest()) ? state.useDeclare !== false : settings.useDeclare !== false;
 function defaultSettings() {
-    return { atoms: Object.fromEntries(ALL_ELEMENTS.map(e => [e, true])), useReaction: true, useYaku: true, offYaku: [], customYaku: [], customMolecules: [], customAtoms: [], deckCounts: {} };
+    return { atoms: Object.fromEntries(ALL_ELEMENTS.map(e => [e, true])), useReaction: true, useYaku: true, offYaku: [], customYaku: [], customMolecules: [], customAtoms: [], deckCounts: {}, useDeclare: true };
 }
 function allFormulas() { return MOLECULES.map(m => getMoleculeFormula(m.name)).concat(SPECIAL_ELEMENTS); }
 function sanitizeSettings(raw) {
@@ -683,6 +685,7 @@ function sanitizeSettings(raw) {
         });
     }
     d.useReaction = raw.useReaction !== false;
+    d.useDeclare = raw.useDeclare !== false;
     d.useYaku = raw.useYaku !== false;
     d.offYaku = Array.isArray(raw.offYaku) ? raw.offYaku.filter(x => typeof x === 'string').slice(0, 60) : [];
     const known = new Set(allFormulas());
@@ -1688,7 +1691,7 @@ function executePlayCards(playerIdx, cardsToPlay, moleculeName = null, isSpecial
             if (willWin) {
                 // 同じターン内に宣言したばかりの場合はペナルティ
                 const isMolqDeclaredThisTurn = state.molqDeclaredAt[playerIdx] === state.totalTurns;
-                const isValidMolq = isMolqDeclared && !isMolqDeclaredThisTurn;
+                const isValidMolq = !declareOn() || (isMolqDeclared && !isMolqDeclaredThisTurn);
 
                 if (!isValidMolq) {
                     if (!isMolqDeclared) {
@@ -1875,7 +1878,7 @@ function processCPUTurn() {
             }
 
             // 直前宣言にならないよう、上がりになる時は宣言しない（どのみち間に合わない）
-            if (willBeMolqState && !state.molqStatus[currentTurn] && !willForgetMol) {
+            if (declareOn() && willBeMolqState && !state.molqStatus[currentTurn] && !willForgetMol) {
                 showPopup(`P${currentTurn + 1} アトム！`, 'mol');
                 const nextMolq = [...state.molqStatus];
                 nextMolq[currentTurn] = true;
@@ -1964,7 +1967,7 @@ function processCPUTurn() {
         };
 
         // アトム！宣言は次にリーチになる時のみ行う（今上がる時は宣言してもペナルティなのでしない）
-        if (willBeMolqState && !state.molqStatus[currentTurn] && !willForgetMol) {
+        if (declareOn() && willBeMolqState && !state.molqStatus[currentTurn] && !willForgetMol) {
             showPopup(`P${currentTurn + 1} アトム！`, 'mol');
             const nextMolq = [...state.molqStatus];
             nextMolq[currentTurn] = true;
@@ -2257,6 +2260,7 @@ function render() {
                         </section>
                         <section class="bg-slate-900/80 p-5 rounded-xl border-l-4 border-yellow-500 shadow-md">
                             <h3 class="text-xl font-black text-amber-300 mb-3">03　アトム！宣言 <span class="text-xs bg-amber-300 text-slate-950 px-2 py-1 rounded-full ml-2 align-middle">重要</span></h3>
+                            ${declareOn() ? '' : '<p class="mb-3 text-emerald-300 font-bold">※ この設定では「アトム！宣言」は使いません。リーチになっても宣言は不要で、そのまま上がれます。</p>'}
                             <p class="mb-3 leading-relaxed">手札があと1回のプレイで上がれる状態（リーチ）になったら、<strong class="text-white text-lg border-b-2 border-yellow-500 bg-yellow-500/10 px-1">上がるターンの「一手前」までに必ず「アトム！宣言」</strong>をしなければなりません。</p>
                             <ul class="list-disc pl-6 space-y-1 text-slate-300 text-sm">
                                 <li class="text-red-400 font-bold">そのターン内に宣言してすぐ上がる（例：カードを引いて、アトム！宣言して、すぐ上がる）のはルール違反となり、5枚ペナルティになります。</li>
@@ -2620,7 +2624,7 @@ function render() {
                         </div>
 
                         <div class="player-actions">
-                            <button data-action="declare-molq" aria-pressed="${state.molqStatus[0]}" ${!isPlayerTurn ? 'disabled' : ''}
+                            <button data-action="declare-molq" aria-pressed="${state.molqStatus[0]}" ${!isPlayerTurn ? 'disabled' : ''} ${declareOn() ? '' : 'hidden style="display:none"'}
                                 class="px-4 font-bold rounded-xl transition-all border active:scale-95 disabled:active:scale-100 touch-manipulation flex items-center justify-center whitespace-nowrap
                                 ${state.molqStatus[0]
                                     ? 'bg-yellow-500 text-slate-900 border-yellow-300 shadow-[0_0_16px_rgba(250,204,21,0.5)]'
@@ -3245,6 +3249,7 @@ function buildViewFor(seat) {
         turn: (state.turn - seat + NP) % NP,
         direction: state.direction,
         heStack: state.heStack,
+        useDeclare: settings.useDeclare !== false,
         shield: rot(state.shield || falses()),
         pick: state.pick ? { seat: (state.pick.seat - seat + NP) % NP, cards: state.pick.cards.map(c => (state.pick.seat === seat && !spec) ? { id: c.id, element: c.element } : { id: c.id, element: null }) } : null,
         phase: state.phase,
@@ -3312,6 +3317,7 @@ function applyHostState(v) {
         turn: v.turn,
         direction: v.direction,
         heStack: v.heStack,
+        useDeclare: v.useDeclare !== false,
         shield: Array.isArray(v.shield) ? v.shield.map(x => !!x) : falses(),
         pick: v.pick && typeof v.pick === 'object' && Array.isArray(v.pick.cards) ? { seat: v.pick.seat | 0, cards: v.pick.cards.slice(0, 3).map(c => ({ id: String(c.id), element: typeof c.element === 'string' && ALL_ELEMENTS.includes(c.element) ? c.element : null })) } : null,
         phase: v.phase,
@@ -4145,6 +4151,7 @@ function renderSettingsDialog() {
 
         <div class="st-sec">
             <h3>ボーナス</h3>
+            <div class="st-switch"><span>📣 アトム！宣言（オフにすると、宣言なしでそのまま上がれます）</span><button type="button" data-sa="use-declare" class="${settings.useDeclare ? 'is-on' : ''}">${settings.useDeclare ? 'オン' : 'オフ'}</button></div>
             <div class="st-switch"><span>⚡ 反応ボーナス（直前の分子からの化学反応）</span><button type="button" data-sa="use-reaction" class="${settings.useReaction ? 'is-on' : ''}">${settings.useReaction ? 'オン' : 'オフ'}</button></div>
             <div class="st-switch"><span>👑 役（出した分子の組み合わせ）</span><button type="button" data-sa="use-yaku" class="${settings.useYaku ? 'is-on' : ''}">${settings.useYaku ? 'オン' : 'オフ'}</button></div>
             <div style="margin-top:8px;font-size:13px;color:#94a3b8">使う役にチェック：</div>
@@ -4211,7 +4218,8 @@ function onSettingsClick(e) {
             if (!possibleMoleculesFor(next).length) { renderSettingsDialog(); stMsg('その枚数では分子を1つも作れないので、変更できません。'); return; }
             settings.deckCounts = dc;
         }
-    } else if (a === 'use-reaction') settings.useReaction = !settings.useReaction;
+    } else if (a === 'use-declare') settings.useDeclare = !settings.useDeclare;
+    else if (a === 'use-reaction') settings.useReaction = !settings.useReaction;
     else if (a === 'use-yaku') settings.useYaku = !settings.useYaku;
     else if (a === 'yaku-item') {
         const id = t.getAttribute('data-id');
