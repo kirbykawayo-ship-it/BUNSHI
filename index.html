@@ -659,10 +659,14 @@ function applyCustomMolecules(list) {
 // --- ゲーム設定（この端末に保存。オンラインではホストの設定が使われる） ---
 const SETTINGS_KEY = 'bunshi-settings-v1';
 const ALL_ELEMENTS = ['H', 'O', 'C', 'N', 'Na', 'Cl', 'S', 'F', 'Mg', 'P', 'K', 'Ca', 'Fe', 'He', 'Ne', 'Ar', 'Kr', 'Xe', 'Rn'];
-const BASE_DECK_COUNTS = { H: 35, O: 25, C: 15, N: 10, Na: 10, Cl: 10, S: 5, F: 4, Mg: 5, P: 4, K: 4, Ca: 5, Fe: 5, He: 8, Ne: 6, Ar: 6, Kr: 4, Xe: 4, Rn: 2 };
+const BASE_DECK_COUNTS = { H: 35, O: 25, C: 15, N: 10, Na: 10, Cl: 10, S: 5, F: 2, Mg: 3, P: 2, K: 2, Ca: 3, Fe: 3, He: 8, Ne: 6, Ar: 6, Kr: 4, Xe: 4, Rn: 2 };
 const MAX_CUSTOM_YAKU = 10;
+const MAX_DECK_COUNT = 60;
+// デッキの枚数（4人のとき）。設定で変えていなければ初期値。
+const deckCountOf = (cfg, e) => (cfg.deckCounts && Number.isFinite(cfg.deckCounts[e])) ? cfg.deckCounts[e] : BASE_DECK_COUNTS[e];
+const atomOn = (cfg, e) => cfg.atoms[e] !== false && deckCountOf(cfg, e) > 0;
 function defaultSettings() {
-    return { atoms: Object.fromEntries(ALL_ELEMENTS.map(e => [e, true])), useReaction: true, useYaku: true, offYaku: [], customYaku: [], customMolecules: [], customAtoms: [] };
+    return { atoms: Object.fromEntries(ALL_ELEMENTS.map(e => [e, true])), useReaction: true, useYaku: true, offYaku: [], customYaku: [], customMolecules: [], customAtoms: [], deckCounts: {} };
 }
 function allFormulas() { return MOLECULES.map(m => getMoleculeFormula(m.name)).concat(SPECIAL_ELEMENTS); }
 function sanitizeSettings(raw) {
@@ -671,6 +675,13 @@ function sanitizeSettings(raw) {
     d.customAtoms = applyCustomContent(raw.customAtoms, raw.customMolecules); // 役の対象チェックより先に、自作の原子・分子を有効にしておく
     d.customMolecules = sanitizeMolList(raw.customMolecules);
     ALL_ELEMENTS.forEach(e => { if (raw.atoms && raw.atoms[e] === false) d.atoms[e] = false; });
+    d.deckCounts = {};
+    if (raw.deckCounts && typeof raw.deckCounts === 'object') {
+        ALL_ELEMENTS.forEach(e => {
+            const n = raw.deckCounts[e];
+            if (Number.isFinite(n) && Math.round(n) !== BASE_DECK_COUNTS[e]) d.deckCounts[e] = Math.max(0, Math.min(MAX_DECK_COUNT, Math.round(n)));
+        });
+    }
     d.useReaction = raw.useReaction !== false;
     d.useYaku = raw.useYaku !== false;
     d.offYaku = Array.isArray(raw.offYaku) ? raw.offYaku.filter(x => typeof x === 'string').slice(0, 60) : [];
@@ -687,11 +698,11 @@ function sanitizeSettings(raw) {
                 text: count === set.length ? set.join('・') : set.join('・') + ' のうち' + count + '種類' });
         });
     }
-    if (!possibleMoleculesFor(d).length) ALL_ELEMENTS.forEach(e => { d.atoms[e] = true; });
+    if (!possibleMoleculesFor(d).length) { ALL_ELEMENTS.forEach(e => { d.atoms[e] = true; }); d.deckCounts = {}; }
     return d;
 }
 function possibleMoleculesFor(cfg) {
-    return MOLECULES.filter(m => Object.keys(m.req).every(e => cfg.atoms[e] !== false));
+    return MOLECULES.filter(m => Object.keys(m.req).every(e => atomOn(cfg, e)));
 }
 function loadSettings() {
     try { return sanitizeSettings(JSON.parse(localStorage.getItem(SETTINGS_KEY))); } catch (err) { return defaultSettings(); }
@@ -706,11 +717,11 @@ function activeYakuList() {
     return YAKU_LIST.concat(settings.customYaku).filter(y => !settings.offYaku.includes(y.id));
 }
 function enabledAtoms() {
-    const list = ALL_ELEMENTS.filter(e => settings.atoms[e] !== false);
+    const list = ALL_ELEMENTS.filter(e => atomOn(settings, e));
     return list.length ? list : ALL_ELEMENTS.slice();
 }
 function settingsSummary() {
-    return { off: ALL_ELEMENTS.filter(e => settings.atoms[e] === false), r: !!settings.useReaction, y: !!settings.useYaku,
+    return { off: ALL_ELEMENTS.filter(e => !atomOn(settings, e)), r: !!settings.useReaction, y: !!settings.useYaku,
         names: activeYakuList().map(y => y.label).slice(0, 40), mols: settings.customMolecules, atoms: settings.customAtoms };
 }
 function cfgSummaryHTML(c) {
@@ -876,10 +887,16 @@ const generateDeck = () => {
     };
     // 設定で使う原子を絞ると、デッキの枚数が減らないよう残りの原子を同じ比率で増やす
     const els = enabledAtoms();
-    const baseTotal = ALL_ELEMENTS.reduce((sum, e) => sum + BASE_DECK_COUNTS[e], 0);
-    const factor = baseTotal / els.reduce((sum, e) => sum + BASE_DECK_COUNTS[e], 0);
     const scale = Math.max(1, NP / 4); // 5〜6人のときはデッキを増やす
-    els.forEach(e => addCards(e, Math.max(2, Math.round(BASE_DECK_COUNTS[e] * factor * scale))));
+    const custom = settings.deckCounts && Object.keys(settings.deckCounts).length > 0;
+    if (custom) {
+        // 枚数を自分で調整しているときは、設定した枚数どおりにする（外した原子の分は増やさない）
+        els.forEach(e => addCards(e, Math.max(1, Math.round(deckCountOf(settings, e) * scale))));
+    } else {
+        const baseTotal = ALL_ELEMENTS.reduce((sum, e) => sum + BASE_DECK_COUNTS[e], 0);
+        const factor = baseTotal / els.reduce((sum, e) => sum + BASE_DECK_COUNTS[e], 0);
+        els.forEach(e => addCards(e, Math.max(2, Math.round(BASE_DECK_COUNTS[e] * factor * scale))));
+    }
 
     for (let i = deck.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
@@ -4084,6 +4101,10 @@ function renderSettingsDialog() {
             <h3>使う原子（デッキに入る元素）</h3>
             <div class="st-chips">${atomChips}</div>
             ${possible > 0 ? `<div class="st-ok">この設定で作れる分子: ${possible}種類 ／ 外した原子の分、他の原子が増えてデッキ枚数は変わりません</div>` : `<div class="st-warn">この設定では分子を作れません</div>`}
+            <div class="st-sub" style="margin-top:10px">デッキの枚数（4人のときの1種類あたり。5〜6人のときは自動で増えます）</div>
+            ${ALL_ELEMENTS.map(e => `<div class="st-yk"><span><b class="${esc(ELEMENT_COLORS[e] || '')}" style="display:inline-block;min-width:34px;text-align:center;border:2px solid;border-radius:6px;padding:0 4px">${esc(e)}</b>${SPECIAL_ELEMENTS.includes(e) ? ' 特殊' : ''}${settings.atoms[e] === false ? ' <small>（外し中）</small>' : ''}</span><span style="display:inline-flex;align-items:center;gap:8px"><button type="button" class="st-btn" data-sa="dc-dec" data-el="${esc(e)}">−</button><b style="min-width:26px;text-align:center">${deckCountOf(settings, e)}</b><button type="button" class="st-btn" data-sa="dc-inc" data-el="${esc(e)}">＋</button></span></div>`).join('')}
+            <div class="st-ok">合計: ${ALL_ELEMENTS.filter(e => atomOn(settings, e)).reduce((sum, e) => sum + deckCountOf(settings, e), 0)}枚（4人のとき）${Object.keys(settings.deckCounts || {}).length ? '' : ' ／ 初期設定'}</div>
+            <div class="st-actions" style="margin-top:8px"><button type="button" class="st-btn" data-sa="dc-reset">枚数を初期値に戻す</button></div>
             <div class="st-warn" style="color:#94a3b8;font-weight:400">He・Ne・Ar・Kr・Xe・Rn を外すと、その特殊カード（+2／スキップ／リバース／もう一度／全員1枚ドロー／1枚渡す）が出なくなります。</div>
         </div>
 
@@ -4178,6 +4199,18 @@ function onSettingsClick(e) {
         const next = { ...settings, atoms: { ...settings.atoms, [el]: settings.atoms[el] === false } };
         if (!possibleMoleculesFor(next).length) { renderSettingsDialog(); stMsg('その設定では分子を1つも作れないので、変更できません。'); return; }
         settings = next;
+    } else if (a === 'dc-inc' || a === 'dc-dec' || a === 'dc-reset') {
+        if (a === 'dc-reset') settings.deckCounts = {};
+        else {
+            const el = t.getAttribute('data-el');
+            const cur = deckCountOf(settings, el);
+            const n = Math.max(0, Math.min(MAX_DECK_COUNT, cur + (a === 'dc-inc' ? 1 : -1)));
+            const dc = { ...settings.deckCounts };
+            if (n === BASE_DECK_COUNTS[el]) delete dc[el]; else dc[el] = n;
+            const next = { ...settings, deckCounts: dc };
+            if (!possibleMoleculesFor(next).length) { renderSettingsDialog(); stMsg('その枚数では分子を1つも作れないので、変更できません。'); return; }
+            settings.deckCounts = dc;
+        }
     } else if (a === 'use-reaction') settings.useReaction = !settings.useReaction;
     else if (a === 'use-yaku') settings.useYaku = !settings.useYaku;
     else if (a === 'yaku-item') {
