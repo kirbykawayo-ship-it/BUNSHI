@@ -2305,6 +2305,7 @@ function render() {
                     ${accountBarHTML()}
                     <div class="title-row2">
                     <button type="button" data-action="open-settings" class="title-settings-btn">⚙ ゲーム設定（使う原子・反応・役）</button>
+                    <button type="button" data-rogue="open" class="rg-title-btn" title="手札の原子で分子をつくって、敵をたおしながら8階をめざすミニゲーム">⚔️ 分子ローグ</button>
                     <div class="cc-row"><span>CPUの人数</span>${[1, 2, 3, 4, 5].map(n => `<button type="button" data-action="set-cpu-count" data-n="${n}" class="cc-btn ${n === cpuCount ? 'is-on' : ''}">${n}</button>`).join('')}</div>
                     </div>
 
@@ -4732,6 +4733,343 @@ initAuth();
   });
 })();
 </script>
+<style id="bunshi-rogue-style">
+.rg-title-btn{flex:0 0 auto;margin:0;padding:0 14px;min-height:40px;border-radius:12px;border:1px solid #f59e0b;background:linear-gradient(135deg,#78350f,#9a3412);color:#fff7ed;font-weight:900;font-size:13px;cursor:pointer;touch-action:manipulation;white-space:nowrap}
+.rg-atom.rg-plain{background:#e2e8f0;color:#0f172a;border-color:#94a3b8}
+.rg-ov{position:fixed;inset:0;z-index:300;display:none;overflow:auto;background:radial-gradient(circle at 50% 0%,#1e293b,#020617 70%);color:#e2e8f0;font-family:inherit}
+.rg-ov.is-open{display:block}
+.rg-wrap{max-width:760px;margin:0 auto;padding:12px 14px 40px}
+.rg-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.rg-top b{font-size:15px;color:#fde68a}
+.rg-top .sp{flex:1}
+.rg-btn{padding:9px 14px;border-radius:10px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;font-weight:800;font-size:13px;cursor:pointer;touch-action:manipulation}
+.rg-btn:hover{background:#334155}
+.rg-btn:disabled{opacity:.4;cursor:not-allowed}
+.rg-btn.go{background:#d97706;border-color:#fbbf24;color:#fff}
+.rg-btn.go:hover{background:#f59e0b}
+.rg-bar{position:relative;height:16px;border-radius:99px;background:#0f172a;border:1px solid #334155;overflow:hidden}
+.rg-bar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#16a34a,#4ade80)}
+.rg-bar.en i{background:linear-gradient(90deg,#b91c1c,#f87171)}
+.rg-bar span{position:absolute;inset:0;text-align:center;font-size:11px;font-weight:900;line-height:16px;color:#fff;text-shadow:0 1px 2px #000}
+.rg-card{background:rgba(15,23,42,.8);border:1px solid #334155;border-radius:14px;padding:12px;margin-bottom:10px}
+.rg-enemy{text-align:center}
+.rg-enemy .emo{font-size:54px;line-height:1.1}
+.rg-enemy .nm{font-weight:900;font-size:16px;color:#fecaca}
+.rg-intent{display:inline-block;margin-top:6px;padding:4px 12px;border-radius:99px;background:#450a0a;border:1px solid #f87171;color:#fecaca;font-weight:800;font-size:13px}
+.rg-tags{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:6px;font-size:12px;font-weight:800}
+.rg-tag{padding:2px 9px;border-radius:99px;background:#1e293b;border:1px solid #475569}
+.rg-me{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px;font-size:13px;font-weight:800}
+.rg-me .rg-bar{flex:1 1 160px}
+.rg-hand{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0}
+.rg-atom{position:relative;width:48px;height:62px;border-radius:9px;border:2px solid;font-weight:900;font-size:18px;display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;transition:transform .08s}
+.rg-atom small{position:absolute;top:2px;left:4px;font-size:9px;opacity:.8}
+.rg-atom.is-sel{transform:translateY(-8px);box-shadow:0 0 0 3px #fbbf24,0 6px 14px rgba(251,191,36,.45)}
+.rg-prev{min-height:44px;text-align:center;font-weight:800;font-size:14px;margin:6px 0}
+.rg-prev .ok{color:#86efac}.rg-prev .ng{color:#94a3b8;font-weight:600}
+.rg-hints{display:flex;flex-wrap:wrap;gap:5px;justify-content:center}
+.rg-chip{padding:4px 9px;border-radius:99px;border:1px solid #475569;background:#0f172a;color:#e2e8f0;font-size:12px;font-weight:700;cursor:pointer}
+.rg-chip:hover{background:#1e293b;border-color:#fbbf24}
+.rg-log{font-size:12px;color:#94a3b8;line-height:1.6;min-height:60px}
+.rg-log div:last-child{color:#e2e8f0;font-weight:700}
+.rg-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.rg-opt{text-align:left;padding:12px;border-radius:12px;border:1px solid #475569;background:#0f172a;color:#e2e8f0;cursor:pointer}
+.rg-opt:hover{border-color:#fbbf24;background:#1e293b}
+.rg-opt b{display:block;font-size:14px;color:#fde68a;margin-bottom:4px}
+.rg-opt span{font-size:12px;color:#cbd5e1;line-height:1.5}
+.rg-opt em{font-style:normal;font-size:10px;color:#93c5fd;font-weight:800;display:block;margin-bottom:2px}
+.rg-big{text-align:center;padding:26px 8px}
+.rg-big h2{font-size:26px;font-weight:900;margin:0 0 8px}
+.rg-big p{color:#cbd5e1;font-size:13px;line-height:1.7;margin:4px 0}
+.rg-relics{font-size:12px;color:#fde68a;display:flex;gap:6px;flex-wrap:wrap}
+.rg-relics span{padding:2px 8px;border-radius:99px;background:#422006;border:1px solid #a16207}
+.rg-rules{text-align:left;max-width:520px;margin:12px auto;font-size:12.5px;line-height:1.7;color:#cbd5e1}
+.rg-rules li{margin:2px 0}
+@media(max-width:480px){.rg-atom{width:42px;height:56px;font-size:16px}}
+</style>
+<script id="bunshi-rogue">
+(function () {
+    'use strict';
+    // ===== 分子ローグ：手札の原子で分子をつくって、敵をたおしながら8階をめざすミニゲーム =====
+    const KEY = 'bunshi-rogue-v1';
+    const MAXF = 8, HAND = 8, PLAYS = 3, HP0 = 70;
+    let meta = { best: 0, clears: 0, runs: 0 };
+    try { const j = JSON.parse(localStorage.getItem(KEY) || '{}'); meta = { best: j.best | 0, clears: j.clears | 0, runs: j.runs | 0 }; } catch (e) {}
+    const saveMeta = () => { try { localStorage.setItem(KEY, JSON.stringify(meta)); } catch (e) {} };
+    const fm = (name) => getMoleculeFormula(name);
+    let MOLS = [];
+    const total = (req) => Object.values(req).reduce((a, b) => a + b, 0);
+    const MAX_ATOMS = HAND + 1;
+
+    // --- 分子ごとの効果 ---
+    const KIND = {
+        fire: ['🔥', '燃焼'], acid: ['🧪', '酸'], base: ['🛡', 'アルカリ'], water: ['💧', '水'],
+        gas: ['☣', '有毒ガス'], air: ['🌬', '気体'], salt: ['💎', '結晶']
+    };
+    function effectOf(m) {
+        const f = fm(m.name), n = total(m.req);
+        if (FUELS.includes(f) || f === 'H₂' || f === 'H₂S' || f === 'CO') return { k: 'fire', dmg: 2 * n + 2 };
+        if (ACIDS.includes(f)) return { k: 'acid', dmg: 2 * n + 2, pierce: true };
+        if (BASES.includes(f) || f === 'KOH') return { k: 'base', blk: 2 * n + 2 };
+        if (f === 'H₂O') return { k: 'water', heal: 2 * n + 3 };
+        if (f === 'H₂O₂') return { k: 'water', heal: 4, dmg: 6 };
+        if (['Cl₂', 'SO₂', 'NO₂', 'O₃'].includes(f)) return { k: 'gas', psn: n + 2 };
+        if (['O₂', 'N₂', 'CO₂'].includes(f)) return { k: 'air', blk: 2 * n + 2 };
+        return { k: 'salt', dmg: 2 * n + 1, blk: n };
+    }
+    let EFF = new Map();
+    // いまのゲーム設定の分子（自作・追加の分子も含む）を、挑戦のはじめに取りこむ
+    function refreshMols() {
+        MOLS = MOLECULES.filter((m, i, a) => m && m.req && a.findIndex(x => molSignature(x.req) === molSignature(m.req)) === i && total(m.req) >= 2);
+        EFF = new Map(MOLS.map(m => [m.name, effectOf(m)]));
+    }
+    refreshMols();
+    function descOf(e) {
+        const p = [];
+        if (e.dmg) p.push((e.pierce ? '貫通' : '') + 'ダメージ' + e.dmg);
+        if (e.blk) p.push('ブロック' + e.blk);
+        if (e.heal) p.push('HP+' + e.heal);
+        if (e.psn) p.push('敵に毒' + e.psn);
+        return p.join('・');
+    }
+
+    // --- 敵 ---
+    const ENEMIES = [
+        { name: 'さび菌', emo: '🦠', hp: 24, pat: [['atk', 5], ['atk', 5], ['blk', 6]] },
+        { name: '酸性雨', emo: '🌧️', hp: 32, pat: [['atk', 6], ['psn', 2], ['atk', 7]] },
+        { name: 'すすモンスター', emo: '🌫️', hp: 40, pat: [['atk', 7], ['blk', 8], ['atk', 9]] },
+        { name: '硫黄ガス', emo: '🟡', hp: 46, pat: [['psn', 3], ['atk', 8], ['atk', 8]] },
+        { name: '腐食液', emo: '🧫', hp: 54, pat: [['atk', 9], ['hvy', 14], ['blk', 8]] },
+        { name: '炎の精', emo: '🔥', hp: 60, pat: [['atk', 10], ['atk', 10], ['hvy', 17]] },
+        { name: '毒ガス団', emo: '☠️', hp: 68, pat: [['psn', 4], ['atk', 11], ['hvy', 15]] },
+        { name: 'ボス「万能溶媒」', emo: '🌀', hp: 92, pat: [['atk', 12], ['blk', 12], ['hvy', 20], ['psn', 3]] }
+    ];
+    const intentText = (it) => ({ atk: '⚔ 攻撃 ' + it[1], hvy: '💥 強攻撃 ' + it[1], blk: '🛡 ブロック ' + it[1], psn: '☣ 毒 ' + it[1] }[it[0]]);
+
+    // --- 触媒（レリック） ---
+    const RELICS = [
+        { id: 'catalyst', n: '白金触媒', d: '連鎖（反応）ボーナスが2倍' },
+        { id: 'rack', n: '試験管立て', d: '手札が1枚ふえる' },
+        { id: 'burner', n: 'ガスバーナー', d: '燃焼のダメージ+40%' },
+        { id: 'goggles', n: '保護メガネ', d: '毎ターン、ブロック5で始まる' },
+        { id: 'periodic', n: '周期表', d: '1ターンに作れる回数+1' },
+        { id: 'notebook', n: '実験ノート', d: '初めて作る分子はダメージ+4' },
+        { id: 'flask', n: 'フラスコ', d: '戦闘に勝つたびHP+8' },
+        { id: 'filter', n: 'ろ過器', d: '敵に与える毒が+2' }
+    ];
+    // ごほうびの「原子パック」は、いま使える分子の材料から作る（追加・自作の原子にも自動で対応）
+    function makePacks() {
+        return MOLS.filter(m => total(m.req) <= 5 && Object.keys(m.req).every(e => ATOMIC_NUMBERS[e])).map(m => ({ n: fm(m.name) + ' の材料', add: Object.assign({}, m.req) }));
+    }
+
+    // --- 状態 ---
+    let R = null, uid = 0, ov = null;
+    const has = (id) => !!R && R.relics.includes(id);
+    const rnd = (n) => Math.floor(Math.random() * n);
+    function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+    const mkCard = (el) => ({ id: ++uid, el });
+    function starterDeck() {
+        const d = []; const add = (el, n) => { for (let i = 0; i < n; i++) d.push(el); };
+        add('H', 9); add('O', 6); add('C', 4); add('N', 3); add('Na', 2); add('Cl', 2); add('S', 1);
+        return d;
+    }
+    function newRun() {
+        R = { phase: 'battle', floor: 1, hp: HP0, maxHp: HP0, deck: starterDeck(), relics: [], discovered: {}, log: [], pPoison: 0, block: 0, sel: [], rewards: [], result: '' };
+        meta.runs++; saveMeta();
+        refreshMols();
+        startBattle();
+    }
+    function log(s) { R.log.push(s); if (R.log.length > 40) R.log.shift(); }
+    function startBattle() {
+        const e = ENEMIES[R.floor - 1];
+        R.enemy = { name: e.name, emo: e.emo, hp: e.hp, maxHp: e.hp, pat: e.pat, idx: 0, block: 0, poison: 0 };
+        R.draw = shuffle(R.deck.map(mkCard)); R.discard = []; R.hand = []; R.pPoison = 0; R.phase = 'battle';
+        log(`第${R.floor}階：${e.name} があらわれた！`);
+        startTurn();
+    }
+    function drawCards(n) {
+        for (let i = 0; i < n; i++) {
+            if (!R.draw.length) { R.draw = shuffle(R.discard); R.discard = []; }
+            if (!R.draw.length) break;
+            R.hand.push(R.draw.pop());
+        }
+    }
+    function startTurn() {
+        R.plays = PLAYS + (has('periodic') ? 1 : 0);
+        R.lastMol = null; R.sel = [];
+        R.block = has('goggles') ? 5 : 0;
+        if (R.pPoison > 0) { R.hp -= R.pPoison; log(`毒で${R.pPoison}ダメージ`); R.pPoison--; if (R.hp <= 0) return lose(); }
+        drawCards(HAND + (has('rack') ? 1 : 0));
+    }
+    function hitEnemy(d, pierce) {
+        const e = R.enemy; d = Math.max(0, Math.round(d));
+        if (!pierce && e.block > 0) { const a = Math.min(e.block, d); e.block -= a; d -= a; }
+        e.hp -= d; return d;
+    }
+    function matchMol(ids) {
+        const cnt = {};
+        ids.forEach(id => { const c = R.hand.find(x => x.id === id); if (c) cnt[c.el] = (cnt[c.el] || 0) + 1; });
+        if (!Object.keys(cnt).length) return null;
+        const sig = molSignature(cnt);
+        return MOLS.find(m => molSignature(m.req) === sig) || null;
+    }
+    function toggle(id) {
+        if (!R || R.phase !== 'battle') return;
+        const i = R.sel.indexOf(id);
+        if (i >= 0) R.sel.splice(i, 1); else if (R.hand.some(c => c.id === id) && R.sel.length < MAX_ATOMS + 8) R.sel.push(id);
+    }
+    function build() {
+        if (!R || R.phase !== 'battle' || R.plays <= 0) return false;
+        const m = matchMol(R.sel);
+        if (!m) return false;
+        const e = Object.assign({}, EFF.get(m.name));
+        const f = fm(m.name);
+        let dmg = e.dmg || 0, notes = [];
+        if (e.k === 'fire' && has('burner')) dmg = Math.round(dmg * 1.4);
+        if (has('notebook') && !R.discovered[f]) { dmg += 4; notes.push('新発見+4'); }
+        R.discovered[f] = true;
+        const rx = R.lastMol ? findReaction(R.lastMol, m.name) : null;
+        let chain = 0;
+        if (rx) { chain = rx.pts * 2 * (has('catalyst') ? 2 : 1); notes.push(`連鎖「${rx.label}」+${chain}`); }
+        const parts = [];
+        const dealt = (dmg + chain) > 0 ? hitEnemy(dmg + chain, !!e.pierce) : 0;
+        if (dmg + chain > 0) parts.push(`${dealt}ダメージ`);
+        if (e.blk) { R.block += e.blk; parts.push(`ブロック+${e.blk}`); }
+        if (e.heal) { const h = Math.min(e.heal, R.maxHp - R.hp); R.hp += h; parts.push(`HP+${h}`); }
+        if (e.psn) { const p = e.psn + (has('filter') ? 2 : 0); R.enemy.poison += p; parts.push(`毒+${p}`); }
+        log(`${m.name} を作った！ ${parts.join('・')}${notes.length ? '（' + notes.join('・') + '）' : ''}`);
+        const used = new Set(R.sel);
+        R.hand.filter(c => used.has(c.id)).forEach(c => R.discard.push(c));
+        R.hand = R.hand.filter(c => !used.has(c.id));
+        R.sel = []; R.plays--; R.lastMol = m.name;
+        if (R.enemy.hp <= 0) victory();
+        return true;
+    }
+    function endTurn() {
+        if (!R || R.phase !== 'battle') return;
+        R.hand.forEach(c => R.discard.push(c)); R.hand = []; R.sel = [];
+        const e = R.enemy;
+        e.block = 0;
+        if (e.poison > 0) { e.hp -= e.poison; log(`${e.name} は毒で${e.poison}ダメージ`); e.poison--; if (e.hp <= 0) return victory(); }
+        const it = e.pat[e.idx % e.pat.length]; e.idx++;
+        if (it[0] === 'atk' || it[0] === 'hvy') {
+            let d = it[1]; const a = Math.min(R.block, d); R.block -= a; d -= a; R.hp -= d;
+            log(`${e.name} の攻撃！ ${d}ダメージ${a ? `（ブロック${a}）` : ''}`);
+        } else if (it[0] === 'blk') { e.block += it[1]; log(`${e.name} は身を守った（ブロック${it[1]}）`); }
+        else if (it[0] === 'psn') { R.pPoison += it[1]; log(`${e.name} の毒！ 毒+${it[1]}`); }
+        if (R.hp <= 0) return lose();
+        startTurn();
+    }
+    function victory() {
+        log(`${R.enemy.name} をたおした！`);
+        R.hand.forEach(c => R.discard.push(c)); R.hand = []; R.sel = [];
+        if (has('flask')) { R.hp = Math.min(R.maxHp, R.hp + 8); }
+        if (R.floor > meta.best) meta.best = R.floor;
+        if (R.floor >= MAXF) { meta.clears++; saveMeta(); R.phase = 'over'; R.result = 'win'; return; }
+        saveMeta();
+        // ごほうび3択
+        const opts = [];
+        const rel = RELICS.filter(r => !R.relics.includes(r.id));
+        if (rel.length) { const r = rel[rnd(rel.length)]; opts.push({ t: 'relic', id: r.id, n: r.n, d: r.d }); }
+        const packs = shuffle(makePacks());
+        while (opts.length < 2 && packs.length) { const p = packs.pop(); opts.push({ t: 'pack', n: p.n, add: p.add, d: Object.entries(p.add).map(([k, v]) => `${k}×${v}`).join(' ') + ' をデッキに追加' }); }
+        if (opts.length < 3) opts.push({ t: 'heal', n: '休けい', d: 'HPを15回復し、最大HP+4' });
+        R.rewards = opts; R.phase = 'reward';
+    }
+    function reward(i) {
+        if (!R || R.phase !== 'reward') return;
+        const o = R.rewards[i]; if (!o) return;
+        if (o.t === 'relic') R.relics.push(o.id);
+        else if (o.t === 'pack') Object.entries(o.add).forEach(([el, n]) => { for (let k = 0; k < n; k++) R.deck.push(el); });
+        else { R.maxHp += 4; R.hp = Math.min(R.maxHp, R.hp + 15); }
+        R.floor++; R.rewards = [];
+        startBattle();
+    }
+    function lose() { R.hp = 0; R.phase = 'over'; R.result = 'lose'; saveMeta(); }
+    // 手札でいま作れる分子
+    function hints() {
+        if (!R) return [];
+        const cnt = {}; R.hand.forEach(c => { cnt[c.el] = (cnt[c.el] || 0) + 1; });
+        return MOLS.filter(m => Object.entries(m.req).every(([el, n]) => (cnt[el] || 0) >= n));
+    }
+    function selectFor(m) {
+        R.sel = [];
+        Object.entries(m.req).forEach(([el, n]) => {
+            R.hand.filter(c => c.el === el).slice(0, n).forEach(c => R.sel.push(c.id));
+        });
+    }
+
+    // --- 画面 ---
+    const esc2 = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    function bar(v, mx, cls) { const p = Math.max(0, Math.min(100, v / mx * 100)); return `<div class="rg-bar ${cls || ''}"><i style="width:${p}%"></i><span>${Math.max(0, v)} / ${mx}</span></div>`; }
+    function relicsHTML() { return R.relics.length ? `<div class="rg-relics">${R.relics.map(id => { const r = RELICS.find(x => x.id === id); return `<span title="${esc2(r.d)}">${esc2(r.n)}</span>`; }).join('')}</div>` : ''; }
+    function view() {
+        if (!ov) return;
+        const best = `<p>これまでの最高：${meta.best}階 ／ クリア ${meta.clears}回 ／ 挑戦 ${meta.runs}回</p>`;
+        if (!R) {
+            ov.innerHTML = `<div class="rg-wrap"><div class="rg-top"><b>⚔️ 分子ローグ</b><span class="sp"></span><button class="rg-btn" data-rg="close">とじる</button></div>
+            <div class="rg-card rg-big"><h2>分子ローグ</h2><p>手札の原子で分子をつくって、敵をたおそう。全${MAXF}階をクリアすればゴール！</p>
+            <ul class="rg-rules"><li>手札の原子を選んで「つくる」。正しい分子になると技が発動します（1ターンに${PLAYS}回まで）。</li>
+            <li>🔥燃焼＝ダメージ ／ 🧪酸＝防御をつらぬく ／ 🛡アルカリ・🌬気体＝ブロック ／ 💧水＝回復 ／ ☣有毒ガス＝毒 ／ 💎結晶＝ダメージ＋ブロック</li>
+            <li>直前の分子と化学反応でつながる分子をつくると、<b>連鎖</b>ボーナス！（例：H₂ → H₂O、N₂ → NH₃）</li>
+            <li>敵をたおすごとに、触媒・原子パック・休けいから1つ選んでデッキを強くします。HPが0でおしまい。</li></ul>
+            ${best}<button class="rg-btn go" data-rg="new">はじめる</button></div></div>`;
+            return;
+        }
+        if (R.phase === 'over') {
+            const win = R.result === 'win';
+            ov.innerHTML = `<div class="rg-wrap"><div class="rg-top"><b>⚔️ 分子ローグ</b><span class="sp"></span><button class="rg-btn" data-rg="close">とじる</button></div>
+            <div class="rg-card rg-big"><h2>${win ? '🎉 全階クリア！' : '💀 ゲームオーバー'}</h2><p>${win ? `${MAXF}階のボスをたおしました。おめでとう！` : `第${R.floor}階で力つきました。`}</p>
+            <p>つくった分子：${Object.keys(R.discovered).length}種類 ／ 触媒：${R.relics.length}個</p>${best}
+            <button class="rg-btn go" data-rg="new">もう一度</button></div></div>`;
+            return;
+        }
+        if (R.phase === 'reward') {
+            ov.innerHTML = `<div class="rg-wrap"><div class="rg-top"><b>第${R.floor}階クリア！</b><span class="sp"></span><button class="rg-btn" data-rg="close">とじる</button></div>
+            <div class="rg-card"><div class="rg-me"><span>HP</span>${bar(R.hp, R.maxHp)}</div>${relicsHTML()}</div>
+            <div class="rg-card"><div style="font-weight:900;margin-bottom:8px">ごほうびを1つえらぼう</div><div class="rg-opts">${R.rewards.map((o, i) => `<button class="rg-opt" data-rg="reward" data-i="${i}"><em>${o.t === 'relic' ? '触媒' : o.t === 'pack' ? '原子パック' : '休けい'}</em><b>${esc2(o.n)}</b><span>${esc2(o.d)}</span></button>`).join('')}</div></div></div>`;
+            return;
+        }
+        const e = R.enemy, m = matchMol(R.sel);
+        const prev = R.sel.length ? (m ? `<span class="ok">${KIND[EFF.get(m.name).k][0]} ${esc2(m.name)}　→ ${esc2(descOf(EFF.get(m.name)))}${R.lastMol && findReaction(R.lastMol, m.name) ? '　⚡連鎖！' : ''}</span>` : '<span class="ng">この組み合わせの分子はありません</span>') : '<span class="ng">原子を選ぶか、下の「作れる分子」を押してください</span>';
+        const hs = hints().sort((a, b) => total(b.req) - total(a.req));
+        ov.innerHTML = `<div class="rg-wrap">
+        <div class="rg-top"><b>第${R.floor}階 / ${MAXF}</b><span class="sp"></span><button class="rg-btn" data-rg="giveup">あきらめる</button><button class="rg-btn" data-rg="close">とじる</button></div>
+        <div class="rg-card rg-enemy"><div class="emo">${e.emo}</div><div class="nm">${esc2(e.name)}</div>${bar(e.hp, e.maxHp, 'en')}
+        <div class="rg-intent">次の行動：${esc2(intentText(e.pat[e.idx % e.pat.length]))}</div>
+        <div class="rg-tags">${e.block ? `<span class="rg-tag">🛡 ブロック ${e.block}</span>` : ''}${e.poison ? `<span class="rg-tag">☣ 毒 ${e.poison}</span>` : ''}</div></div>
+        <div class="rg-card"><div class="rg-me"><span>HP</span>${bar(R.hp, R.maxHp)}<span>🛡 ${R.block}</span>${R.pPoison ? `<span>☣ ${R.pPoison}</span>` : ''}<span>⚗ あと${R.plays}回</span></div>${relicsHTML()}
+        <div class="rg-hand">${R.hand.map(c => `<button class="rg-atom ${ELEMENT_COLORS[c.el] || 'rg-plain'} ${R.sel.includes(c.id) ? 'is-sel' : ''}" data-rg="card" data-id="${c.id}"><small>${ATOMIC_NUMBERS[c.el] || ''}</small>${esc2(c.el)}</button>`).join('') || '<span style="color:#94a3b8">手札なし</span>'}</div>
+        <div class="rg-prev">${prev}</div>
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:8px"><button class="rg-btn go" data-rg="build" ${m && R.plays > 0 ? '' : 'disabled'}>つくる！</button><button class="rg-btn" data-rg="clear" ${R.sel.length ? '' : 'disabled'}>選びなおす</button><button class="rg-btn" data-rg="end">ターン終了</button></div>
+        <div class="rg-hints">${hs.length ? hs.slice(0, 16).map(h => { const k = EFF.get(h.name); return `<button class="rg-chip" data-rg="hint" data-n="${esc2(h.name)}">${KIND[k.k][0]} ${esc2(fm(h.name))}<small style="opacity:.7"> ${esc2(descOf(k))}</small></button>`; }).join('') : '<span style="color:#94a3b8;font-size:12px">いま作れる分子はありません。ターン終了で手札を引きなおせます。</span>'}</div></div>
+        <div class="rg-card rg-log">${R.log.slice(-5).map(l => `<div>${esc2(l)}</div>`).join('')}</div></div>`;
+    }
+    function open() {
+        if (!ov) {
+            ov = document.createElement('div'); ov.className = 'rg-ov'; ov.id = 'rg-overlay';
+            document.body.appendChild(ov);
+            ov.addEventListener('click', (ev) => {
+                const b = ev.target.closest('[data-rg]'); if (!b || b.disabled) return;
+                const a = b.getAttribute('data-rg');
+                if (a === 'close') { ov.classList.remove('is-open'); return; }
+                if (a === 'new') newRun();
+                else if (a === 'card') toggle(parseInt(b.getAttribute('data-id'), 10));
+                else if (a === 'clear' && R) R.sel = [];
+                else if (a === 'build') build();
+                else if (a === 'end') endTurn();
+                else if (a === 'hint' && R && R.phase === 'battle') { const m = MOLS.find(x => x.name === b.getAttribute('data-n')); if (m) selectFor(m); }
+                else if (a === 'reward') reward(parseInt(b.getAttribute('data-i'), 10));
+                else if (a === 'giveup') { if (R && R.phase === 'battle') lose(); }
+                view();
+            });
+        }
+        ov.classList.add('is-open'); view();
+    }
+    document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-rogue="open"]'); if (b) open(); });
+    window.__rogue = { get R() { return R; }, get meta() { return meta; }, newRun, toggle, build, endTurn, reward, hints, selectFor, matchMol, get EFF() { return EFF; }, get MOLS() { return MOLS; }, view, open };
+})();
+</script>
+
 <!-- /RIKASIM_SIM_START_V1 -->
 </body>
 </html>
