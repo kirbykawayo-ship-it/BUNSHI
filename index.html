@@ -2305,6 +2305,7 @@ function render() {
                     ${accountBarHTML()}
                     <div class="title-row2">
                     <button type="button" data-action="open-settings" class="title-settings-btn">⚙ ゲーム設定（使う原子・反応・役）</button>
+                    <button type="button" data-yami="open" class="rg-title-btn" title="食材を1枚ずつ鍋に入れて、みんなで食べる闇鍋モード（オンライン対応）">🍲 闇鍋</button>
                     <button type="button" data-rogue="open" class="rg-title-btn" title="手札の原子で分子をつくって、敵をたおしながら8階をめざすミニゲーム">⚔️ 分子ローグ</button>
                     <div class="cc-row"><span>CPUの人数</span>${[1, 2, 3, 4, 5].map(n => `<button type="button" data-action="set-cpu-count" data-n="${n}" class="cc-btn ${n === cpuCount ? 'is-on' : ''}">${n}</button>`).join('')}</div>
                     </div>
@@ -5067,6 +5068,393 @@ initAuth();
     }
     document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-rogue="open"]'); if (b) open(); });
     window.__rogue = { get R() { return R; }, get meta() { return meta; }, newRun, toggle, build, endTurn, reward, hints, selectFor, matchMol, get EFF() { return EFF; }, get MOLS() { return MOLS; }, view, open };
+})();
+</script>
+
+<style id="bunshi-yami-style">
+.yn-ov{position:fixed;inset:0;z-index:310;display:none;overflow:auto;background:radial-gradient(circle at 50% 0%,#3b1d0a,#0c0a09 72%);color:#fef3c7;font-family:inherit}
+.yn-ov.is-open{display:block}
+.yn-wrap{max-width:820px;margin:0 auto;padding:12px 14px 40px}
+.yn-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.yn-top b{font-size:15px;color:#fcd34d}.yn-top .sp{flex:1}
+.yn-btn{padding:9px 14px;border-radius:10px;border:1px solid #78350f;background:#292524;color:#fef3c7;font-weight:800;font-size:13px;cursor:pointer;touch-action:manipulation}
+.yn-btn:hover{background:#44403c}.yn-btn:disabled{opacity:.4;cursor:not-allowed}
+.yn-btn.go{background:#c2410c;border-color:#fb923c;color:#fff}.yn-btn.go:hover{background:#ea580c}
+.yn-card{background:rgba(28,25,23,.85);border:1px solid #57534e;border-radius:14px;padding:12px;margin-bottom:10px}
+.yn-big{text-align:center;padding:22px 10px}.yn-big h2{font-size:26px;font-weight:900;margin:0 0 6px}
+.yn-big p{font-size:13px;line-height:1.7;color:#d6d3d1;margin:4px 0}
+.yn-rules{text-align:left;max-width:560px;margin:10px auto;font-size:12.5px;line-height:1.7;color:#d6d3d1}.yn-rules li{margin:2px 0}
+.yn-row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center;margin:8px 0}
+.yn-in{padding:9px 12px;border-radius:10px;border:1px solid #78350f;background:#1c1917;color:#fef3c7;font-size:15px;font-weight:700;min-width:0}
+.yn-code{font-size:30px;font-weight:900;letter-spacing:.2em;color:#fcd34d}
+.yn-pl{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px}
+.yn-p{padding:7px 8px;border-radius:10px;background:#1c1917;border:1px solid #44403c;font-size:12px;line-height:1.5}
+.yn-p.turn{border-color:#fbbf24;box-shadow:0 0 0 2px rgba(251,191,36,.4)}.yn-p.me{background:#292524}
+.yn-p b{font-size:13px;display:block}.yn-p .sc{font-size:18px;font-weight:900;color:#fcd34d}.yn-p small{color:#a8a29e;word-break:break-all}
+.yn-pot{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;min-height:90px;align-items:flex-start}
+.yn-slot{width:84px;padding:6px 4px;border-radius:12px;border:2px solid #78350f;background:linear-gradient(160deg,#431407,#1c1917);text-align:center;font-size:11px;color:#fed7aa;cursor:default}
+.yn-slot .q{font-size:30px;line-height:1.2}.yn-slot .by{font-weight:800}.yn-slot .say{display:block;min-height:15px}
+.yn-slot.pick{cursor:pointer;border-color:#fbbf24;animation:ynp 1s infinite}
+@keyframes ynp{50%{box-shadow:0 0 12px 2px rgba(251,191,36,.7)}}
+.yn-slot.taken{opacity:.55;border-style:dashed}
+.yn-slot.rev{background:#292524;border-color:#a8a29e}.yn-slot.rev .q{font-size:28px}
+.yn-hand{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;margin:8px 0}
+.yn-food{width:78px;padding:6px 3px;border-radius:12px;border:2px solid #a8a29e;background:#fafaf9;color:#1c1917;text-align:center;font-weight:900;cursor:pointer;touch-action:manipulation;transition:transform .08s}
+.yn-food .e{font-size:30px;line-height:1.15}.yn-food .n{font-size:11px;display:block}.yn-food .v{font-size:11px;font-weight:800}
+.yn-food.sel{transform:translateY(-8px);border-color:#ea580c;box-shadow:0 0 0 3px #fb923c}
+.yn-food .v.p{color:#15803d}.yn-food .v.m{color:#b91c1c}
+.yn-say button{padding:5px 10px;border-radius:99px;border:1px solid #78350f;background:#1c1917;color:#fef3c7;font-size:12px;font-weight:800;cursor:pointer}
+.yn-say button.on{background:#c2410c;border-color:#fdba74}
+.yn-log{font-size:12px;color:#a8a29e;line-height:1.6;min-height:48px}.yn-log div:last-child{color:#fef3c7;font-weight:700}
+.yn-msg{padding:8px 10px;border-radius:10px;background:#451a03;border:1px solid #b45309;font-weight:800;font-size:13px;text-align:center;margin-bottom:8px}
+.yn-res{font-size:13px;line-height:1.9}.yn-res b.p{color:#86efac}.yn-res b.m{color:#fca5a5}
+.yn-rank{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:10px;background:#1c1917;margin:4px 0;font-size:13px}
+.yn-rank .no{font-size:20px;font-weight:900;width:30px;color:#fcd34d}.yn-rank .ate{font-size:16px;word-break:break-all}.yn-rank .sc{margin-left:auto;font-size:18px;font-weight:900}
+@media(max-width:480px){.yn-food{width:66px}.yn-slot{width:72px}}
+</style>
+<script id="bunshi-yami">
+(function () {
+    'use strict';
+    // ===== 闇鍋モード：食材を1枚ずつ鍋に入れ、何枚かごとにみんなで食べる =====
+    const PFX = 'bunshi-yami-', MEALS = 5, HAND = 5;
+    const FOODS = [ // [絵, 名前, 得点, 枚数]
+        ['🦀', 'かに', 5, 2], ['🍤', 'えび', 4, 2], ['🥩', '牛肉', 4, 3], ['🍗', '鶏肉', 3, 3], ['🥚', 'たまご', 3, 3], ['🍡', 'もち', 3, 3],
+        ['🔲', '豆腐', 2, 3], ['🥬', '白菜', 2, 4], ['🍄', 'しいたけ', 2, 3], ['🍜', 'うどん', 2, 2], ['🧅', 'ねぎ', 1, 3], ['🥕', 'にんじん', 1, 3],
+        ['🍢', 'ちくわ', 1, 3], ['⚪', 'こんにゃく', 1, 2], ['🧂', 'かくし味', 1, 3], ['🧊', '氷', 0, 2], ['💧', '水', 0, 2],
+        ['🫘', '納豆', -1, 2], ['🍬', 'あめ', -1, 2], ['🍍', 'パイナップル', -2, 1], ['🍫', 'チョコ', -2, 1], ['🍰', 'ケーキ', -2, 1], ['➰', '輪ゴム', -2, 1],
+        ['🌶️', 'タバスコ', -3, 1], ['🟩', 'わさび', -4, 1], ['🧦', 'くつした', -4, 1], ['🧼', 'せっけん', -5, 1]
+    ];
+    const SPICE = 14; // かくし味：食べた人の次の食事の得点が2倍
+    const SAY = [['yum', '🤤', 'おいしそう'], ['ok', '😐', 'ふつう'], ['bad', '😨', 'ヤバいかも'], ['sec', '🤐', 'ひみつ']];
+    const SAYB = Object.fromEntries(SAY.map(s => [s[0], s]));
+    const CPUN = ['ミケ', 'ポチ', 'タマ', 'ココ', 'モモ'];
+    const sg = (v) => (v > 0 ? '+' + v : String(v));
+    const rnd = (n) => Math.floor(Math.random() * n);
+    function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+    const pub = (c) => ({ uid: c.uid, emo: FOODS[c.f][0], name: FOODS[c.f][1], v: FOODS[c.f][2] });
+    const nameOf = (n) => cleanName(n) || 'ゲスト';
+    const myName = () => { try { return cleanName(localStorage.getItem('bunshi-online-name') || '') || 'あなた'; } catch (e) { return 'あなた'; } };
+
+    // --- ホスト側の状態（ひとりプレイもホストとして動かす） ---
+    let G = null, peer = null, role = 'none', code = '', mySeat = 0, V = null, hostConn = null, ov = null, hostSeen = 0, ping = null, timers = [];
+    const UI = { sel: null, say: 'sec', npSolo: 3, name: '', msg: '' };
+    const later = (fn, ms) => { const t = setTimeout(fn, ms); timers.push(t); return t; };
+    function clearTimers() { timers.forEach(clearTimeout); timers = []; }
+
+    function newGame(seats) {
+        const deck = [];
+        FOODS.forEach((f, i) => { for (let k = 0; k < f[3]; k++) deck.push({ uid: deck.length + 1, f: i }); });
+        shuffle(deck);
+        const np = seats.length;
+        G.np = np; G.every = np <= 2 ? 4 : np; G.deck = deck; G.pot = []; G.meal = 1; G.turn = 0; G.phase = 'put'; G.order = []; G.pickIdx = 0; G.last = []; G.log = ['闇鍋のはじまり！ 食材を1枚ずつ、こっそり鍋に入れよう。'];
+        G.seats = seats.map(s => Object.assign(s, { score: 0, hand: [], ate: [], dbl: false }));
+        G.seats.forEach(s => { for (let i = 0; i < HAND; i++) if (G.deck.length) s.hand.push(G.deck.pop()); });
+        G.start = 0;
+    }
+    function viewFor(seat) {
+        const over = G.phase === 'over';
+        return {
+            ph: G.phase, np: G.np, you: seat, meal: G.meal, meals: MEALS, every: G.every, turn: G.turn, code: G.code || '', host: seat === 0,
+            players: G.seats.map(s => ({ n: s.name, k: s.kind, sc: s.score, hn: s.hand.length, ate: s.ate.map(a => a.emo), dbl: s.dbl })),
+            hand: seat >= 0 && G.seats[seat] ? G.seats[seat].hand.map(pub) : [],
+            pot: G.pot.map(p => ({ by: p.by, say: p.say, tk: p.taken === undefined ? -1 : p.taken, rev: (G.phase === 'reveal' || over) ? pub(p.card) : null })),
+            order: G.order, pi: G.pickIdx, last: G.last, log: G.log.slice(-6), deckN: G.deck.length,
+            rank: over ? G.seats.map((s, i) => ({ i, n: s.name, sc: s.score, ate: s.ate.map(a => a.emo) })).sort((a, b) => b.sc - a.sc) : null
+        };
+    }
+    function broadcast() {
+        if (!G) return;
+        G.seats.forEach((s, i) => { if (s.kind === 'human' && s.conn) { try { if (s.conn.open) s.conn.send({ t: 'view', v: viewFor(i) }); } catch (e) {} } });
+        if (role === 'solo' || role === 'host') { V = viewFor(0); mySeat = 0; draw(); }
+    }
+    function addLog(s) { G.log.push(s); if (G.log.length > 30) G.log.shift(); }
+    function step() { // CPU の手番なら、少し待ってから動く
+        if (!G) return;
+        if (G.phase === 'put' && G.seats[G.turn].kind === 'cpu') later(() => cpuPut(G.turn), 900 + rnd(500));
+        else if (G.phase === 'eat') { const s = G.order[G.pickIdx]; if (G.seats[s] && G.seats[s].kind === 'cpu') later(() => cpuPick(s), 900 + rnd(500)); }
+    }
+    function put(seat, uid, say) {
+        if (!G || G.phase !== 'put' || G.turn !== seat) return;
+        const s = G.seats[seat]; const i = s.hand.findIndex(c => c.uid === uid);
+        if (i < 0) return;
+        const card = s.hand.splice(i, 1)[0];
+        say = SAYB[say] ? say : 'sec';
+        G.pot.push({ card, by: seat, say });
+        if (G.deck.length) s.hand.push(G.deck.pop());
+        addLog(`${s.name}が鍋に何かを入れた（${SAYB[say][1]}${SAYB[say][2]}）`);
+        if (G.pot.length >= G.every) {
+            G.phase = 'eat'; G.pickIdx = 0;
+            const first = (G.meal - 1) % G.np; G.order = [];
+            for (let k = 0; k < G.every; k++) G.order.push((first + k) % G.np);
+            addLog(`🍲 いただきます！ ${G.seats[G.order[0]].name}から順に、食べる食材をえらぼう`);
+        } else G.turn = (G.turn + 1) % G.np;
+        broadcast(); step();
+    }
+    function pick(seat, idx) {
+        if (!G || G.phase !== 'eat' || G.order[G.pickIdx] !== seat) return;
+        const slot = G.pot[idx]; if (!slot || slot.taken !== undefined) return;
+        slot.taken = seat; G.pickIdx++;
+        addLog(`${G.seats[seat].name}が ${idx + 1}番目の食材を取った`);
+        if (G.pickIdx >= G.every) return resolveMeal();
+        broadcast(); step();
+    }
+    function resolveMeal() {
+        G.last = [];
+        G.order.forEach((seat) => {
+            const slot = G.pot.find((p, i) => p.taken === seat && !p._done && (p._done = true));
+            const s = G.seats[seat], f = FOODS[slot.card.f];
+            let v = f[2], note = '';
+            if (s.dbl) { v *= 2; s.dbl = false; note = '（かくし味で2倍！）'; }
+            if (slot.card.f === SPICE) s.dbl = true;
+            s.score += v; s.ate.push({ emo: f[0], name: f[1], v });
+            G.last.push({ seat, n: s.name, emo: f[0], name: f[1], v, note, by: G.seats[slot.by].name });
+        });
+        G.phase = 'reveal';
+        addLog(`第${G.meal}回の食事：${G.last.map(l => `${l.n}は${l.emo}${l.name}(${sg(l.v)})`).join('、')}`);
+        broadcast();
+        later(nextMeal, 5200);
+    }
+    function nextMeal() {
+        if (!G || G.phase !== 'reveal') return;
+        if (G.meal >= MEALS) { G.phase = 'over'; addLog('🏁 おしまい！'); broadcast(); return; }
+        G.meal++; G.pot = []; G.order = []; G.pickIdx = 0; G.turn = (G.meal - 1) % G.np; G.phase = 'put';
+        addLog(`第${G.meal}回の鍋。${G.seats[G.turn].name}から入れよう`);
+        broadcast(); step();
+    }
+    // --- CPU ---
+    function cpuPut(seat) {
+        if (!G || G.phase !== 'put' || G.turn !== seat) return;
+        const h = G.seats[seat].hand; if (!h.length) return;
+        const sorted = h.slice().sort((a, b) => FOODS[a.f][2] - FOODS[b.f][2]);
+        const c = Math.random() < 0.6 ? sorted[0] : h[rnd(h.length)];
+        const v = FOODS[c.f][2], r = Math.random(); let say;
+        if (v >= 3) say = r < 0.65 ? 'yum' : r < 0.85 ? 'sec' : 'ok';
+        else if (v <= -2) say = r < 0.45 ? 'yum' : r < 0.7 ? 'sec' : r < 0.85 ? 'ok' : 'bad';
+        else say = r < 0.4 ? 'ok' : r < 0.7 ? 'sec' : r < 0.85 ? 'yum' : 'bad';
+        put(seat, c.uid, say);
+    }
+    function cpuPick(seat) {
+        if (!G || G.phase !== 'eat' || G.order[G.pickIdx] !== seat) return;
+        const W = { yum: 1.8, ok: 0.8, sec: 0.3, bad: -1.8 };
+        let best = -1, bs = -1e9;
+        G.pot.forEach((p, i) => {
+            if (p.taken !== undefined) return;
+            const sc = (p.by === seat ? FOODS[p.card.f][2] : W[p.say]) + (Math.random() * 3 - 1.5);
+            if (sc > bs) { bs = sc; best = i; }
+        });
+        if (best >= 0) pick(seat, best);
+    }
+    // --- 開始・オンライン ---
+    function fillCpu(seats) {
+        let k = 0;
+        return seats.map(s => s.kind === 'human' ? s : { kind: 'cpu', name: CPUN[k++ % CPUN.length] });
+    }
+    function startSolo() {
+        reset();
+        role = 'solo'; G = { phase: 'put', code: '' };
+        const seats = [{ kind: 'human', name: nameOf(UI.name || myName()) }];
+        for (let i = 0; i < UI.npSolo; i++) seats.push({ kind: 'cpu', name: CPUN[i] });
+        newGame(seats); UI.sel = null; broadcast(); step();
+    }
+    function genYCode() { let s = ''; for (let i = 0; i < 5; i++) s += CODE_CHARS[rnd(CODE_CHARS.length)]; return s; }
+    async function hostRoom() {
+        reset();
+        let p = null, c = '';
+        for (let i = 0; i < 6 && !p; i++) {
+            c = genYCode();
+            try { p = await openPeer(PFX + c); } catch (err) { if (err && err.type === 'unavailable-id') continue; throw err; }
+        }
+        if (!p) throw new Error('部屋を作れませんでした');
+        peer = p; code = c; role = 'host';
+        G = { phase: 'lobby', code: c, np: 4, seats: [{ kind: 'human', name: nameOf(UI.name || myName()) }, { kind: 'empty' }, { kind: 'empty' }, { kind: 'empty' }], log: [], pot: [], deck: [], order: [], last: [] };
+        G.seats.forEach(s => Object.assign(s, { score: 0, hand: [], ate: [], dbl: false }));
+        peer.on('connection', onGuest);
+        peer.on('disconnected', () => { try { if (peer) peer.reconnect(); } catch (e) {} });
+        ping = setInterval(hostPing, 3000);
+        broadcast();
+    }
+    function resizeSeats(n) {
+        n = Math.max(2, Math.min(6, n));
+        const last = G.seats.reduce((m, s, i) => (s.kind === 'human' ? i : m), 0);
+        if (n < last + 1) n = last + 1;
+        while (G.seats.length < n) G.seats.push({ kind: 'empty', score: 0, hand: [], ate: [], dbl: false });
+        G.seats.length = n; G.np = n;
+    }
+    function onGuest(conn) {
+        conn.on('open', () => {
+            const reject = (r) => { try { conn.send({ t: 'reject', reason: r }); } catch (e) {} setTimeout(() => { try { conn.close(); } catch (e) {} }, 500); };
+            if (!G || G.phase !== 'lobby') return reject('この部屋では、もうゲームが始まっています');
+            const i = G.seats.findIndex((s, k) => k > 0 && s.kind === 'empty');
+            if (i < 0) return reject('この部屋は満員です');
+            Object.assign(G.seats[i], { kind: 'human', name: 'ゲスト', conn, seen: Date.now() });
+            conn.__seat = i;
+            conn.on('data', (m) => onGuestData(i, conn, m));
+            conn.on('close', () => onGuestGone(i, conn));
+            conn.on('error', () => onGuestGone(i, conn));
+            try { conn.send({ t: 'welcome', seat: i }); } catch (e) {}
+            broadcast();
+        });
+    }
+    function onGuestData(i, conn, m) {
+        const s = G && G.seats[i]; if (!s || s.conn !== conn || !m) return;
+        s.seen = Date.now();
+        if (m.t === 'hello') { s.name = nameOf(m.name); broadcast(); }
+        else if (m.t === 'put') put(i, m.uid | 0, m.say);
+        else if (m.t === 'pick') pick(i, m.idx | 0);
+    }
+    function onGuestGone(i, conn) {
+        const s = G && G.seats[i]; if (!s || s.conn !== conn) return;
+        s.conn = null;
+        if (G.phase === 'lobby') { G.seats[i] = { kind: 'empty', score: 0, hand: [], ate: [], dbl: false }; }
+        else { s.kind = 'cpu'; s.name = s.name + '(CPU)'; addLog(`${s.name}が抜けたのでCPUが代わります`); }
+        broadcast(); step();
+    }
+    function hostPing() {
+        if (!G) return;
+        const now = Date.now();
+        G.seats.forEach((s, i) => {
+            if (s.kind === 'human' && s.conn) {
+                try { if (s.conn.open) s.conn.send({ t: 'ping' }); } catch (e) {}
+                if (now - (s.seen || now) > 20000) { const c = s.conn; onGuestGone(i, c); try { c.close(); } catch (e) {} }
+            }
+        });
+    }
+    function startOnline() {
+        if (role !== 'host' || !G || G.phase !== 'lobby') return;
+        const seats = fillCpu(G.seats.map(s => ({ kind: s.kind, name: s.name, conn: s.conn, seen: s.seen })));
+        newGame(seats); broadcast(); step();
+    }
+    function again() {
+        if (!G || G.phase !== 'over' || (role !== 'host' && role !== 'solo')) return;
+        const seats = G.seats.map(s => ({ kind: s.kind, name: s.name, conn: s.conn, seen: s.seen }));
+        clearTimers(); newGame(seats); UI.sel = null; broadcast(); step();
+    }
+    async function joinRoom(c) {
+        reset();
+        const p = await openPeer(null);
+        await new Promise((resolve, reject) => {
+            let done = false;
+            const conn = p.connect(PFX + c, { reliable: true, serialization: 'json' });
+            const fail = (msg) => { if (done) return; done = true; clearTimeout(timer); try { conn.close(); } catch (e) {} try { p.destroy(); } catch (e) {} reject(new Error(msg)); };
+            const timer = setTimeout(() => fail('接続がタイムアウトしました。コードと、ホストの部屋がまだ開いているかを確認してください。'), 15000);
+            p.on('error', (err) => fail(err && err.type === 'peer-unavailable' ? 'その部屋コードの闇鍋が見つかりません。' : describeNetError(err)));
+            conn.on('open', () => {
+                if (done) return; done = true; clearTimeout(timer);
+                peer = p; hostConn = conn; role = 'guest'; code = c; hostSeen = Date.now();
+                conn.on('data', onHostData);
+                conn.on('close', () => hostGone());
+                conn.on('error', () => hostGone());
+                try { conn.send({ t: 'hello', name: nameOf(UI.name || myName()) }); } catch (e) {}
+                ping = setInterval(() => { if (role === 'guest' && Date.now() - hostSeen > 15000) hostGone(); }, 3000);
+                resolve();
+            });
+        });
+    }
+    function hostGone() { if (role !== 'guest') return; leave(true); UI.msg = 'ホストとの接続が切れました。'; draw(); }
+    function onHostData(m) {
+        if (!m) return; hostSeen = Date.now();
+        if (m.t === 'ping') { try { hostConn.send({ t: 'pong' }); } catch (e) {} }
+        else if (m.t === 'welcome') mySeat = m.seat | 0;
+        else if (m.t === 'view') { V = m.v; draw(); }
+        else if (m.t === 'reject') { leave(true); UI.msg = String(m.reason || '入れませんでした'); draw(); }
+    }
+    function reset() { leave(true); UI.msg = ''; UI.sel = null; }
+    function leave(silent) {
+        clearTimers(); if (ping) { clearInterval(ping); ping = null; }
+        if (G && G.seats) G.seats.forEach(s => { if (s.conn) { try { s.conn.close(); } catch (e) {} } });
+        if (hostConn) { try { hostConn.close(); } catch (e) {} }
+        if (peer) { try { peer.destroy(); } catch (e) {} }
+        G = null; peer = null; hostConn = null; role = 'none'; V = null; code = '';
+        if (!silent) draw();
+    }
+    // --- 画面 ---
+    function foodHTML(c, cls, attr) { return `<button type="button" class="yn-food ${cls || ''}" ${attr || ''}><span class="e">${c.emo}</span><span class="n">${esc(c.name)}</span><span class="v ${c.v > 0 ? 'p' : c.v < 0 ? 'm' : ''}">${sg(c.v)}点</span></button>`; }
+    const tableHTML = () => FOODS.map(f => `${f[0]}${f[1]}(${sg(f[2])})`).join('　');
+    function draw() {
+        if (!ov || !ov.classList.contains('is-open')) return;
+        const top = (t) => `<div class="yn-top"><b>🍲 闇鍋</b>${t || ''}<span class="sp"></span><button class="yn-btn" data-y="leave">${role === 'none' ? 'とじる' : 'やめる'}</button></div>`;
+        if (role === 'none' || !V) {
+            if (role === 'host' && V === null) { ov.innerHTML = '<div class="yn-wrap">' + top() + '<div class="yn-card yn-big"><p>部屋をつくっています…</p></div></div>'; return; }
+            ov.innerHTML = `<div class="yn-wrap">${top()}
+            <div class="yn-card yn-big"><h2>🍲 闇鍋モード</h2><p>食材カードを1枚ずつ、こっそり鍋に入れていこう。何枚か入ったら「いただきます！」で、みんなで食べる。</p>
+            <ul class="yn-rules"><li>自分の番に、手札の食材を1枚えらんで鍋に入れます。ほかの人には、何を入れたか見えません。<b>ひとこと</b>（おいしそう／ヤバいかも…）はウソをついてもOK。</li>
+            <li>${MEALS}回、食事をします。鍋に参加人数ぶん（2人のときは4枚）たまると「いただきます！」。順番に、鍋のなかから1枚ずつ食べる食材をえらびます（えらぶまで中身は見えません）。</li>
+            <li>食べたら得点が入ります。おいしい食材は＋、へんな食材は−。🧂かくし味は、食べた人の<b>次の食事が2倍</b>になります。</li>
+            <li>${MEALS}回食べ終わったとき、いちばん点が高い人の勝ち。</li>
+            <li style="font-size:11px">食材：${tableHTML()}</li></ul>
+            ${UI.msg ? `<div class="yn-msg">${esc(UI.msg)}</div>` : ''}
+            <div class="yn-row"><input id="yn-name" class="yn-in" maxlength="8" placeholder="なまえ（8文字まで）" value="${esc(UI.name || myName() === 'あなた' ? UI.name : myName())}" style="width:170px"></div>
+            <div class="yn-row"><span>CPUの人数</span>${[1, 2, 3, 4, 5].map(n => `<button class="yn-btn ${UI.npSolo === n ? 'go' : ''}" data-y="npsolo" data-n="${n}">${n}</button>`).join('')}<button class="yn-btn go" data-y="solo">ひとりで遊ぶ</button></div>
+            <div class="yn-row"><button class="yn-btn go" data-y="host">オンライン：部屋をつくる</button><input id="yn-code" class="yn-in" maxlength="5" placeholder="部屋コード" style="width:120px;text-transform:uppercase"><button class="yn-btn" data-y="join">部屋に入る</button></div></div></div>`;
+            return;
+        }
+        const v = V, me = v.you, players = v.players;
+        const plHTML = `<div class="yn-pl">${players.map((p, i) => `<div class="yn-p ${v.ph === 'put' && v.turn === i ? 'turn' : ''} ${v.ph === 'eat' && v.order[v.pi] === i ? 'turn' : ''} ${i === me ? 'me' : ''}"><b>${esc(p.n)}${i === me ? '（あなた）' : p.k === 'cpu' ? ' 🤖' : ''}${p.dbl ? ' ✨2倍' : ''}</b><span class="sc">${p.sc}点</span><small>${p.ate.join('')}</small></div>`).join('')}</div>`;
+        if (v.ph === 'lobby') {
+            ov.innerHTML = `<div class="yn-wrap">${top()}<div class="yn-card yn-big"><p>部屋コード</p><div class="yn-code">${esc(v.code)}</div><p>このコードを友だちに伝えてください。</p>${role === 'guest' ? '<p>ホストが始めるのを待っています…</p>' : ''}</div>
+            <div class="yn-card"><b>メンバー（${players.filter(p => p.k === 'human').length}人／${v.np}席）</b>${plHTML.replace(/(\d+)点/g, '')}
+            ${role === 'host' ? `<div class="yn-row"><span>席の数</span><button class="yn-btn" data-y="np" data-d="-1">−</button><b>${v.np}</b><button class="yn-btn" data-y="np" data-d="1">＋</button><span style="font-size:12px;color:#a8a29e">空席はCPUが入ります</span></div><div class="yn-row"><button class="yn-btn go" data-y="start">はじめる</button></div>` : ''}</div></div>`;
+            return;
+        }
+        if (v.ph === 'over') {
+            ov.innerHTML = `<div class="yn-wrap">${top()}<div class="yn-card yn-big"><h2>🏁 けっか発表</h2>${v.rank.map((r, k) => `<div class="yn-rank"><span class="no">${k + 1}</span><span><b>${esc(r.n)}</b>${r.i === me ? '（あなた）' : ''}<br><span class="ate">${r.ate.join('')}</span></span><span class="sc">${r.sc}点</span></div>`).join('')}
+            ${role === 'guest' ? '<p>ホストの操作を待っています…</p>' : '<div class="yn-row"><button class="yn-btn go" data-y="again">もう一度</button></div>'}</div></div>`;
+            return;
+        }
+        const potHTML = v.pot.map((p, i) => {
+            const by = players[p.by] ? esc(players[p.by].n) : '';
+            const mine = v.ph === 'eat' && v.order[v.pi] === me && p.tk < 0;
+            const sayS = SAYB[p.say] ? SAYB[p.say][1] + SAYB[p.say][2] : '';
+            if (p.rev) return `<div class="yn-slot rev"><div class="q">${p.rev.emo}</div><div class="by">${p.rev.name}</div><span class="say">${sg(p.rev.v)}点</span><span class="say">${p.tk >= 0 && players[p.tk] ? esc(players[p.tk].n) + 'が食べた' : ''}</span></div>`;
+            return `<div class="yn-slot ${mine ? 'pick' : ''} ${p.tk >= 0 ? 'taken' : ''}" ${mine ? `data-y="pick" data-i="${i}"` : ''}><div class="q">${p.tk >= 0 ? '🥄' : '❓'}</div><div class="by">${i + 1}. ${by}</div><span class="say">${esc(sayS)}</span>${p.tk >= 0 && players[p.tk] ? `<span class="say">→${esc(players[p.tk].n)}</span>` : ''}</div>`;
+        }).join('') || '<span style="color:#a8a29e;font-size:12px">鍋はまだ空っぽです</span>';
+        let status = '';
+        if (v.ph === 'put') status = v.turn === me ? '🍲 あなたの番：入れる食材を1枚えらぼう' : `${esc(players[v.turn].n)}が食材をえらんでいます…`;
+        else if (v.ph === 'eat') status = v.order[v.pi] === me ? '🥄 あなたが食べる番：鍋の中からえらぼう（光っている食材）' : `${esc(players[v.order[v.pi]].n)}が食べる食材をえらんでいます…`;
+        else if (v.ph === 'reveal') status = '😋 いただきます！ 結果は…';
+        const res = v.ph === 'reveal' ? `<div class="yn-card yn-res">${v.last.map(l => `${esc(l.n)}は ${l.emo}<b>${esc(l.name)}</b> を食べた！ <b class="${l.v >= 0 ? 'p' : 'm'}">${sg(l.v)}点</b>${esc(l.note)}　<small style="color:#a8a29e">（入れた人：${esc(l.by)}）</small>`).join('<br>')}</div>` : '';
+        const myTurn = v.ph === 'put' && v.turn === me;
+        const hand = v.hand.map(c => foodHTML(c, UI.sel === c.uid ? 'sel' : '', `data-y="card" data-u="${c.uid}"`)).join('');
+        ov.innerHTML = `<div class="yn-wrap">${top(`<span>第${v.meal}/${v.meals}回　鍋 ${v.pot.length}/${v.every}枚</span>`)}
+        <div class="yn-msg">${status}</div>${plHTML}
+        <div class="yn-card" style="margin-top:8px"><div class="yn-pot">${potHTML}</div></div>${res}
+        <div class="yn-card"><div style="font-weight:900;font-size:13px">あなたの手札（ほかの人には見えません）</div><div class="yn-hand">${hand}</div>
+        ${myTurn ? `<div class="yn-row yn-say"><span style="font-size:12px">ひとこと：</span>${SAY.map(s => `<button data-y="say" data-s="${s[0]}" class="${UI.say === s[0] ? 'on' : ''}">${s[1]} ${s[2]}</button>`).join('')}</div>
+        <div class="yn-row"><button class="yn-btn go" data-y="put" ${UI.sel ? '' : 'disabled'}>鍋に入れる</button></div>` : ''}</div>
+        <div class="yn-card yn-log">${v.log.map(l => `<div>${esc(l)}</div>`).join('')}</div></div>`;
+    }
+    function open() {
+        if (!ov) {
+            ov = document.createElement('div'); ov.className = 'yn-ov'; ov.id = 'yn-overlay'; document.body.appendChild(ov);
+            ov.addEventListener('click', async (ev) => {
+                const b = ev.target.closest('[data-y]'); if (!b || b.disabled) return;
+                const a = b.getAttribute('data-y');
+                const nm = ov.querySelector('#yn-name'); if (nm) UI.name = cleanName(nm.value);
+                try {
+                    if (a === 'leave') { const wasIn = role !== 'none'; leave(true); UI.msg = ''; if (!wasIn) { ov.classList.remove('is-open'); return; } }
+                    else if (a === 'npsolo') UI.npSolo = parseInt(b.getAttribute('data-n'), 10);
+                    else if (a === 'solo') startSolo();
+                    else if (a === 'host') { if (UI.name) try { localStorage.setItem('bunshi-online-name', UI.name); } catch (e) {} UI.msg = ''; role = 'host'; V = null; draw(); await hostRoom(); }
+                    else if (a === 'join') {
+                        const c = (ov.querySelector('#yn-code').value || '').trim().toUpperCase();
+                        if (c.length !== 5) { UI.msg = '部屋コードは5文字です'; }
+                        else { UI.msg = '接続しています…'; draw(); await joinRoom(c); UI.msg = ''; }
+                    }
+                    else if (a === 'np' && role === 'host' && G.phase === 'lobby') { resizeSeats(G.np + parseInt(b.getAttribute('data-d'), 10)); broadcast(); }
+                    else if (a === 'start') startOnline();
+                    else if (a === 'again') again();
+                    else if (a === 'card') { const u = parseInt(b.getAttribute('data-u'), 10); UI.sel = UI.sel === u ? null : u; }
+                    else if (a === 'say') UI.say = b.getAttribute('data-s');
+                    else if (a === 'put' && UI.sel) { const u = UI.sel; UI.sel = null; if (role === 'guest') { try { hostConn.send({ t: 'put', uid: u, say: UI.say }); } catch (e) {} } else put(0, u, UI.say); }
+                    else if (a === 'pick') { const i = parseInt(b.getAttribute('data-i'), 10); if (role === 'guest') { try { hostConn.send({ t: 'pick', idx: i }); } catch (e) {} } else pick(0, i); }
+                } catch (err) { leave(true); UI.msg = (err && err.message) || (typeof describeNetError === 'function' ? describeNetError(err) : '接続できませんでした'); }
+                draw();
+            });
+        }
+        ov.classList.add('is-open'); draw();
+    }
+    document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-yami="open"]'); if (b) open(); });
+    window.__yami = { get G() { return G; }, get V() { return V; }, get role() { return role; }, open, UI };
 })();
 </script>
 
