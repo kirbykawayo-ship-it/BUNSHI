@@ -1440,6 +1440,30 @@ function triggerDrawAnimation(playerIdx, count, drawnCards, callback) {
     });
 }
 
+// ♻ 交換: 出せない手札を1〜3枚、山札の底に戻して同じ枚数を引き、そのターンを終える
+function executeSwapCards(seat, ids) {
+    const hand = state.players[seat] || [];
+    const uniq = [...new Set((ids || []).map(String))];
+    const out = hand.filter(c => c && uniq.includes(String(c.id)));
+    if (out.length < 1 || out.length > 3 || out.length !== uniq.length) return false;
+    if (state.phase !== 'PLAY' || state.turn !== seat || state.roundWinner !== null) return false;
+    let deck = [...state.deck];
+    const keep = hand.filter(c => !out.includes(c));
+    const drawn = [];
+    for (let k = 0; k < out.length; k++) {
+        if (deck.length === 0) deck = generateDeck();
+        drawn.push(deck.pop());
+    }
+    deck = [...out, ...deck]; // 戻したカードは山札の底へ（すぐ引き戻さない）
+    const players = [...state.players];
+    players[seat] = [...keep, ...drawn];
+    const molq = [...state.molqStatus];
+    if (!checkIsMolqState(players[seat])) molq[seat] = false;
+    updateState({ players, deck, molqStatus: molq, selectedCards: seat === 0 ? [] : state.selectedCards });
+    showPopup(`♻ ${isOnline() ? 'P' + pNum(seat) + ' ' : ''}${out.length}枚交換`, 'pass');
+    finishTurn(seat, state.direction, false);
+    return true;
+}
 function executeDrawCards(playerIdx, count, callback, currentHandArray = null) {
     if (state.gameState !== 'PLAYING') return;
     if (isProcessingAction) return;
@@ -2267,6 +2291,7 @@ function render() {
                         </section>
                         <section class="bg-slate-900/80 p-5 rounded-xl border-l-4 border-yellow-500 shadow-md">
                             <h3 class="text-xl font-black text-amber-300 mb-3">03　アトム！宣言 <span class="text-xs bg-amber-300 text-slate-950 px-2 py-1 rounded-full ml-2 align-middle">重要</span></h3>
+                            <p class="mb-3 leading-relaxed"><b class="text-cyan-300">♻ 交換</b>：出せないカード（C や金属が溜まったときなど）を1〜3枚選ぶと、パスのボタンが「交換」に変わります。選んだカードを山札の底に戻し、同じ枚数を引いて、そのターンが終わります。</p>
                             ${declareOn() ? '' : '<p class="mb-3 text-emerald-300 font-bold">※ この設定では「アトム！宣言」は使いません。リーチになっても宣言は不要で、そのまま上がれます。</p>'}
                             <p class="mb-3 leading-relaxed">手札があと1回のプレイで上がれる状態（リーチ）になったら、<strong class="text-white text-lg border-b-2 border-yellow-500 bg-yellow-500/10 px-1">上がるターンの「一手前」までに必ず「アトム！宣言」</strong>をしなければなりません。</p>
                             <ul class="list-disc pl-6 space-y-1 text-slate-300 text-sm">
@@ -2382,6 +2407,10 @@ function render() {
             subActionText = 'パス';
             subActionType = 'pass';
             subActionDisabled = state.isAnimating;
+            if (!validPlay && state.selectedCards.length >= 1 && state.selectedCards.length <= 3) {
+                subActionText = `♻ 交換(${state.selectedCards.length}枚)`;
+                subActionType = 'swap-cards';
+            }
             
             mainActionType = 'play-cards';
             mainActionDisabled = !validPlay || state.isAnimating;
@@ -2852,7 +2881,7 @@ document.addEventListener('click', (e) => {
     if (btn.disabled) return;
 
     // プレイ系のアクションを実行しようとした時は重複防止フラグを即座に確認
-    if (['play-cards', 'he-defense-use', 'he-defense-skip', 'draw-card'].includes(action)) {
+    if (['play-cards', 'he-defense-use', 'he-defense-skip', 'draw-card', 'swap-cards'].includes(action)) {
         if (state.isAnimating) return;
     }
 
@@ -2918,6 +2947,8 @@ document.addEventListener('click', (e) => {
                 updateState({ heStack: 0 });
                 finishTurn(0, state.direction, false);
             });
+        } else if (action === 'swap-cards') {
+            if (state.phase === 'PLAY') executeSwapCards(0, state.selectedCards);
         } else if (action === 'pass') {
             showPopup(isOnline() ? 'P1 PASS' : 'PASS', 'pass');
             updateState({ selectedCards: [] });
@@ -3188,7 +3219,7 @@ const SIGNAL_TIMEOUT_MS = 12000;
 const CONNECT_TIMEOUT_MS = 15000;
 const NET_PING_MS = 3000;   // 生存確認の間隔
 const NET_IDLE_MS = 20000;  // これだけ何も届かなければ切断とみなす
-const GUEST_ACTIONS = ['draw-card', 'he-defense-use', 'he-defense-skip', 'pass', 'play-cards', 'declare-molq'];
+const GUEST_ACTIONS = ['draw-card', 'he-defense-use', 'he-defense-skip', 'pass', 'play-cards', 'declare-molq', 'swap-cards'];
 const HOST_ONLY_ACTIONS = ['next-round', 'restart-game', 'toggle-cpu-cards', 'return-lobby'];
 
 function genCode() {
@@ -3363,6 +3394,11 @@ function guestSend(action) {
         if (!vp) return;
         msg.ids = vp.cards.map(c => c.id);
     }
+    if (action === 'swap-cards') {
+        if (state.phase !== 'PLAY' || state.selectedCards.length < 1 || state.selectedCards.length > 3) return;
+        msg.ids = [...state.selectedCards];
+        state = { ...state, selectedCards: [] };
+    }
     if (action === 'pass') state = { ...state, selectedCards: [] };
     safeSend(conn, msg);
     // 応答が来るまで二重送信しないよう、見た目だけ先に操作不可にする（次の盤面受信で上書きされる）。
@@ -3483,6 +3519,9 @@ function handleGuestAction(seat, m) {
             if (state.phase !== 'PLAY') return sendStateTo(seat);
             showPopup(`P${seat + 1} PASS`, 'pass');
             finishTurn(seat, state.direction, false);
+            break;
+        case 'swap-cards':
+            if (state.phase !== 'PLAY' || !Array.isArray(m.ids) || !executeSwapCards(seat, m.ids.slice(0, 4))) return sendStateTo(seat);
             break;
         case 'play-cards': {
             if (state.phase !== 'PLAY' || !Array.isArray(m.ids)) return sendStateTo(seat);
