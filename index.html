@@ -2305,7 +2305,7 @@ function render() {
                     ${accountBarHTML()}
                     <div class="title-row2">
                     <button type="button" data-action="open-settings" class="title-settings-btn">⚙ ゲーム設定（使う原子・反応・役）</button>
-                    <button type="button" data-yami="open" class="rg-title-btn" title="食材を1枚ずつ鍋に入れて、みんなで食べる闇鍋モード（オンライン対応）">🍲 闇鍋</button>
+                    <button type="button" data-yami="open" class="rg-title-btn" title="UNOのようにカードを出して、数枚ごとに鍋を混ぜてみんなで食べる闇鍋モード（オンライン対応）">🍲 闇鍋</button>
                     <button type="button" data-rogue="open" class="rg-title-btn" title="手札の原子で分子をつくって、敵をたおしながら8階をめざすミニゲーム">⚔️ 分子ローグ</button>
                     <div class="cc-row"><span>CPUの人数</span>${[1, 2, 3, 4, 5].map(n => `<button type="button" data-action="set-cpu-count" data-n="${n}" class="cc-btn ${n === cpuCount ? 'is-on' : ''}">${n}</button>`).join('')}</div>
                     </div>
@@ -5074,7 +5074,7 @@ initAuth();
 <style id="bunshi-yami-style">
 .yn-ov{position:fixed;inset:0;z-index:310;display:none;overflow:auto;background:radial-gradient(circle at 50% 0%,#3b1d0a,#0c0a09 72%);color:#fef3c7;font-family:inherit}
 .yn-ov.is-open{display:block}
-.yn-wrap{max-width:820px;margin:0 auto;padding:12px 14px 40px}
+.yn-wrap{max-width:860px;margin:0 auto;padding:12px 14px 40px}
 .yn-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .yn-top b{font-size:15px;color:#fcd34d}.yn-top .sp{flex:1}
 .yn-btn{padding:9px 14px;border-radius:10px;border:1px solid #78350f;background:#292524;color:#fef3c7;font-weight:800;font-size:13px;cursor:pointer;touch-action:manipulation}
@@ -5083,180 +5083,208 @@ initAuth();
 .yn-card{background:rgba(28,25,23,.85);border:1px solid #57534e;border-radius:14px;padding:12px;margin-bottom:10px}
 .yn-big{text-align:center;padding:22px 10px}.yn-big h2{font-size:26px;font-weight:900;margin:0 0 6px}
 .yn-big p{font-size:13px;line-height:1.7;color:#d6d3d1;margin:4px 0}
-.yn-rules{text-align:left;max-width:560px;margin:10px auto;font-size:12.5px;line-height:1.7;color:#d6d3d1}.yn-rules li{margin:2px 0}
+.yn-rules{text-align:left;max-width:600px;margin:10px auto;font-size:12.5px;line-height:1.75;color:#d6d3d1}.yn-rules li{margin:3px 0}
 .yn-row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center;margin:8px 0}
 .yn-in{padding:9px 12px;border-radius:10px;border:1px solid #78350f;background:#1c1917;color:#fef3c7;font-size:15px;font-weight:700;min-width:0}
 .yn-code{font-size:30px;font-weight:900;letter-spacing:.2em;color:#fcd34d}
-.yn-pl{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px}
+.yn-pl{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:6px}
 .yn-p{padding:7px 8px;border-radius:10px;background:#1c1917;border:1px solid #44403c;font-size:12px;line-height:1.5}
 .yn-p.turn{border-color:#fbbf24;box-shadow:0 0 0 2px rgba(251,191,36,.4)}.yn-p.me{background:#292524}
-.yn-p b{font-size:13px;display:block}.yn-p .sc{font-size:18px;font-weight:900;color:#fcd34d}.yn-p small{color:#a8a29e;word-break:break-all}
-.yn-pot{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;min-height:90px;align-items:flex-start}
-.yn-slot{width:84px;padding:6px 4px;border-radius:12px;border:2px solid #78350f;background:linear-gradient(160deg,#431407,#1c1917);text-align:center;font-size:11px;color:#fed7aa;cursor:default}
-.yn-slot .q{font-size:30px;line-height:1.2}.yn-slot .by{font-weight:800}.yn-slot .say{display:block;min-height:15px}
-.yn-slot.pick{cursor:pointer;border-color:#fbbf24;animation:ynp 1s infinite}
-@keyframes ynp{50%{box-shadow:0 0 12px 2px rgba(251,191,36,.7)}}
-.yn-slot.taken{opacity:.55;border-style:dashed}
-.yn-slot.rev{background:#292524;border-color:#a8a29e}.yn-slot.rev .q{font-size:28px}
-.yn-hand{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;margin:8px 0}
-.yn-food{width:78px;padding:6px 3px;border-radius:12px;border:2px solid #a8a29e;background:#fafaf9;color:#1c1917;text-align:center;font-weight:900;cursor:pointer;touch-action:manipulation;transition:transform .08s}
-.yn-food .e{font-size:30px;line-height:1.15}.yn-food .n{font-size:11px;display:block}.yn-food .v{font-size:11px;font-weight:800}
-.yn-food.sel{transform:translateY(-8px);border-color:#ea580c;box-shadow:0 0 0 3px #fb923c}
-.yn-food .v.p{color:#15803d}.yn-food .v.m{color:#b91c1c}
-.yn-say button{padding:5px 10px;border-radius:99px;border:1px solid #78350f;background:#1c1917;color:#fef3c7;font-size:12px;font-weight:800;cursor:pointer}
-.yn-say button.on{background:#c2410c;border-color:#fdba74}
-.yn-log{font-size:12px;color:#a8a29e;line-height:1.6;min-height:48px}.yn-log div:last-child{color:#fef3c7;font-weight:700}
+.yn-p b{font-size:13px;display:block}.yn-p .sc{font-size:17px;font-weight:900;color:#fcd34d}.yn-p small{color:#a8a29e;display:block;min-height:15px}
 .yn-msg{padding:8px 10px;border-radius:10px;background:#451a03;border:1px solid #b45309;font-weight:800;font-size:13px;text-align:center;margin-bottom:8px}
+.yn-mid{display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap}
+.yn-topcard{text-align:center}.yn-topcard small{display:block;color:#a8a29e;font-size:11px;margin-bottom:3px}
+.yn-pot{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;align-items:center;max-width:430px}
+.yn-mini{width:42px;padding:3px 0;border-radius:8px;border:2px solid;text-align:center;font-size:18px;line-height:1.1;font-weight:900}
+.yn-mini small{display:block;font-size:8px;font-weight:700}
+.yn-fc{position:relative;width:70px;padding:6px 3px 5px;border-radius:12px;border:3px solid;text-align:center;font-weight:900;color:#1c1917;cursor:pointer;touch-action:manipulation;transition:transform .08s}
+.yn-fc .no{position:absolute;top:2px;left:5px;font-size:11px;opacity:.75}.yn-fc .e{font-size:28px;line-height:1.2;display:block}.yn-fc .n{font-size:10px;display:block}
+.yn-fc.big{width:92px;cursor:default}.yn-fc.big .e{font-size:38px}.yn-fc.big .n{font-size:12px}
+.yn-fc.sel{transform:translateY(-9px);box-shadow:0 0 0 3px #fff,0 6px 14px rgba(255,255,255,.35)}
+.yn-fc.ng{opacity:.38;filter:grayscale(.5)}
+.t-r{background:#fecaca;border-color:#ef4444}.t-y{background:#fef08a;border-color:#eab308}.t-g{background:#bbf7d0;border-color:#22c55e}.t-b{background:#bfdbfe;border-color:#3b82f6}.t-d{background:linear-gradient(160deg,#44403c,#0c0a09);border-color:#a855f7;color:#e9d5ff}
+.yn-hand{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;margin:8px 0}
+.yn-dcl button{padding:6px 11px;border-radius:99px;border:2px solid;font-size:12px;font-weight:900;cursor:pointer;color:#1c1917}
+.yn-dcl button.on{box-shadow:0 0 0 3px #fff}
+.yn-log{font-size:12px;color:#a8a29e;line-height:1.6;min-height:48px}.yn-log div:last-child{color:#fef3c7;font-weight:700}
 .yn-res{font-size:13px;line-height:1.9}.yn-res b.p{color:#86efac}.yn-res b.m{color:#fca5a5}
 .yn-rank{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:10px;background:#1c1917;margin:4px 0;font-size:13px}
-.yn-rank .no{font-size:20px;font-weight:900;width:30px;color:#fcd34d}.yn-rank .ate{font-size:16px;word-break:break-all}.yn-rank .sc{margin-left:auto;font-size:18px;font-weight:900}
-@media(max-width:480px){.yn-food{width:66px}.yn-slot{width:72px}}
+.yn-rank .no{font-size:20px;font-weight:900;width:30px;color:#fcd34d}.yn-rank .sc{margin-left:auto;font-size:15px;font-weight:900}
+@media(max-width:480px){.yn-fc{width:60px}.yn-fc .e{font-size:24px}.yn-mini{width:36px}}
 </style>
 <script id="bunshi-yami">
 (function () {
     'use strict';
-    // ===== 闇鍋モード：食材を1枚ずつ鍋に入れ、何枚かごとにみんなで食べる =====
-    const PFX = 'bunshi-yami-', MEALS = 5, HAND = 5;
-    const FOODS = [ // [絵, 名前, 得点, 枚数]
-        ['🦀', 'かに', 5, 2], ['🍤', 'えび', 4, 2], ['🥩', '牛肉', 4, 3], ['🍗', '鶏肉', 3, 3], ['🥚', 'たまご', 3, 3], ['🍡', 'もち', 3, 3],
-        ['🔲', '豆腐', 2, 3], ['🥬', '白菜', 2, 4], ['🍄', 'しいたけ', 2, 3], ['🍜', 'うどん', 2, 2], ['🧅', 'ねぎ', 1, 3], ['🥕', 'にんじん', 1, 3],
-        ['🍢', 'ちくわ', 1, 3], ['⚪', 'こんにゃく', 1, 2], ['🧂', 'かくし味', 1, 3], ['🧊', '氷', 0, 2], ['💧', '水', 0, 2],
-        ['🫘', '納豆', -1, 2], ['🍬', 'あめ', -1, 2], ['🍍', 'パイナップル', -2, 1], ['🍫', 'チョコ', -2, 1], ['🍰', 'ケーキ', -2, 1], ['➰', '輪ゴム', -2, 1],
-        ['🌶️', 'タバスコ', -3, 1], ['🟩', 'わさび', -4, 1], ['🧦', 'くつした', -4, 1], ['🧼', 'せっけん', -5, 1]
-    ];
-    const SPICE = 14; // かくし味：食べた人の次の食事の得点が2倍
-    const SAY = [['yum', '🤤', 'おいしそう'], ['ok', '😐', 'ふつう'], ['bad', '😨', 'ヤバいかも'], ['sec', '🤐', 'ひみつ']];
-    const SAYB = Object.fromEntries(SAY.map(s => [s[0], s]));
+    // ===== 闇鍋モード：UNOのようにカードを出していき、数枚ごとに鍋を混ぜてみんなで食べる =====
+    const PFX = 'bunshi-yami-', HAND = 7;
+    const TASTE = { r: ['🔴', 'からい'], y: ['🟡', 'あまい'], g: ['🟢', 'にがい'], b: ['🔵', 'しょっぱい'] };
+    const TK = ['r', 'y', 'g', 'b'];
+    const FOODS = {
+        r: [['🌶️', 'とうがらし'], ['🍛', 'カレー'], ['🥘', 'マーボー'], ['🧄', 'にんにく'], ['🍲', 'キムチ鍋'], ['🔥', 'ホットソース']],
+        y: [['🍓', 'いちご'], ['🍫', 'チョコ'], ['🍰', 'ようかん'], ['🍯', 'はちみつ'], ['🍬', 'あめ'], ['🍌', 'バナナ']],
+        g: [['🫑', 'ピーマン'], ['🥒', 'ゴーヤ'], ['🌿', 'セロリ'], ['🍵', 'まっちゃ'], ['🥦', 'ブロッコリー'], ['🥗', 'ケール']],
+        b: [['🍙', 'うめぼし'], ['🐟', 'しゃけ'], ['🦑', 'いか'], ['🥓', 'ベーコン'], ['🧀', 'チーズ'], ['🍶', 'しょうゆ']]
+    };
+    const DARKN = 5;
+    // 食べたときの効果（鍋にその味が1枚だけ＝ちょうどいい→いいこと、3枚以上＝濃すぎ→わるいこと）
+    const BUFF = { r: ['⚡', 'ほかほか', '次の番、続けて2枚出せる'], y: ['✨', 'げんき', '手札を1枚すてる'], g: ['💪', 'パワー', '次の番、色や数字が合わなくても出せる'], b: ['🛡', 'バリア', '次に受けるわるい効果を1回ふせぐ'] };
+    const DEBUFF = { r: ['🥵', 'ヒリヒリ', '次の番がスキップ'], y: ['🤢', 'むねやけ', 'カードを2枚ひく'], g: ['😖', 'えり好み', '次の番は数字が同じカードしか出せない'], b: ['🥴', 'カラカラ', '次の番は出せずに1枚ひくだけ'] };
     const CPUN = ['ミケ', 'ポチ', 'タマ', 'ココ', 'モモ'];
-    const sg = (v) => (v > 0 ? '+' + v : String(v));
     const rnd = (n) => Math.floor(Math.random() * n);
     function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
-    const pub = (c) => ({ uid: c.uid, emo: FOODS[c.f][0], name: FOODS[c.f][1], v: FOODS[c.f][2] });
     const nameOf = (n) => cleanName(n) || 'ゲスト';
-    const myName = () => { try { return cleanName(localStorage.getItem('bunshi-online-name') || '') || 'あなた'; } catch (e) { return 'あなた'; } };
+    const myName = () => { try { return cleanName(localStorage.getItem('bunshi-online-name') || '') || ''; } catch (e) { return ''; } };
+    const emptyStatus = () => ({ skip: false, dbl: false, wild: false, lock: false, barrier: false, draw: false, extra: false });
+    const TURNFLAGS = ['wild', 'lock'];
 
-    // --- ホスト側の状態（ひとりプレイもホストとして動かす） ---
-    let G = null, peer = null, role = 'none', code = '', mySeat = 0, V = null, hostConn = null, ov = null, hostSeen = 0, ping = null, timers = [];
-    const UI = { sel: null, say: 'sec', npSolo: 3, name: '', msg: '' };
+    let G = null, peer = null, role = 'none', V = null, hostConn = null, ov = null, hostSeen = 0, ping = null, timers = [];
+    const UI = { sel: null, decl: 'r', npSolo: 3, name: '', msg: '' };
     const later = (fn, ms) => { const t = setTimeout(fn, ms); timers.push(t); return t; };
-    function clearTimers() { timers.forEach(clearTimeout); timers = []; }
+    const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
+    const cardOf = (c) => ({ uid: c.uid, t: c.t, no: c.no, emo: c.emo, name: c.name, dark: !!c.dark });
 
-    function newGame(seats) {
-        const deck = [];
-        FOODS.forEach((f, i) => { for (let k = 0; k < f[3]; k++) deck.push({ uid: deck.length + 1, f: i }); });
-        shuffle(deck);
-        const np = seats.length;
-        G.np = np; G.every = np <= 2 ? 4 : np; G.deck = deck; G.pot = []; G.meal = 1; G.turn = 0; G.phase = 'put'; G.order = []; G.pickIdx = 0; G.last = []; G.log = ['闇鍋のはじまり！ 食材を1枚ずつ、こっそり鍋に入れよう。'];
-        G.seats = seats.map(s => Object.assign(s, { score: 0, hand: [], ate: [], dbl: false }));
-        G.seats.forEach(s => { for (let i = 0; i < HAND; i++) if (G.deck.length) s.hand.push(G.deck.pop()); });
-        G.start = 0;
+    // ---------- ルール ----------
+    function makeDeck() {
+        const d = []; let u = 0;
+        TK.forEach(t => FOODS[t].forEach((f, i) => { for (let k = 0; k < 2; k++) d.push({ uid: ++u, t, no: i + 1, emo: f[0], name: f[1] }); }));
+        for (let i = 0; i < DARKN; i++) d.push({ uid: ++u, t: 'd', no: 0, emo: '❓', name: 'ヤミ食材', dark: true });
+        return shuffle(d);
     }
+    function draw1(s) {
+        if (!G.deck.length && G.disc.length) { G.deck = shuffle(G.disc); G.disc = []; }
+        if (G.deck.length) { s.hand.push(G.deck.pop()); return true; }
+        return false;
+    }
+    function newGame(seats) {
+        G.np = seats.length; G.every = G.np <= 2 ? 4 : G.np; G.deck = makeDeck(); G.disc = []; G.pot = []; G.phase = 'play'; G.last = []; G.winner = -1;
+        G.seats = seats.map(s => Object.assign(s, { hand: [], st: emptyStatus() }));
+        G.seats.forEach(s => { for (let i = 0; i < HAND; i++) draw1(s); });
+        let first; do { first = G.deck.pop(); if (first.dark) { G.deck.unshift(first); } } while (first.dark);
+        G.top = { t: first.t, no: first.no, emo: first.emo, name: first.name, dark: false }; G.disc.push(first);
+        G.turn = 0; G.log = ['闇鍋のはじまり！ 手札を出しきったら勝ち。'];
+        beginTurn();
+    }
+    const canPlay = (seat, c) => {
+        const st = G.seats[seat].st;
+        if (c.dark || st.wild) return true;
+        if (st.lock) return c.no > 0 && c.no === G.top.no;
+        return c.t === G.top.t || (c.no > 0 && c.no === G.top.no);
+    };
     function viewFor(seat) {
-        const over = G.phase === 'over';
+        const over = G.phase === 'over', s = G.seats[seat];
         return {
-            ph: G.phase, np: G.np, you: seat, meal: G.meal, meals: MEALS, every: G.every, turn: G.turn, code: G.code || '', host: seat === 0,
-            players: G.seats.map(s => ({ n: s.name, k: s.kind, sc: s.score, hn: s.hand.length, ate: s.ate.map(a => a.emo), dbl: s.dbl })),
-            hand: seat >= 0 && G.seats[seat] ? G.seats[seat].hand.map(pub) : [],
-            pot: G.pot.map(p => ({ by: p.by, say: p.say, tk: p.taken === undefined ? -1 : p.taken, rev: (G.phase === 'reveal' || over) ? pub(p.card) : null })),
-            order: G.order, pi: G.pickIdx, last: G.last, log: G.log.slice(-6), deckN: G.deck.length,
-            rank: over ? G.seats.map((s, i) => ({ i, n: s.name, sc: s.score, ate: s.ate.map(a => a.emo) })).sort((a, b) => b.sc - a.sc) : null
+            ph: G.phase, np: G.np, you: seat, turn: G.turn, every: G.every, code: G.code || '', host: seat === 0,
+            players: G.seats.map(p => ({ n: p.name, k: p.kind, hn: p.hand.length, st: p.st })),
+            hand: s ? s.hand.map(c => Object.assign(cardOf(c), { ok: G.phase === 'play' && G.turn === seat && canPlay(seat, c) })) : [],
+            top: G.top || null, pot: (G.pot || []).map(p => ({ t: p.card.dark ? 'd' : p.card.t, emo: p.card.dark ? '❓' : p.card.emo, name: p.card.dark ? 'ヤミ' : p.card.name, decl: p.card.dark ? p.decl : null, by: p.by })),
+            last: G.last || [], log: (G.log || []).slice(-6), deckN: G.deck ? G.deck.length : 0, win: G.winner,
+            rank: over ? G.seats.map((p, i) => ({ i, n: p.name, hn: p.hand.length })).sort((a, b) => a.hn - b.hn) : null
         };
     }
     function broadcast() {
         if (!G) return;
         G.seats.forEach((s, i) => { if (s.kind === 'human' && s.conn) { try { if (s.conn.open) s.conn.send({ t: 'view', v: viewFor(i) }); } catch (e) {} } });
-        if (role === 'solo' || role === 'host') { V = viewFor(0); mySeat = 0; draw(); }
+        if (role === 'solo' || role === 'host') { V = viewFor(0); draw(); }
     }
-    function addLog(s) { G.log.push(s); if (G.log.length > 30) G.log.shift(); }
-    function step() { // CPU の手番なら、少し待ってから動く
-        if (!G) return;
-        if (G.phase === 'put' && G.seats[G.turn].kind === 'cpu') later(() => cpuPut(G.turn), 900 + rnd(500));
-        else if (G.phase === 'eat') { const s = G.order[G.pickIdx]; if (G.seats[s] && G.seats[s].kind === 'cpu') later(() => cpuPick(s), 900 + rnd(500)); }
-    }
-    function put(seat, uid, say) {
-        if (!G || G.phase !== 'put' || G.turn !== seat) return;
-        const s = G.seats[seat]; const i = s.hand.findIndex(c => c.uid === uid);
-        if (i < 0) return;
-        const card = s.hand.splice(i, 1)[0];
-        say = SAYB[say] ? say : 'sec';
-        G.pot.push({ card, by: seat, say });
-        if (G.deck.length) s.hand.push(G.deck.pop());
-        addLog(`${s.name}が鍋に何かを入れた（${SAYB[say][1]}${SAYB[say][2]}）`);
-        if (G.pot.length >= G.every) {
-            G.phase = 'eat'; G.pickIdx = 0;
-            const first = (G.meal - 1) % G.np; G.order = [];
-            for (let k = 0; k < G.every; k++) G.order.push((first + k) % G.np);
-            addLog(`🍲 いただきます！ ${G.seats[G.order[0]].name}から順に、食べる食材をえらぼう`);
-        } else G.turn = (G.turn + 1) % G.np;
+    const addLog = (s) => { G.log.push(s); if (G.log.length > 30) G.log.shift(); };
+    function advance() { G.turn = (G.turn + 1) % G.np; beginTurn(); }
+    function beginTurn() {
+        const s = G.seats[G.turn];
+        if (s.st.skip) { s.st.skip = false; addLog(`${s.name}は🥵ヒリヒリでお休み`); return advance(); }
+        if (s.st.draw) { s.st.draw = false; draw1(s); addLog(`${s.name}は🥴カラカラで、出せずに1枚ひいた`); return advance(); }
+        s.st.extra = false;
         broadcast(); step();
     }
-    function pick(seat, idx) {
-        if (!G || G.phase !== 'eat' || G.order[G.pickIdx] !== seat) return;
-        const slot = G.pot[idx]; if (!slot || slot.taken !== undefined) return;
-        slot.taken = seat; G.pickIdx++;
-        addLog(`${G.seats[seat].name}が ${idx + 1}番目の食材を取った`);
-        if (G.pickIdx >= G.every) return resolveMeal();
-        broadcast(); step();
+    function endTurn(seat) { // 自分の番を終える（使いきった効果を消す）
+        const s = G.seats[seat]; TURNFLAGS.forEach(f => { s[f] = undefined; s.st[f] = false; }); s.st.extra = false;
+        advance();
     }
-    function resolveMeal() {
+    function step() {
+        if (!G || G.phase !== 'play') return;
+        if (G.seats[G.turn].kind === 'cpu') later(cpuAct, 900 + rnd(500));
+    }
+    function play(seat, uid, decl) {
+        if (!G || G.phase !== 'play' || G.turn !== seat) return false;
+        const s = G.seats[seat], i = s.hand.findIndex(c => c.uid === uid);
+        if (i < 0 || !canPlay(seat, s.hand[i])) return false;
+        const c = s.hand.splice(i, 1)[0];
+        const d = TK.includes(decl) ? decl : TK[rnd(4)];
+        G.pot.push({ card: c, by: seat, decl: d });
+        G.top = c.dark ? { t: d, no: 0, emo: '❓', name: 'ヤミ食材', dark: true } : { t: c.t, no: c.no, emo: c.emo, name: c.name, dark: false };
+        addLog(`${s.name}が ${c.dark ? '❓ヤミ食材（' + TASTE[d][0] + TASTE[d][1] + 'と宣言）' : c.emo + c.name} を鍋に入れた`);
+        if (!s.hand.length) { G.winner = seat; G.phase = 'over'; addLog(`🏆 ${s.name}が手札を出しきった！`); broadcast(); return true; }
+        if (G.pot.length >= G.every) { TURNFLAGS.forEach(f => { s.st[f] = false; }); s.st.dbl = false; startMeal(seat); return true; }
+        if (s.st.dbl) { s.st.dbl = false; s.st.extra = true; addLog(`⚡ ${s.name}はもう1枚出せる`); broadcast(); step(); return true; }
+        endTurn(seat); return true;
+    }
+    function drawTurn(seat) {
+        if (!G || G.phase !== 'play' || G.turn !== seat) return;
+        const s = G.seats[seat]; if (s.st.extra) return;
+        const ok = draw1(s);
+        addLog(ok ? `${s.name}は出せずに1枚ひいた` : `${s.name}は山札がなくてパス`);
+        endTurn(seat);
+    }
+    function passExtra(seat) {
+        if (!G || G.phase !== 'play' || G.turn !== seat || !G.seats[seat].st.extra) return;
+        endTurn(seat);
+    }
+    // ---------- 鍋を混ぜて、みんなで食べる ----------
+    function startMeal(lastSeat) {
+        G.phase = 'meal';
+        const cards = G.pot.map(p => { const c = p.card; return c.dark ? Object.assign({}, c, { t: TK[rnd(4)], dark2: true }) : c; });
+        const cnt = {}; cards.forEach(c => { cnt[c.t] = (cnt[c.t] || 0) + 1; });
+        shuffle(cards);
         G.last = [];
-        G.order.forEach((seat) => {
-            const slot = G.pot.find((p, i) => p.taken === seat && !p._done && (p._done = true));
-            const s = G.seats[seat], f = FOODS[slot.card.f];
-            let v = f[2], note = '';
-            if (s.dbl) { v *= 2; s.dbl = false; note = '（かくし味で2倍！）'; }
-            if (slot.card.f === SPICE) s.dbl = true;
-            s.score += v; s.ate.push({ emo: f[0], name: f[1], v });
-            G.last.push({ seat, n: s.name, emo: f[0], name: f[1], v, note, by: G.seats[slot.by].name });
+        G.seats.forEach(s => { s.st.extra = false; });
+        cards.forEach((c, k) => {
+            const seat = (lastSeat + 1 + k) % G.np, s = G.seats[seat], n = cnt[c.t];
+            const r = { seat, n: s.name, emo: c.emo, name: c.dark2 ? 'ヤミ食材（正体は' + TASTE[c.t][1] + '）' : c.name, t: c.t, c: n, kind: 'none', text: '' };
+            if (n === 1) { r.kind = 'buff'; r.text = BUFF[c.t][0] + BUFF[c.t][1] + '：' + BUFF[c.t][2]; applyBuff(s, c.t); }
+            else if (n >= 3) {
+                if (s.st.barrier) { s.st.barrier = false; r.kind = 'guard'; r.text = '🛡バリアで、' + DEBUFF[c.t][1] + 'をふせいだ！'; }
+                else { r.kind = 'debuff'; r.text = DEBUFF[c.t][0] + DEBUFF[c.t][1] + '：' + DEBUFF[c.t][2]; applyDebuff(s, c.t); }
+            } else r.text = 'ふつうにおいしい';
+            G.last.push(r);
         });
-        G.phase = 'reveal';
-        addLog(`第${G.meal}回の食事：${G.last.map(l => `${l.n}は${l.emo}${l.name}(${sg(l.v)})`).join('、')}`);
+        G.mealCnt = cnt;
+        addLog(`🍲 いただきます！ 鍋は ${TK.map(t => TASTE[t][0] + (cnt[t] || 0)).join(' ')}`);
+        G.seats.forEach(s => { if (!s.hand.length) { /* 食事で手札が0になった人はいない（捨てるのは1枚残るときだけ） */ } });
         broadcast();
-        later(nextMeal, 5200);
+        later(() => { if (!G || G.phase !== 'meal') return; G.pot.forEach(p => G.disc.push(p.card)); G.pot = []; G.phase = 'play'; G.last = []; G.turn = lastSeat; advance(); }, 6000);
     }
-    function nextMeal() {
-        if (!G || G.phase !== 'reveal') return;
-        if (G.meal >= MEALS) { G.phase = 'over'; addLog('🏁 おしまい！'); broadcast(); return; }
-        G.meal++; G.pot = []; G.order = []; G.pickIdx = 0; G.turn = (G.meal - 1) % G.np; G.phase = 'put';
-        addLog(`第${G.meal}回の鍋。${G.seats[G.turn].name}から入れよう`);
-        broadcast(); step();
+    function applyBuff(s, t) {
+        if (t === 'r') s.st.dbl = true;
+        else if (t === 'y') { if (s.hand.length > 1) { const cnt = {}; s.hand.forEach(c => { cnt[c.t] = (cnt[c.t] || 0) + 1; }); s.hand.sort((a, b) => (cnt[a.t] || 0) - (cnt[b.t] || 0) || (b.dark ? -1 : 0)); const c = s.hand.shift(); G.disc.push(c); } }
+        else if (t === 'g') s.st.wild = true;
+        else if (t === 'b') s.st.barrier = true;
     }
-    // --- CPU ---
-    function cpuPut(seat) {
-        if (!G || G.phase !== 'put' || G.turn !== seat) return;
-        const h = G.seats[seat].hand; if (!h.length) return;
-        const sorted = h.slice().sort((a, b) => FOODS[a.f][2] - FOODS[b.f][2]);
-        const c = Math.random() < 0.6 ? sorted[0] : h[rnd(h.length)];
-        const v = FOODS[c.f][2], r = Math.random(); let say;
-        if (v >= 3) say = r < 0.65 ? 'yum' : r < 0.85 ? 'sec' : 'ok';
-        else if (v <= -2) say = r < 0.45 ? 'yum' : r < 0.7 ? 'sec' : r < 0.85 ? 'ok' : 'bad';
-        else say = r < 0.4 ? 'ok' : r < 0.7 ? 'sec' : r < 0.85 ? 'yum' : 'bad';
-        put(seat, c.uid, say);
+    function applyDebuff(s, t) {
+        if (t === 'r') s.st.skip = true;
+        else if (t === 'y') { draw1(s); draw1(s); }
+        else if (t === 'g') s.st.lock = true;
+        else if (t === 'b') s.st.draw = true;
     }
-    function cpuPick(seat) {
-        if (!G || G.phase !== 'eat' || G.order[G.pickIdx] !== seat) return;
-        const W = { yum: 1.8, ok: 0.8, sec: 0.3, bad: -1.8 };
-        let best = -1, bs = -1e9;
-        G.pot.forEach((p, i) => {
-            if (p.taken !== undefined) return;
-            const sc = (p.by === seat ? FOODS[p.card.f][2] : W[p.say]) + (Math.random() * 3 - 1.5);
-            if (sc > bs) { bs = sc; best = i; }
-        });
-        if (best >= 0) pick(seat, best);
+    // ---------- CPU ----------
+    function cpuAct() {
+        if (!G || G.phase !== 'play') return;
+        const seat = G.turn, s = G.seats[seat]; if (s.kind !== 'cpu') return;
+        const ok = s.hand.filter(c => canPlay(seat, c));
+        if (!ok.length) { if (s.st.extra) return passExtra(seat); return drawTurn(seat); }
+        const cnt = {}; s.hand.forEach(c => { if (!c.dark) cnt[c.t] = (cnt[c.t] || 0) + 1; });
+        const pick = ok.slice().sort((a, b) => (a.dark ? 1 : 0) - (b.dark ? 1 : 0) || (cnt[b.t] || 0) - (cnt[a.t] || 0) || Math.random() - 0.5)[0];
+        const decl = TK.slice().sort((a, b) => (cnt[b] || 0) - (cnt[a] || 0))[0];
+        play(seat, pick.uid, decl);
     }
-    // --- 開始・オンライン ---
-    function fillCpu(seats) {
-        let k = 0;
-        return seats.map(s => s.kind === 'human' ? s : { kind: 'cpu', name: CPUN[k++ % CPUN.length] });
-    }
+    // ---------- 開始・オンライン ----------
+    function fillCpu(seats) { let k = 0; return seats.map(s => s.kind === 'human' ? s : { kind: 'cpu', name: CPUN[k++ % CPUN.length] }); }
     function startSolo() {
-        reset();
-        role = 'solo'; G = { phase: 'put', code: '' };
-        const seats = [{ kind: 'human', name: nameOf(UI.name || myName()) }];
+        reset(); role = 'solo'; G = { phase: 'play', code: '' };
+        const seats = [{ kind: 'human', name: nameOf(UI.name || myName() || 'あなた') }];
         for (let i = 0; i < UI.npSolo; i++) seats.push({ kind: 'cpu', name: CPUN[i] });
-        newGame(seats); UI.sel = null; broadcast(); step();
+        newGame(seats);
     }
-    function genYCode() { let s = ''; for (let i = 0; i < 5; i++) s += CODE_CHARS[rnd(CODE_CHARS.length)]; return s; }
+    const genYCode = () => { let s = ''; for (let i = 0; i < 5; i++) s += CODE_CHARS[rnd(CODE_CHARS.length)]; return s; };
+    const blankSeat = (o) => Object.assign({ hand: [], st: emptyStatus() }, o);
     async function hostRoom() {
         reset();
         let p = null, c = '';
@@ -5265,9 +5293,8 @@ initAuth();
             try { p = await openPeer(PFX + c); } catch (err) { if (err && err.type === 'unavailable-id') continue; throw err; }
         }
         if (!p) throw new Error('部屋を作れませんでした');
-        peer = p; code = c; role = 'host';
-        G = { phase: 'lobby', code: c, np: 4, seats: [{ kind: 'human', name: nameOf(UI.name || myName()) }, { kind: 'empty' }, { kind: 'empty' }, { kind: 'empty' }], log: [], pot: [], deck: [], order: [], last: [] };
-        G.seats.forEach(s => Object.assign(s, { score: 0, hand: [], ate: [], dbl: false }));
+        peer = p; role = 'host';
+        G = { phase: 'lobby', code: c, np: 4, log: [], pot: [], deck: [], disc: [], last: [], winner: -1, top: null, seats: [blankSeat({ kind: 'human', name: nameOf(UI.name || myName() || 'ホスト') }), blankSeat({ kind: 'empty' }), blankSeat({ kind: 'empty' }), blankSeat({ kind: 'empty' })] };
         peer.on('connection', onGuest);
         peer.on('disconnected', () => { try { if (peer) peer.reconnect(); } catch (e) {} });
         ping = setInterval(hostPing, 3000);
@@ -5277,7 +5304,7 @@ initAuth();
         n = Math.max(2, Math.min(6, n));
         const last = G.seats.reduce((m, s, i) => (s.kind === 'human' ? i : m), 0);
         if (n < last + 1) n = last + 1;
-        while (G.seats.length < n) G.seats.push({ kind: 'empty', score: 0, hand: [], ate: [], dbl: false });
+        while (G.seats.length < n) G.seats.push(blankSeat({ kind: 'empty' }));
         G.seats.length = n; G.np = n;
     }
     function onGuest(conn) {
@@ -5287,7 +5314,6 @@ initAuth();
             const i = G.seats.findIndex((s, k) => k > 0 && s.kind === 'empty');
             if (i < 0) return reject('この部屋は満員です');
             Object.assign(G.seats[i], { kind: 'human', name: 'ゲスト', conn, seen: Date.now() });
-            conn.__seat = i;
             conn.on('data', (m) => onGuestData(i, conn, m));
             conn.on('close', () => onGuestGone(i, conn));
             conn.on('error', () => onGuestGone(i, conn));
@@ -5299,19 +5325,19 @@ initAuth();
         const s = G && G.seats[i]; if (!s || s.conn !== conn || !m) return;
         s.seen = Date.now();
         if (m.t === 'hello') { s.name = nameOf(m.name); broadcast(); }
-        else if (m.t === 'put') put(i, m.uid | 0, m.say);
-        else if (m.t === 'pick') pick(i, m.idx | 0);
+        else if (m.t === 'play') play(i, m.uid | 0, m.decl);
+        else if (m.t === 'draw') drawTurn(i);
+        else if (m.t === 'pass') passExtra(i);
     }
     function onGuestGone(i, conn) {
         const s = G && G.seats[i]; if (!s || s.conn !== conn) return;
         s.conn = null;
-        if (G.phase === 'lobby') { G.seats[i] = { kind: 'empty', score: 0, hand: [], ate: [], dbl: false }; }
-        else { s.kind = 'cpu'; s.name = s.name + '(CPU)'; addLog(`${s.name}が抜けたのでCPUが代わります`); }
-        broadcast(); step();
+        if (G.phase === 'lobby') G.seats[i] = blankSeat({ kind: 'empty' });
+        else { s.kind = 'cpu'; s.name = s.name + '(CPU)'; addLog(`${s.name}が抜けたので、CPUが代わります`); }
+        broadcast(); if (G.phase === 'play') step();
     }
     function hostPing() {
-        if (!G) return;
-        const now = Date.now();
+        if (!G) return; const now = Date.now();
         G.seats.forEach((s, i) => {
             if (s.kind === 'human' && s.conn) {
                 try { if (s.conn.open) s.conn.send({ t: 'ping' }); } catch (e) {}
@@ -5321,13 +5347,12 @@ initAuth();
     }
     function startOnline() {
         if (role !== 'host' || !G || G.phase !== 'lobby') return;
-        const seats = fillCpu(G.seats.map(s => ({ kind: s.kind, name: s.name, conn: s.conn, seen: s.seen })));
-        newGame(seats); broadcast(); step();
+        newGame(fillCpu(G.seats.map(s => ({ kind: s.kind, name: s.name, conn: s.conn, seen: s.seen }))));
     }
     function again() {
         if (!G || G.phase !== 'over' || (role !== 'host' && role !== 'solo')) return;
-        const seats = G.seats.map(s => ({ kind: s.kind, name: s.name, conn: s.conn, seen: s.seen }));
-        clearTimers(); newGame(seats); UI.sel = null; broadcast(); step();
+        clearTimers(); UI.sel = null;
+        newGame(G.seats.map(s => ({ kind: s.kind, name: s.name, conn: s.conn, seen: s.seen })));
     }
     async function joinRoom(c) {
         reset();
@@ -5340,11 +5365,9 @@ initAuth();
             p.on('error', (err) => fail(err && err.type === 'peer-unavailable' ? 'その部屋コードの闇鍋が見つかりません。' : describeNetError(err)));
             conn.on('open', () => {
                 if (done) return; done = true; clearTimeout(timer);
-                peer = p; hostConn = conn; role = 'guest'; code = c; hostSeen = Date.now();
-                conn.on('data', onHostData);
-                conn.on('close', () => hostGone());
-                conn.on('error', () => hostGone());
-                try { conn.send({ t: 'hello', name: nameOf(UI.name || myName()) }); } catch (e) {}
+                peer = p; hostConn = conn; role = 'guest'; hostSeen = Date.now();
+                conn.on('data', onHostData); conn.on('close', hostGone); conn.on('error', hostGone);
+                try { conn.send({ t: 'hello', name: nameOf(UI.name || myName() || 'ゲスト') }); } catch (e) {}
                 ping = setInterval(() => { if (role === 'guest' && Date.now() - hostSeen > 15000) hostGone(); }, 3000);
                 resolve();
             });
@@ -5354,7 +5377,6 @@ initAuth();
     function onHostData(m) {
         if (!m) return; hostSeen = Date.now();
         if (m.t === 'ping') { try { hostConn.send({ t: 'pong' }); } catch (e) {} }
-        else if (m.t === 'welcome') mySeat = m.seat | 0;
         else if (m.t === 'view') { V = m.v; draw(); }
         else if (m.t === 'reject') { leave(true); UI.msg = String(m.reason || '入れませんでした'); draw(); }
     }
@@ -5364,63 +5386,62 @@ initAuth();
         if (G && G.seats) G.seats.forEach(s => { if (s.conn) { try { s.conn.close(); } catch (e) {} } });
         if (hostConn) { try { hostConn.close(); } catch (e) {} }
         if (peer) { try { peer.destroy(); } catch (e) {} }
-        G = null; peer = null; hostConn = null; role = 'none'; V = null; code = '';
+        G = null; peer = null; hostConn = null; role = 'none'; V = null;
         if (!silent) draw();
     }
-    // --- 画面 ---
-    function foodHTML(c, cls, attr) { return `<button type="button" class="yn-food ${cls || ''}" ${attr || ''}><span class="e">${c.emo}</span><span class="n">${esc(c.name)}</span><span class="v ${c.v > 0 ? 'p' : c.v < 0 ? 'm' : ''}">${sg(c.v)}点</span></button>`; }
-    const tableHTML = () => FOODS.map(f => `${f[0]}${f[1]}(${sg(f[2])})`).join('　');
+    // ---------- 画面 ----------
+    const stIcons = (st) => [st.dbl ? '⚡' : '', st.wild ? '💪' : '', st.barrier ? '🛡' : '', st.skip ? '🥵' : '', st.lock ? '😖' : '', st.draw ? '🥴' : ''].join('');
+    const fcHTML = (c, cls, attr) => `<button type="button" class="yn-fc ${c.dark ? 't-d' : 't-' + c.t} ${cls || ''}" ${attr || ''}><span class="no">${c.dark ? '' : c.no}</span><span class="e">${c.emo}</span><span class="n">${esc(c.name)}</span></button>`;
     function draw() {
         if (!ov || !ov.classList.contains('is-open')) return;
         const top = (t) => `<div class="yn-top"><b>🍲 闇鍋</b>${t || ''}<span class="sp"></span><button class="yn-btn" data-y="leave">${role === 'none' ? 'とじる' : 'やめる'}</button></div>`;
         if (role === 'none' || !V) {
-            if (role === 'host' && V === null) { ov.innerHTML = '<div class="yn-wrap">' + top() + '<div class="yn-card yn-big"><p>部屋をつくっています…</p></div></div>'; return; }
+            const nm = UI.name || myName();
             ov.innerHTML = `<div class="yn-wrap">${top()}
-            <div class="yn-card yn-big"><h2>🍲 闇鍋モード</h2><p>食材カードを1枚ずつ、こっそり鍋に入れていこう。何枚か入ったら「いただきます！」で、みんなで食べる。</p>
-            <ul class="yn-rules"><li>自分の番に、手札の食材を1枚えらんで鍋に入れます。ほかの人には、何を入れたか見えません。<b>ひとこと</b>（おいしそう／ヤバいかも…）はウソをついてもOK。</li>
-            <li>${MEALS}回、食事をします。鍋に参加人数ぶん（2人のときは4枚）たまると「いただきます！」。順番に、鍋のなかから1枚ずつ食べる食材をえらびます（えらぶまで中身は見えません）。</li>
-            <li>食べたら得点が入ります。おいしい食材は＋、へんな食材は−。🧂かくし味は、食べた人の<b>次の食事が2倍</b>になります。</li>
-            <li>${MEALS}回食べ終わったとき、いちばん点が高い人の勝ち。</li>
-            <li style="font-size:11px">食材：${tableHTML()}</li></ul>
+            <div class="yn-card yn-big"><h2>🍲 闇鍋モード</h2><p>UNOのようにカードを出していって、数枚ごとに鍋をぐちゃぐちゃに混ぜて、みんなで食べる！ 食べたものしだいで、いいことも、わるいことも…。</p>
+            <ul class="yn-rules">
+            <li><b>出し方</b>：前に出されたカードと「同じ味（色）」か「同じ数字」のカードを1枚出します。出せないときは1枚ひいて、番が終わります。🔴からい 🟡あまい 🟢にがい 🔵しょっぱい。❓<b>ヤミ食材</b>はいつでも出せて、次の味を宣言できます（でも鍋に入ると、正体はランダム！）。出すだけでは、何も起こりません。</li>
+            <li><b>いただきます！</b>：鍋に参加人数ぶん（2人のときは4枚）たまると、鍋を全部混ぜて、みんなに1枚ずつ配って食べます。</li>
+            <li><b>食べた効果</b>：鍋にその味が<b>1枚だけ</b>＝ちょうどいい塩梅で<b>バフ</b>。<b>3枚以上</b>＝濃すぎて<b>デバフ</b>。2枚はふつうにおいしいだけ。なので、同じ味ばかり出し続けると、みんながデバフに…！</li>
+            <li>⚡ほかほか（バフ）次の番に続けて2枚 ／ ✨げんき 手札を1枚すてる ／ 💪パワー 次の番はなんでも出せる ／ 🛡バリア わるい効果を1回ふせぐ</li>
+            <li>🥵ヒリヒリ（デバフ）次の番スキップ ／ 🤢むねやけ 2枚ひく ／ 😖えり好み 次の番は数字だけ ／ 🥴カラカラ 次の番は出せず1枚ひく</li>
+            <li><b>勝ち</b>：手札を最初に出しきった人。</li></ul>
             ${UI.msg ? `<div class="yn-msg">${esc(UI.msg)}</div>` : ''}
-            <div class="yn-row"><input id="yn-name" class="yn-in" maxlength="8" placeholder="なまえ（8文字まで）" value="${esc(UI.name || myName() === 'あなた' ? UI.name : myName())}" style="width:170px"></div>
+            <div class="yn-row"><input id="yn-name" class="yn-in" maxlength="8" placeholder="なまえ（8文字まで）" value="${esc(nm)}" style="width:170px"></div>
             <div class="yn-row"><span>CPUの人数</span>${[1, 2, 3, 4, 5].map(n => `<button class="yn-btn ${UI.npSolo === n ? 'go' : ''}" data-y="npsolo" data-n="${n}">${n}</button>`).join('')}<button class="yn-btn go" data-y="solo">ひとりで遊ぶ</button></div>
             <div class="yn-row"><button class="yn-btn go" data-y="host">オンライン：部屋をつくる</button><input id="yn-code" class="yn-in" maxlength="5" placeholder="部屋コード" style="width:120px;text-transform:uppercase"><button class="yn-btn" data-y="join">部屋に入る</button></div></div></div>`;
             return;
         }
-        const v = V, me = v.you, players = v.players;
-        const plHTML = `<div class="yn-pl">${players.map((p, i) => `<div class="yn-p ${v.ph === 'put' && v.turn === i ? 'turn' : ''} ${v.ph === 'eat' && v.order[v.pi] === i ? 'turn' : ''} ${i === me ? 'me' : ''}"><b>${esc(p.n)}${i === me ? '（あなた）' : p.k === 'cpu' ? ' 🤖' : ''}${p.dbl ? ' ✨2倍' : ''}</b><span class="sc">${p.sc}点</span><small>${p.ate.join('')}</small></div>`).join('')}</div>`;
+        const v = V, me = v.you, pl = v.players;
+        const plHTML = `<div class="yn-pl">${pl.map((p, i) => `<div class="yn-p ${v.ph === 'play' && v.turn === i ? 'turn' : ''} ${i === me ? 'me' : ''}"><b>${esc(p.n)}${i === me ? '（あなた）' : p.k === 'cpu' ? ' 🤖' : ''}</b><span class="sc">🃏${p.hn}</span><small>${stIcons(p.st)}</small></div>`).join('')}</div>`;
         if (v.ph === 'lobby') {
             ov.innerHTML = `<div class="yn-wrap">${top()}<div class="yn-card yn-big"><p>部屋コード</p><div class="yn-code">${esc(v.code)}</div><p>このコードを友だちに伝えてください。</p>${role === 'guest' ? '<p>ホストが始めるのを待っています…</p>' : ''}</div>
-            <div class="yn-card"><b>メンバー（${players.filter(p => p.k === 'human').length}人／${v.np}席）</b>${plHTML.replace(/(\d+)点/g, '')}
+            <div class="yn-card"><b>メンバー（${pl.filter(p => p.k === 'human').length}人／${v.np}席）</b>${plHTML.replace(/<span class="sc">[^<]*<\/span>/g, '')}
             ${role === 'host' ? `<div class="yn-row"><span>席の数</span><button class="yn-btn" data-y="np" data-d="-1">−</button><b>${v.np}</b><button class="yn-btn" data-y="np" data-d="1">＋</button><span style="font-size:12px;color:#a8a29e">空席はCPUが入ります</span></div><div class="yn-row"><button class="yn-btn go" data-y="start">はじめる</button></div>` : ''}</div></div>`;
             return;
         }
         if (v.ph === 'over') {
-            ov.innerHTML = `<div class="yn-wrap">${top()}<div class="yn-card yn-big"><h2>🏁 けっか発表</h2>${v.rank.map((r, k) => `<div class="yn-rank"><span class="no">${k + 1}</span><span><b>${esc(r.n)}</b>${r.i === me ? '（あなた）' : ''}<br><span class="ate">${r.ate.join('')}</span></span><span class="sc">${r.sc}点</span></div>`).join('')}
+            ov.innerHTML = `<div class="yn-wrap">${top()}<div class="yn-card yn-big"><h2>🏆 ${esc(pl[v.win].n)}${v.win === me ? '（あなた）' : ''} の勝ち！</h2>${v.rank.map((r, k) => `<div class="yn-rank"><span class="no">${k + 1}</span><span><b>${esc(r.n)}</b>${r.i === me ? '（あなた）' : ''}</span><span class="sc">のこり ${r.hn} 枚</span></div>`).join('')}
             ${role === 'guest' ? '<p>ホストの操作を待っています…</p>' : '<div class="yn-row"><button class="yn-btn go" data-y="again">もう一度</button></div>'}</div></div>`;
             return;
         }
-        const potHTML = v.pot.map((p, i) => {
-            const by = players[p.by] ? esc(players[p.by].n) : '';
-            const mine = v.ph === 'eat' && v.order[v.pi] === me && p.tk < 0;
-            const sayS = SAYB[p.say] ? SAYB[p.say][1] + SAYB[p.say][2] : '';
-            if (p.rev) return `<div class="yn-slot rev"><div class="q">${p.rev.emo}</div><div class="by">${p.rev.name}</div><span class="say">${sg(p.rev.v)}点</span><span class="say">${p.tk >= 0 && players[p.tk] ? esc(players[p.tk].n) + 'が食べた' : ''}</span></div>`;
-            return `<div class="yn-slot ${mine ? 'pick' : ''} ${p.tk >= 0 ? 'taken' : ''}" ${mine ? `data-y="pick" data-i="${i}"` : ''}><div class="q">${p.tk >= 0 ? '🥄' : '❓'}</div><div class="by">${i + 1}. ${by}</div><span class="say">${esc(sayS)}</span>${p.tk >= 0 && players[p.tk] ? `<span class="say">→${esc(players[p.tk].n)}</span>` : ''}</div>`;
-        }).join('') || '<span style="color:#a8a29e;font-size:12px">鍋はまだ空っぽです</span>';
+        const myTurn = v.ph === 'play' && v.turn === me, extra = myTurn && pl[me].st.extra;
         let status = '';
-        if (v.ph === 'put') status = v.turn === me ? '🍲 あなたの番：入れる食材を1枚えらぼう' : `${esc(players[v.turn].n)}が食材をえらんでいます…`;
-        else if (v.ph === 'eat') status = v.order[v.pi] === me ? '🥄 あなたが食べる番：鍋の中からえらぼう（光っている食材）' : `${esc(players[v.order[v.pi]].n)}が食べる食材をえらんでいます…`;
-        else if (v.ph === 'reveal') status = '😋 いただきます！ 結果は…';
-        const res = v.ph === 'reveal' ? `<div class="yn-card yn-res">${v.last.map(l => `${esc(l.n)}は ${l.emo}<b>${esc(l.name)}</b> を食べた！ <b class="${l.v >= 0 ? 'p' : 'm'}">${sg(l.v)}点</b>${esc(l.note)}　<small style="color:#a8a29e">（入れた人：${esc(l.by)}）</small>`).join('<br>')}</div>` : '';
-        const myTurn = v.ph === 'put' && v.turn === me;
-        const hand = v.hand.map(c => foodHTML(c, UI.sel === c.uid ? 'sel' : '', `data-y="card" data-u="${c.uid}"`)).join('');
-        ov.innerHTML = `<div class="yn-wrap">${top(`<span>第${v.meal}/${v.meals}回　鍋 ${v.pot.length}/${v.every}枚</span>`)}
+        if (v.ph === 'meal') status = '🍲 いただきます！ 鍋を混ぜて、みんなで食べます…';
+        else if (myTurn) status = extra ? '⚡ もう1枚出せます（出せなければ「おわり」）' : '🃏 あなたの番：出すカードをえらぼう';
+        else status = `${esc(pl[v.turn].n)}の番です…`;
+        const tp = v.top, tcls = tp.dark ? 't-d' : 't-' + tp.t;
+        const potHTML = v.pot.length ? v.pot.map(p => `<div class="yn-mini ${p.t === 'd' ? 't-d' : 't-' + p.t}" title="${esc(p.name)}">${p.emo}${p.t === 'd' ? `<small>${TASTE[p.decl][0]}</small>` : `<small>${esc(p.name)}</small>`}</div>`).join('') : '<span style="color:#a8a29e;font-size:12px">鍋はまだ空っぽ</span>';
+        const res = v.ph === 'meal' ? `<div class="yn-card yn-res"><div style="font-weight:900;margin-bottom:4px">🍲 鍋の中身　${TK.map(t => TASTE[t][0] + v.pot.filter(p => (p.t === t)).length).join(' ')}（❓は食べるまで正体不明）</div>${v.last.map(l => `${esc(l.n)}は ${l.emo}<b>${esc(l.name)}</b> を食べた… <b class="${l.kind === 'buff' || l.kind === 'guard' ? 'p' : l.kind === 'debuff' ? 'm' : ''}">${esc(l.text)}</b>`).join('<br>')}</div>` : '';
+        const selC = v.hand.find(c => c.uid === UI.sel);
+        const hand = v.hand.map(c => fcHTML(c, `${UI.sel === c.uid ? 'sel' : ''} ${myTurn && !c.ok ? 'ng' : ''}`, `data-y="card" data-u="${c.uid}"`)).join('');
+        const canAny = v.hand.some(c => c.ok);
+        ov.innerHTML = `<div class="yn-wrap">${top(`<span>山札 ${v.deckN}枚　鍋 ${v.pot.length}/${v.every}枚</span>`)}
         <div class="yn-msg">${status}</div>${plHTML}
-        <div class="yn-card" style="margin-top:8px"><div class="yn-pot">${potHTML}</div></div>${res}
-        <div class="yn-card"><div style="font-weight:900;font-size:13px">あなたの手札（ほかの人には見えません）</div><div class="yn-hand">${hand}</div>
-        ${myTurn ? `<div class="yn-row yn-say"><span style="font-size:12px">ひとこと：</span>${SAY.map(s => `<button data-y="say" data-s="${s[0]}" class="${UI.say === s[0] ? 'on' : ''}">${s[1]} ${s[2]}</button>`).join('')}</div>
-        <div class="yn-row"><button class="yn-btn go" data-y="put" ${UI.sel ? '' : 'disabled'}>鍋に入れる</button></div>` : ''}</div>
+        <div class="yn-card" style="margin-top:8px"><div class="yn-mid"><div class="yn-topcard"><small>いまの場（この味か数字を出す）</small>${fcHTML(tp, 'big')}<div style="font-weight:900;margin-top:3px">${TASTE[tp.t][0]} ${TASTE[tp.t][1]}${tp.no ? '・' + tp.no : ''}</div></div><div><small style="color:#a8a29e;display:block;text-align:center;margin-bottom:4px">鍋（出したカード）</small><div class="yn-pot">${potHTML}</div></div></div></div>${res}
+        <div class="yn-card"><div style="font-weight:900;font-size:13px">あなたの手札（${v.hand.length}枚）</div><div class="yn-hand">${hand}</div>
+        ${myTurn ? `${selC && selC.dark ? `<div class="yn-row yn-dcl"><span style="font-size:12px">宣言する味：</span>${TK.map(t => `<button data-y="decl" data-t="${t}" class="t-${t} ${UI.decl === t ? 'on' : ''}">${TASTE[t][0]} ${TASTE[t][1]}</button>`).join('')}</div>` : ''}
+        <div class="yn-row"><button class="yn-btn go" data-y="play" ${selC && selC.ok ? '' : 'disabled'}>出す</button>${extra ? '<button class="yn-btn" data-y="pass">おわり</button>' : `<button class="yn-btn ${canAny ? '' : 'go'}" data-y="draw">${canAny ? '出さずに1枚ひく' : '出せない…1枚ひく'}</button>`}</div>` : ''}</div>
         <div class="yn-card yn-log">${v.log.map(l => `<div>${esc(l)}</div>`).join('')}</div></div>`;
     }
     function open() {
@@ -5430,31 +5451,33 @@ initAuth();
                 const b = ev.target.closest('[data-y]'); if (!b || b.disabled) return;
                 const a = b.getAttribute('data-y');
                 const nm = ov.querySelector('#yn-name'); if (nm) UI.name = cleanName(nm.value);
+                const send = (m) => { try { hostConn.send(m); } catch (e) {} };
                 try {
                     if (a === 'leave') { const wasIn = role !== 'none'; leave(true); UI.msg = ''; if (!wasIn) { ov.classList.remove('is-open'); return; } }
                     else if (a === 'npsolo') UI.npSolo = parseInt(b.getAttribute('data-n'), 10);
                     else if (a === 'solo') startSolo();
-                    else if (a === 'host') { if (UI.name) try { localStorage.setItem('bunshi-online-name', UI.name); } catch (e) {} UI.msg = ''; role = 'host'; V = null; draw(); await hostRoom(); }
+                    else if (a === 'host') { if (UI.name) try { localStorage.setItem('bunshi-online-name', UI.name); } catch (e) {} UI.msg = '部屋をつくっています…'; draw(); await hostRoom(); UI.msg = ''; }
                     else if (a === 'join') {
                         const c = (ov.querySelector('#yn-code').value || '').trim().toUpperCase();
-                        if (c.length !== 5) { UI.msg = '部屋コードは5文字です'; }
+                        if (c.length !== 5) UI.msg = '部屋コードは5文字です';
                         else { UI.msg = '接続しています…'; draw(); await joinRoom(c); UI.msg = ''; }
                     }
                     else if (a === 'np' && role === 'host' && G.phase === 'lobby') { resizeSeats(G.np + parseInt(b.getAttribute('data-d'), 10)); broadcast(); }
                     else if (a === 'start') startOnline();
                     else if (a === 'again') again();
                     else if (a === 'card') { const u = parseInt(b.getAttribute('data-u'), 10); UI.sel = UI.sel === u ? null : u; }
-                    else if (a === 'say') UI.say = b.getAttribute('data-s');
-                    else if (a === 'put' && UI.sel) { const u = UI.sel; UI.sel = null; if (role === 'guest') { try { hostConn.send({ t: 'put', uid: u, say: UI.say }); } catch (e) {} } else put(0, u, UI.say); }
-                    else if (a === 'pick') { const i = parseInt(b.getAttribute('data-i'), 10); if (role === 'guest') { try { hostConn.send({ t: 'pick', idx: i }); } catch (e) {} } else pick(0, i); }
-                } catch (err) { leave(true); UI.msg = (err && err.message) || (typeof describeNetError === 'function' ? describeNetError(err) : '接続できませんでした'); }
+                    else if (a === 'decl') UI.decl = b.getAttribute('data-t');
+                    else if (a === 'play' && UI.sel) { const u = UI.sel; UI.sel = null; if (role === 'guest') send({ t: 'play', uid: u, decl: UI.decl }); else play(0, u, UI.decl); }
+                    else if (a === 'draw') { UI.sel = null; if (role === 'guest') send({ t: 'draw' }); else drawTurn(0); }
+                    else if (a === 'pass') { UI.sel = null; if (role === 'guest') send({ t: 'pass' }); else passExtra(0); }
+                } catch (err) { leave(true); UI.msg = (err && err.message) || describeNetError(err); }
                 draw();
             });
         }
         ov.classList.add('is-open'); draw();
     }
     document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-yami="open"]'); if (b) open(); });
-    window.__yami = { get G() { return G; }, get V() { return V; }, get role() { return role; }, open, UI };
+    window.__yami = { get G() { return G; }, get V() { return V; }, get role() { return role; }, open, UI, cpuAct };
 })();
 </script>
 
