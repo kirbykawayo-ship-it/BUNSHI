@@ -5072,45 +5072,52 @@ initAuth();
 </script>
 
 <style id="bunshi-yami-style">
-.yn-ov{position:fixed;inset:0;z-index:310;display:none;overflow:auto;background:radial-gradient(circle at 50% 0%,#3b1d0a,#0c0a09 72%);color:#fef3c7;font-family:inherit}
+.yn-ov{position:fixed;inset:0;z-index:310;display:none;overflow:auto;background:radial-gradient(circle at 50% -10%,rgba(34,211,238,.14),rgba(0,0,0,0) 520px),linear-gradient(#0a1628 0%,#07111f 100%);color:#fff;font-family:inherit}
 .yn-ov.is-open{display:block}
 .yn-wrap{max-width:860px;margin:0 auto;padding:12px 14px 40px}
 .yn-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
-.yn-top b{font-size:15px;color:#fcd34d}.yn-top .sp{flex:1}
-.yn-btn{padding:9px 14px;border-radius:10px;border:1px solid #78350f;background:#292524;color:#fef3c7;font-weight:800;font-size:13px;cursor:pointer;touch-action:manipulation}
-.yn-btn:hover{background:#44403c}.yn-btn:disabled{opacity:.4;cursor:not-allowed}
-.yn-btn.go{background:#c2410c;border-color:#fb923c;color:#fff}.yn-btn.go:hover{background:#ea580c}
-.yn-card{background:rgba(28,25,23,.85);border:1px solid #57534e;border-radius:14px;padding:12px;margin-bottom:10px}
-.yn-big{text-align:center;padding:22px 10px}.yn-big h2{font-size:26px;font-weight:900;margin:0 0 6px}
-.yn-big p{font-size:13px;line-height:1.7;color:#d6d3d1;margin:4px 0}
-.yn-rules{text-align:left;max-width:600px;margin:10px auto;font-size:12.5px;line-height:1.75;color:#d6d3d1}.yn-rules li{margin:3px 0}
+.yn-top b{font-size:17px;font-weight:900;letter-spacing:.06em;color:#facc15}.yn-top .sp{flex:1}.yn-top span{font-size:12.5px;font-weight:700;color:#a5f3fc}
+.yn-btn{padding:9px 15px;border-radius:14px;border:1px solid rgba(34,211,238,.4);background:rgba(8,145,178,.2);color:#e0f2fe;font-weight:800;font-size:13px;cursor:pointer;touch-action:manipulation;transition:filter .12s,transform .08s}
+.yn-btn:hover{filter:brightness(1.25)}.yn-btn:active{transform:scale(.97)}.yn-btn:disabled{opacity:.4;cursor:not-allowed;filter:none}
+.yn-btn.go{background:linear-gradient(#15803d,#166534);border-color:rgba(134,239,172,.45);color:#fff;box-shadow:0 8px 22px rgba(0,0,0,.28)}
+.yn-card{background:rgba(15,30,52,.78);border:1px solid rgba(148,163,184,.22);border-radius:20px;padding:14px;margin-bottom:10px}
+.yn-card>b:first-child{color:#67e8f9}
+.yn-big{text-align:center;padding:22px 12px}
+.yn-big h2{font-size:30px;font-weight:900;margin:0 0 6px;color:#facc15;letter-spacing:.04em}
+.yn-big h2:before{content:"ELEMENT CARD GAME  ·  YAMINABE";display:block;font-size:10.5px;font-weight:800;letter-spacing:.28em;color:#22d3ee;margin-bottom:4px}
+.yn-big p{font-size:13px;line-height:1.7;color:#cbd5e1;margin:4px 0}
+.yn-rules{text-align:left;max-width:600px;margin:10px auto;font-size:12.5px;line-height:1.75;color:#cbd5e1;list-style:none;padding:0}
+.yn-rules li{margin:5px 0;padding-left:10px;border-left:3px solid rgba(34,211,238,.45)}
 .yn-row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center;margin:8px 0}
-.yn-in{padding:9px 12px;border-radius:10px;border:1px solid #78350f;background:#1c1917;color:#fef3c7;font-size:15px;font-weight:700;min-width:0}
-.yn-code{font-size:30px;font-weight:900;letter-spacing:.2em;color:#fcd34d}
+.yn-in{padding:9px 12px;border-radius:12px;border:1px solid rgba(34,211,238,.35);background:rgba(7,17,31,.9);color:#fff;font-size:15px;font-weight:700;min-width:0}
+.yn-in:focus{outline:none;border-color:#22d3ee;box-shadow:0 0 0 3px rgba(34,211,238,.2)}
+.yn-code{font-size:32px;font-weight:900;letter-spacing:.22em;color:#facc15}
 .yn-pl{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:6px}
-.yn-p{padding:7px 8px;border-radius:10px;background:#1c1917;border:1px solid #44403c;font-size:12px;line-height:1.5}
-.yn-p.turn{border-color:#fbbf24;box-shadow:0 0 0 2px rgba(251,191,36,.4)}.yn-p.me{background:#292524}
-.yn-p b{font-size:13px;display:block}.yn-p .sc{font-size:17px;font-weight:900;color:#fcd34d}.yn-p small{color:#a8a29e;display:block;min-height:15px}
-.yn-msg{padding:8px 10px;border-radius:10px;background:#451a03;border:1px solid #b45309;font-weight:800;font-size:13px;text-align:center;margin-bottom:8px}
-.yn-mid{display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap}
-.yn-topcard{text-align:center}.yn-topcard small{display:block;color:#a8a29e;font-size:11px;margin-bottom:3px}
+.yn-p{padding:8px 10px;border-radius:14px;background:rgba(15,30,52,.8);border:1px solid rgba(148,163,184,.25);font-size:12px;line-height:1.5}
+.yn-p.turn{border-color:#22d3ee;box-shadow:0 0 0 2px rgba(34,211,238,.35),0 0 18px rgba(34,211,238,.25)}.yn-p.me{background:rgba(8,145,178,.18)}
+.yn-p b{font-size:13px;display:block}.yn-p .sc{font-size:17px;font-weight:900;color:#facc15}.yn-p small{color:#94a3b8;display:block;min-height:15px}
+.yn-msg{padding:9px 12px;border-radius:99px;background:rgba(34,211,238,.1);border:1px solid rgba(34,211,238,.4);color:#e0f2fe;font-weight:800;font-size:13px;text-align:center;margin-bottom:8px}
+.yn-mid{display:flex;gap:16px;align-items:center;justify-content:center;flex-wrap:wrap}
+.yn-topcard{text-align:center}.yn-topcard small{display:block;color:#67e8f9;font-size:11px;font-weight:700;margin-bottom:4px}
 .yn-pot{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;align-items:center;max-width:430px}
-.yn-mini{width:42px;padding:3px 0;border-radius:8px;border:2px solid;text-align:center;font-size:18px;line-height:1.1;font-weight:900}
+.yn-mini{width:42px;padding:3px 0;border-radius:9px;border:2px solid;text-align:center;font-size:18px;line-height:1.1;font-weight:900;color:#0f172a}
 .yn-mini small{display:block;font-size:8px;font-weight:700}
-.yn-fc{position:relative;width:70px;padding:6px 3px 5px;border-radius:12px;border:3px solid;text-align:center;font-weight:900;color:#1c1917;cursor:pointer;touch-action:manipulation;transition:transform .08s}
-.yn-fc .no{position:absolute;top:2px;left:5px;font-size:11px;opacity:.75}.yn-fc .e{font-size:28px;line-height:1.2;display:block}.yn-fc .n{font-size:10px;display:block}
-.yn-fc.big{width:92px;cursor:default}.yn-fc.big .e{font-size:38px}.yn-fc.big .n{font-size:12px}
-.yn-fc.sel{transform:translateY(-9px);box-shadow:0 0 0 3px #fff,0 6px 14px rgba(255,255,255,.35)}
-.yn-fc.ng{opacity:.38;filter:grayscale(.5)}
-.t-r{background:#fecaca;border-color:#ef4444}.t-y{background:#fef08a;border-color:#eab308}.t-g{background:#bbf7d0;border-color:#22c55e}.t-b{background:#bfdbfe;border-color:#3b82f6}.t-d{background:linear-gradient(160deg,#44403c,#0c0a09);border-color:#a855f7;color:#e9d5ff}
-.yn-hand{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;margin:8px 0}
-.yn-dcl button{padding:6px 11px;border-radius:99px;border:2px solid;font-size:12px;font-weight:900;cursor:pointer;color:#1c1917}
-.yn-dcl button.on{box-shadow:0 0 0 3px #fff}
-.yn-log{font-size:12px;color:#a8a29e;line-height:1.6;min-height:48px}.yn-log div:last-child{color:#fef3c7;font-weight:700}
+.yn-fc{position:relative;width:70px;padding:16px 3px 4px;border-radius:12px;border:2px solid #fff;text-align:center;font-weight:900;color:#0f172a;cursor:pointer;touch-action:manipulation;transition:transform .08s,box-shadow .12s;box-shadow:0 4px 10px rgba(0,0,0,.35);background-clip:padding-box}
+.yn-fc .no{position:absolute;top:2px;left:6px;font-size:11px;font-weight:800;color:#334155}.yn-fc .e{font-size:28px;line-height:1.15;display:block}.yn-fc .n{font-size:10px;display:block;margin-top:3px;padding:1px 0;border-radius:6px;background:rgba(15,23,42,.1)}
+.yn-fc.big{width:96px;cursor:default;padding-top:20px}.yn-fc.big .e{font-size:40px}.yn-fc.big .n{font-size:12px}.yn-fc.big .no{font-size:13px;top:3px;left:8px}
+.yn-fc.sel{transform:translateY(-10px);box-shadow:0 0 0 3px #22d3ee,0 10px 22px rgba(34,211,238,.4)}
+.yn-fc.ng{opacity:.4;filter:grayscale(.55)}
+.t-r{background:linear-gradient(#fff 0%,#fff 22%,#fecaca 100%);border-color:#ef4444}.t-y{background:linear-gradient(#fff 0%,#fff 22%,#fef08a 100%);border-color:#eab308}.t-g{background:linear-gradient(#fff 0%,#fff 22%,#bbf7d0 100%);border-color:#22c55e}.t-b{background:linear-gradient(#fff 0%,#fff 22%,#bfdbfe 100%);border-color:#3b82f6}
+.yn-mini.t-r{background:#fecaca}.yn-mini.t-y{background:#fef08a}.yn-mini.t-g{background:#bbf7d0}.yn-mini.t-b{background:#bfdbfe}
+.t-d{background:linear-gradient(160deg,#312e81,#0f172a);border-color:#a855f7;color:#e9d5ff}.yn-fc.t-d .n{background:rgba(255,255,255,.14)}
+.yn-hand{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:10px 0;padding:10px 6px;border-radius:18px;border:2px solid rgba(96,165,250,.55);background:rgba(30,58,138,.18);box-shadow:inset 0 0 22px rgba(59,130,246,.14)}
+.yn-dcl button{padding:6px 12px;border-radius:99px;border:2px solid;font-size:12px;font-weight:900;cursor:pointer;color:#0f172a}
+.yn-dcl button.on{box-shadow:0 0 0 3px #22d3ee}
+.yn-log{font-size:12px;color:#94a3b8;line-height:1.6;min-height:48px}.yn-log div:last-child{color:#e0f2fe;font-weight:700}
 .yn-res{font-size:13px;line-height:1.9}.yn-res b.p{color:#86efac}.yn-res b.m{color:#fca5a5}
-.yn-rank{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:10px;background:#1c1917;margin:4px 0;font-size:13px}
-.yn-rank .no{font-size:20px;font-weight:900;width:30px;color:#fcd34d}.yn-rank .sc{margin-left:auto;font-size:15px;font-weight:900}
-@media(max-width:480px){.yn-fc{width:60px}.yn-fc .e{font-size:24px}.yn-mini{width:36px}}
+.yn-rank{display:flex;gap:8px;align-items:center;padding:7px 12px;border-radius:14px;background:rgba(7,17,31,.7);border:1px solid rgba(148,163,184,.2);margin:5px 0;font-size:13px}
+.yn-rank .no{font-size:20px;font-weight:900;width:30px;color:#facc15}.yn-rank .sc{margin-left:auto;font-size:15px;font-weight:900}
+@media(max-width:480px){.yn-fc{width:60px;padding-top:15px}.yn-fc .e{font-size:24px}.yn-mini{width:36px}.yn-fc.big{width:88px}}
 </style>
 <script id="bunshi-yami">
 (function () {
@@ -5417,7 +5424,7 @@ initAuth();
         if (v.ph === 'lobby') {
             ov.innerHTML = `<div class="yn-wrap">${top()}<div class="yn-card yn-big"><p>部屋コード</p><div class="yn-code">${esc(v.code)}</div><p>このコードを友だちに伝えてください。</p>${role === 'guest' ? '<p>ホストが始めるのを待っています…</p>' : ''}</div>
             <div class="yn-card"><b>メンバー（${pl.filter(p => p.k === 'human').length}人／${v.np}席）</b>${plHTML.replace(/<span class="sc">[^<]*<\/span>/g, '')}
-            ${role === 'host' ? `<div class="yn-row"><span>席の数</span><button class="yn-btn" data-y="np" data-d="-1">−</button><b>${v.np}</b><button class="yn-btn" data-y="np" data-d="1">＋</button><span style="font-size:12px;color:#a8a29e">空席はCPUが入ります</span></div><div class="yn-row"><button class="yn-btn go" data-y="start">はじめる</button></div>` : ''}</div></div>`;
+            ${role === 'host' ? `<div class="yn-row"><span>席の数</span><button class="yn-btn" data-y="np" data-d="-1">−</button><b>${v.np}</b><button class="yn-btn" data-y="np" data-d="1">＋</button><span style="font-size:12px;color:#94a3b8">空席はCPUが入ります</span></div><div class="yn-row"><button class="yn-btn go" data-y="start">はじめる</button></div>` : ''}</div></div>`;
             return;
         }
         if (v.ph === 'over') {
@@ -5431,14 +5438,14 @@ initAuth();
         else if (myTurn) status = extra ? '⚡ もう1枚出せます（出せなければ「おわり」）' : '🃏 あなたの番：出すカードをえらぼう';
         else status = `${esc(pl[v.turn].n)}の番です…`;
         const tp = v.top, tcls = tp.dark ? 't-d' : 't-' + tp.t;
-        const potHTML = v.pot.length ? v.pot.map(p => `<div class="yn-mini ${p.t === 'd' ? 't-d' : 't-' + p.t}" title="${esc(p.name)}">${p.emo}${p.t === 'd' ? `<small>${TASTE[p.decl][0]}</small>` : `<small>${esc(p.name)}</small>`}</div>`).join('') : '<span style="color:#a8a29e;font-size:12px">鍋はまだ空っぽ</span>';
+        const potHTML = v.pot.length ? v.pot.map(p => `<div class="yn-mini ${p.t === 'd' ? 't-d' : 't-' + p.t}" title="${esc(p.name)}">${p.emo}${p.t === 'd' ? `<small>${TASTE[p.decl][0]}</small>` : `<small>${esc(p.name)}</small>`}</div>`).join('') : '<span style="color:#94a3b8;font-size:12px">鍋はまだ空っぽ</span>';
         const res = v.ph === 'meal' ? `<div class="yn-card yn-res"><div style="font-weight:900;margin-bottom:4px">🍲 鍋の中身　${TK.map(t => TASTE[t][0] + v.pot.filter(p => (p.t === t)).length).join(' ')}（❓は食べるまで正体不明）</div>${v.last.map(l => `${esc(l.n)}は ${l.emo}<b>${esc(l.name)}</b> を食べた… <b class="${l.kind === 'buff' || l.kind === 'guard' ? 'p' : l.kind === 'debuff' ? 'm' : ''}">${esc(l.text)}</b>`).join('<br>')}</div>` : '';
         const selC = v.hand.find(c => c.uid === UI.sel);
         const hand = v.hand.map(c => fcHTML(c, `${UI.sel === c.uid ? 'sel' : ''} ${myTurn && !c.ok ? 'ng' : ''}`, `data-y="card" data-u="${c.uid}"`)).join('');
         const canAny = v.hand.some(c => c.ok);
         ov.innerHTML = `<div class="yn-wrap">${top(`<span>山札 ${v.deckN}枚　鍋 ${v.pot.length}/${v.every}枚</span>`)}
         <div class="yn-msg">${status}</div>${plHTML}
-        <div class="yn-card" style="margin-top:8px"><div class="yn-mid"><div class="yn-topcard"><small>いまの場（この味か数字を出す）</small>${fcHTML(tp, 'big')}<div style="font-weight:900;margin-top:3px">${TASTE[tp.t][0]} ${TASTE[tp.t][1]}${tp.no ? '・' + tp.no : ''}</div></div><div><small style="color:#a8a29e;display:block;text-align:center;margin-bottom:4px">鍋（出したカード）</small><div class="yn-pot">${potHTML}</div></div></div></div>${res}
+        <div class="yn-card" style="margin-top:8px"><div class="yn-mid"><div class="yn-topcard"><small>いまの場（この味か数字を出す）</small>${fcHTML(tp, 'big')}<div style="font-weight:900;margin-top:3px">${TASTE[tp.t][0]} ${TASTE[tp.t][1]}${tp.no ? '・' + tp.no : ''}</div></div><div><small style="color:#94a3b8;display:block;text-align:center;margin-bottom:4px">鍋（出したカード）</small><div class="yn-pot">${potHTML}</div></div></div></div>${res}
         <div class="yn-card"><div style="font-weight:900;font-size:13px">あなたの手札（${v.hand.length}枚）</div><div class="yn-hand">${hand}</div>
         ${myTurn ? `${selC && selC.dark ? `<div class="yn-row yn-dcl"><span style="font-size:12px">宣言する味：</span>${TK.map(t => `<button data-y="decl" data-t="${t}" class="t-${t} ${UI.decl === t ? 'on' : ''}">${TASTE[t][0]} ${TASTE[t][1]}</button>`).join('')}</div>` : ''}
         <div class="yn-row"><button class="yn-btn go" data-y="play" ${selC && selC.ok ? '' : 'disabled'}>出す</button>${extra ? '<button class="yn-btn" data-y="pass">おわり</button>' : `<button class="yn-btn ${canAny ? '' : 'go'}" data-y="draw">${canAny ? '出さずに1枚ひく' : '出せない…1枚ひく'}</button>`}</div>` : ''}</div>
