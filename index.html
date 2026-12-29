@@ -6065,6 +6065,8 @@ initAuth();
     function draw() {
         if (!ov || !ov.classList.contains('is-open')) return;
         if (V && role !== 'none') pumpFx(V);
+        UI.lastRects = {}; try { ov.querySelectorAll('.df-hand [data-f="card"]').forEach(e => { UI.lastRects[e.getAttribute('data-u')] = e.getBoundingClientRect(); }); } catch (er) {}
+        if (role === 'none' || !V || V.ph === 'lobby' || V.ph === 'over') UI.lastHtml = '';
         const top = (t) => `<div class="yn-top"><b>🧪 元素大富豪</b>${t || ''}<span class="sp"></span><button class="yn-btn" data-f="leave">${role === 'none' ? 'とじる' : 'やめる'}</button></div>`;
         if (role === 'none' || !V) {
             const nm = UI.name || myName();
@@ -6104,7 +6106,7 @@ initAuth();
         if (others.length === 1) T = others; else if (others.length === 2) { L = [others[0]]; R = [others[1]]; } else { L = [others[0]]; R = [others[others.length - 1]]; T = others.slice(1, -1); }
         const tagOf = (p) => (p.out ? `<span class="yn-tag p">${p.place}位</span>` : p.passed ? '<span class="yn-tag n">PASS</span>' : '');
         const cpuArea = (i, kind) => { const p = pl[i], n = p.out ? 0 : p.hn;
-            return `<div class="cpu-area flex flex-col w-full ${kind === 'top' ? 'max-w-[860px]' : ''} p-3 rounded-2xl transition-all duration-300 glass-panel ${v.ph === 'play' && v.turn === i && !p.out ? 'yn-turn' : ''}">
+            return `<div data-seat="${i}" class="cpu-area flex flex-col w-full ${kind === 'top' ? 'max-w-[860px]' : ''} p-3 rounded-2xl transition-all duration-300 glass-panel ${v.ph === 'play' && v.turn === i && !p.out ? 'yn-turn' : ''}">
               <div class="text-white/90 font-bold text-xs md:text-sm mb-1.5 flex items-center justify-between gap-2 w-full px-1"><span class="flex items-center gap-1.5 whitespace-nowrap">${esc(p.n)}${p.k === 'cpu' ? '<span class="yn-cpu-tag"> (CPU)</span>' : ''}</span><span class="flex items-center gap-1.5 whitespace-nowrap">${tagOf(p)}<span class="text-slate-300 text-[11px]">${n}枚</span></span></div>
               ${kind === 'top' ? `<div class="cpu-top-card-grid df-topgrid" style="--top-count:${n};--top-half:${Math.ceil(n / 2)};--top-third:${Math.ceil(n / 3)}">${back.repeat(Math.min(n, 14))}</div>` : `<div class="cpu-side-card-grid df-sidegrid">${back.repeat(Math.min(n, 12))}</div>`}</div>`; };
         let status;
@@ -6113,7 +6115,7 @@ initAuth();
         else if (myTurn) status = v.field ? '現在の番: あなた（出すかパス）' : '現在の番: あなた（好きなカードから）';
         else status = `現在の番: ${esc(pl[v.turn].n)}`;
         const strip = pl.map((p, i) => `<div class="rounded-xl px-3 py-2 border ${v.ph === 'play' && v.turn === i && !p.out ? 'border-blue-400 bg-blue-500/12 text-blue-200 turn-glow' : 'border-white/10 bg-white/5 text-gray-300'}"><div class="text-[11px] uppercase tracking-wider opacity-70">${i === me ? 'あなた' : esc(p.n)}</div><div class="font-black text-base text-white">${p.pts}<small class="text-[10px] opacity-60">点</small></div></div>`).join('');
-        const fieldInner = v.field ? `<div class="df-field">${v.field.cards.map(c => cardEl(c, 'df-fc')).join('')}</div><div class="yn-cap">${esc(pl[v.field.by].n)}：${label(v.field)}</div>` : '<div class="text-slate-500 font-bold text-xs md:text-sm">場は空です。好きなカードから出せます</div>';
+        const fieldInner = v.field ? `<div class="df-field">${v.field.cards.map(c => cardEl(c, 'df-fc', `data-fu="${c.uid}"`)).join('')}</div><div class="yn-cap">${esc(pl[v.field.by].n)}：${label(v.field)}</div>` : '<div class="text-slate-500 font-bold text-xs md:text-sm">場は空です。好きなカードから出せます</div>';
         const hint = !myTurn ? (pl[me].out ? 'あがりました！ 結果を待ちましょう' : '相手の番です') : sp ? `${label(sp)}を出します` : selC.length ? 'その組み合わせは出せません' : (v.field ? `場と同じ形（${label(v.field)}）で、より${v.rev ? '弱い' : '強い'}元素を` : '出したいカードを選ぼう');
         const hand = v.hand.map(c => `<div class="transition-transform duration-300">${cardEl(c, `hover:-translate-y-2 cursor-pointer ${UI.sel.includes(c.uid) ? 'yn-sel' : ''}`, `data-f="card" data-u="${c.uid}" role="button"`)}</div>`).join('');
         const cw = window.innerWidth <= 560 ? 46 - 8 : 64 + 8, avail = Math.max(240, window.innerWidth - 44), nh = v.hand.length;
@@ -6121,7 +6123,7 @@ initAuth();
         const roundEnd = v.ph === 'roundEnd' ? `<div class="yn-meal"><div class="yn-meal-box"><div class="yn-meal-h">🏁 第${v.round}ラウンド結果</div>
           ${v.places.map((i, k) => `<div class="yn-meal-row"><span class="yn-meal-n">${k + 1}位</span><span class="yn-meal-f">${esc(pl[i].n)}${i === me ? '（あなた）' : ''}</span><span class="yn-tag p">+${v.np - (k + 1)}点</span><span class="yn-meal-t">合計 ${pl[i].pts} 点</span></div>`).join('')}
           <div class="yn-meal-note" style="text-align:center;margin-top:6px">${v.round >= v.rounds ? 'まもなく最終結果です' : 'まもなく次のラウンド（カード交換あり）'}</div></div></div>` : '';
-        ov.innerHTML = `<div class="game-shell yn-shell" style="--cpu-unified: 45px;">
+        const html = `<div class="game-shell yn-shell" style="--cpu-unified: 45px;">
           <header class="bg-slate-950/85 text-white px-3 md:px-5 py-3 border-b border-white/10 shadow-lg backdrop-blur-xl" style="position:relative;z-index:120">
             <div class="flex flex-col lg:flex-row lg:justify-between lg:items-center gap-3">
               <div class="flex flex-wrap items-center gap-2 md:gap-3"><span class="text-white tracking-[0.12em] font-black text-lg">BUNSHI</span><span class="text-xs md:text-sm opacity-80 bg-white/10 px-2 py-1 rounded-full">🧪 大富豪</span><span class="text-xs md:text-sm opacity-80 bg-white/10 px-2 py-1 rounded-full">R ${v.round}/${v.rounds}</span><button type="button" class="yn-quit" data-f="leave">${role === 'none' ? 'とじる' : 'やめる'}</button></div>
@@ -6147,6 +6149,39 @@ initAuth();
             <div class="player-hand-row df-hand ${myTurn ? 'player-turn-active bg-blue-500/18 ring-2 ring-blue-400 turn-glow' : ''}" style="--ov:${ov2}px">${hand}</div>
             <div class="yn-logline">${esc(v.log[v.log.length - 1] || '')}</div>
           </div></div>${roundEnd}</div>`;
+        if (html === UI.lastHtml) return; // 同じ画面なら描き直さない（動きを止めないため）
+        UI.lastHtml = html; ov.innerHTML = html;
+        try { animate(v); } catch (er) {}
+    }
+    // ---------- なめらかな動き（手札→場へ飛ぶ／選択で持ち上がる／配られる） ----------
+    function animate(v) {
+        const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; if (reduce) return;
+        const key = v.gid + ':' + v.round;
+        if (UI.dealKey !== key) { // 新しいラウンド：手札が配られる
+            UI.dealKey = key; UI.fsig = ''; UI.prevSel = [];
+            ov.querySelectorAll('.df-hand [data-f="card"]').forEach((e, i) => e.animate([{ transform: 'translateY(34px) scale(.85)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 320, delay: Math.min(i * 22, 420), easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }));
+        }
+        const sig = v.field ? v.field.cards.map(c => c.uid).join(',') : '';
+        if (sig && sig !== UI.fsig) { // 新しく出されたカードが、出した人の位置から場へ飛ぶ
+            const els = ov.querySelectorAll('.df-field [data-fu]');
+            let src = null;
+            const area = ov.querySelector(`[data-seat="${v.field.by}"]`); if (area && v.field.by !== v.you) { const r = area.getBoundingClientRect(); src = { x: r.left + r.width / 2, y: r.top + r.height / 2, s: .55, back: true }; }
+            els.forEach((e, i) => {
+                const to = e.getBoundingClientRect(), old = UI.lastRects && UI.lastRects[e.getAttribute('data-fu')];
+                let fx0, fy0, sc = 1, rot = 0;
+                if (old) { fx0 = old.left + old.width / 2; fy0 = old.top + old.height / 2; }
+                else if (src) { fx0 = src.x; fy0 = src.y; sc = src.s; rot = (i - els.length / 2) * 6; }
+                else { fx0 = to.left + to.width / 2; fy0 = to.top + to.height + 80; }
+                const dx = fx0 - (to.left + to.width / 2), dy = fy0 - (to.top + to.height / 2);
+                e.animate([{ transform: `translate(${dx}px,${dy}px) scale(${sc}) rotate(${rot}deg)`, opacity: .85 }, { transform: 'none', opacity: 1 }], { duration: 360, delay: i * 40, easing: 'cubic-bezier(.2,.85,.25,1)', fill: 'backwards' });
+            });
+        }
+        UI.fsig = sig;
+        // 選択の持ち上がり／戻り
+        const now = UI.sel.slice(), prev = UI.prevSel || [];
+        now.filter(u => !prev.includes(u)).forEach(u => { const e = ov.querySelector(`.df-hand [data-u="${u}"]`); if (e) e.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-10px)' }], { duration: 140, easing: 'ease-out' }); });
+        prev.filter(u => !now.includes(u)).forEach(u => { const e = ov.querySelector(`.df-hand [data-u="${u}"]`); if (e) e.animate([{ transform: 'translateY(-10px)' }, { transform: 'translateY(0)' }], { duration: 140, easing: 'ease-out' }); });
+        UI.prevSel = now;
     }
     function open() {
         if (!ov) {
