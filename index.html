@@ -5728,6 +5728,11 @@ initAuth();
 </script>
 
 <style id="bunshi-daifugo-style">
+.df-field{position:relative;z-index:1}.df-ghost .df-field{z-index:0}
+.df-cfg{margin:10px auto;max-width:640px;text-align:left}.df-flags{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px;margin:8px 0}
+.df-flag{display:flex;flex-direction:column;gap:2px;text-align:left;padding:8px 10px;border-radius:12px;border:1px solid rgba(148,163,184,.3);background:rgba(15,30,52,.7);color:#94a3b8;font-size:12.5px;font-weight:800;cursor:pointer}
+.df-flag b{font-size:10px;letter-spacing:.1em;margin-right:4px}.df-flag small{font-size:10.5px;font-weight:500;opacity:.75;line-height:1.35}
+.df-flag.on{color:#bbf7d0;border-color:#4ade80;background:rgba(22,101,52,.35)}.df-flag:disabled{cursor:default}
 .df-c{transition:transform .14s ease-out,box-shadow .14s;isolation:isolate}.df-hand>div,.df-field>*{position:relative}
 .df-s0{background:linear-gradient(#fff 0,#fff 22%,#cffafe 100%);color:#155e75;border-color:#22d3ee}
 .df-s1{background:linear-gradient(#fff 0,#fff 22%,#bbf7d0 100%);color:#14532d;border-color:#4ade80}
@@ -5753,13 +5758,20 @@ initAuth();
 <script id="bunshi-daifugo">
 (function () {
     'use strict';
-    const PFX = 'bunshi-dfg-', ROUNDS = 3;
+    const PFX = 'bunshi-dfg-';
+    const CFGKEY = 'bunshi-dfg-cfg';
+    const CFG_DEF = { rounds: 3, eight: true, rev: true, lock: true, seq: true, joker: true, exch: true, jback: false };
+    const CFG_FLAGS = [['eight', '💨 8切り', '8（酸素O）を出すと場が流れる'], ['rev', '🔥 革命', '同じ元素4枚（階段は5枚以上）で強さが逆転'], ['lock', '🔒 しばり', '同じ状態が2回続くとその状態しか出せない'], ['seq', '🪜 階段', '同じ状態で連続した3枚以上'], ['joker', '🧪 ジョーカー', 'デッキに2枚入る（何にでも化ける）'], ['exch', '🃏 カード交換', '次のラウンドの初めに大富豪⇔大貧民で2枚交換'], ['jback', '↩️ Jバック（11バック）', 'J（Na）を出すと、場が流れるまで強さが逆になる']];
+    const cfgFix = (c) => { c = c || {}; const o = {}; Object.keys(CFG_DEF).forEach(k => { o[k] = typeof CFG_DEF[k] === 'boolean' ? (typeof c[k] === 'boolean' ? c[k] : CFG_DEF[k]) : CFG_DEF[k]; }); const r = parseInt(c.rounds, 10); o.rounds = r >= 1 && r <= 10 ? r : CFG_DEF.rounds; return o; };
+    const cfgLoad = () => { try { return cfgFix(JSON.parse(localStorage.getItem(CFGKEY) || '{}')); } catch (e) { return cfgFix({}); } };
+    const cfgSave = (c) => { try { localStorage.setItem(CFGKEY, JSON.stringify(c)); } catch (e) {} };
+    let CFG = cfgFix({});
     // 強さの順は大富豪と同じ：3 4 5 6 7 8 9 10 J Q K 1(A) 2（2が最強）。元素は数字＝原子番号で割り当てる
     const EL13 = ['H', 'He', 'Li', 'Be', 'B', 'C', 'N', 'O', 'F', 'Ne', 'Na', 'Mg', 'Al'];
     const ATN = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 1, 2];
     const LBL = ['3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A', '2'];
     const EL = ATN.map(n => EL13[n - 1]);       // EL[r-1] = そのカード(強さr)の元素記号
-    const EIGHT = 6;                              // 「8」(酸素O)の強さ番号（3から数えて6番目）
+    const EIGHT = 6, JACK = 9;                              // 「8」(酸素O)の強さ番号（3から数えて6番目）
     const SUITS = [['☁️', '気体'], ['💧', '液体'], ['🧊', '固体'], ['⚡', 'プラズマ']];
     const CPUN = ['ミケ', 'ポチ', 'タマ', 'ココ', 'モモ'];
     const rnd = (n) => Math.floor(Math.random() * n);
@@ -5767,7 +5779,7 @@ initAuth();
     const nameOf = (n) => cleanName(n) || 'ゲスト';
     const myName = () => { try { return cleanName(localStorage.getItem('bunshi-online-name') || '') || ''; } catch (e) { return ''; } };
     let G = null, peer = null, role = 'none', V = null, hostConn = null, ov = null, hostSeen = 0, ping = null, timers = [];
-    const UI = { sel: [], npSolo: 3, name: '', msg: '', gid: null, fxSeen: 0 };
+    const UI = { cfg: cfgLoad(), sel: [], npSolo: 3, name: '', msg: '', gid: null, fxSeen: 0 };
     const later = (fn, ms) => { const t = setTimeout(fn, ms); timers.push(t); return t; };
     const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
 
@@ -5778,10 +5790,10 @@ initAuth();
     function classify(cards) {
         const n = cards.length; if (!n || n > 13) return null;
         const rest = cards.filter(c => !c.j);
-        if (!rest.length) return n <= 2 ? { type: 'set', n, r: 14, sig: null, eight: false, rev: false } : null;
+        if (!rest.length) return n <= 2 ? { type: 'set', n, r: 14, sig: null, eight: false, rev: false, jb: false } : null;
         const r0 = rest[0].r;
-        if (rest.every(c => c.r === r0) && n <= 4) return { type: 'set', n, r: r0, sig: sigOf(rest), eight: r0 === EIGHT, rev: n >= 4 };
-        if (n >= 3 && rest.every(c => c.s === rest[0].s)) {
+        if (rest.every(c => c.r === r0) && n <= 4) return { type: 'set', n, r: r0, sig: sigOf(rest), eight: CFG.eight && r0 === EIGHT, rev: CFG.rev && n >= 4, jb: CFG.jback && r0 === JACK };
+        if (CFG.seq && n >= 3 && rest.every(c => c.s === rest[0].s)) {
             const rs = rest.map(c => c.r).sort((a, b) => a - b);
             for (let i = 1; i < rs.length; i++) if (rs[i] === rs[i - 1]) return null;
             const lo0 = rs[0], hi0 = rs[rs.length - 1];
@@ -5789,12 +5801,12 @@ initAuth();
             let lo = lo0, hi = lo0 + n - 1;
             if (hi > 13) { hi = 13; lo = hi - n + 1; }
             if (lo < 1 || lo > lo0 || hi < hi0) return null;
-            return { type: 'seq', n, r: hi, lo, hi, sig: rest[0].s, eight: lo <= EIGHT && EIGHT <= hi, rev: n >= 5 };
+            return { type: 'seq', n, r: hi, lo, hi, sig: rest[0].s, eight: CFG.eight && lo <= EIGHT && EIGHT <= hi, rev: CFG.rev && n >= 5, jb: CFG.jback && lo <= JACK && JACK <= hi };
         }
         return null;
     }
     const canBeat = (field, p, rev) => !field || (p.type === field.type && p.n === field.n && STR(p.r, rev) > STR(field.r, rev));
-    const lockOk = (lock, cards) => lock === null || lock === undefined || cards.every(c => c.j || c.s === lock);
+    const lockOk = (lock, cards) => !CFG.lock || lock === null || lock === undefined || cards.every(c => c.j || c.s === lock);
     function legal(field, rev, lock, cards) { const p = classify(cards); return p && lockOk(lock, cards) && canBeat(field, p, rev) ? p : null; }
     const cardSort = (a, b) => (b.j ? 1 : 0) - (a.j ? 1 : 0) || a.r - b.r || a.s - b.s;
     const label = (p) => (p.type === 'seq' ? `階段${p.n}` : ['', 'シングル', 'ペア', '3枚', '4枚'][p.n] || p.n + '枚');
@@ -5802,7 +5814,7 @@ initAuth();
     function makeDeck() {
         const d = []; let u = 0;
         for (let s = 0; s < 4; s++) for (let r = 1; r <= 13; r++) d.push({ uid: ++u, r, s, j: false });
-        d.push({ uid: ++u, r: 0, s: -1, j: true }); d.push({ uid: ++u, r: 0, s: -1, j: true });
+        if (CFG.joker) { d.push({ uid: ++u, r: 0, s: -1, j: true }); d.push({ uid: ++u, r: 0, s: -1, j: true }); }
         return shuffle(d);
     }
     // CPU用: 手札から出せる組を列挙
@@ -5817,7 +5829,7 @@ initAuth();
         });
         js.forEach(j => out.push([j]));
         if (js.length === 2) out.push(js.slice());
-        for (let s = 0; s < 4; s++) {
+        for (let s = 0; CFG.seq && s < 4; s++) {
             const have = {}; hand.filter(c => c.s === s && !c.j).forEach(c => { have[c.r] = c; });
             for (let lo = 1; lo <= 11; lo++) for (let hi = lo + 2; hi <= 13; hi++) {
                 let ok = true; const cs = [];
@@ -5831,19 +5843,21 @@ initAuth();
     // ---------- ゲーム進行（ホスト） ----------
     const blankSeat = (o) => Object.assign({ hand: [], out: false, place: 0, pts: 0 }, o);
     function fx(seat, text, sub, kind) { G.fx.push({ id: ++G.fxId, seat, text, sub: sub || '', kind: kind || 'n' }); if (G.fx.length > 30) G.fx.shift(); }
+    const erev = () => !!G.rev !== !!G.back;
     const addLog = (s) => { G.log.push(s); if (G.log.length > 30) G.log.shift(); };
     const active = () => G.seats.map((s, i) => i).filter(i => !G.seats[i].out);
     function nextActive(from) { for (let k = 1; k <= G.np; k++) { const i = (from + k) % G.np; if (!G.seats[i].out) return i; } return from; }
     function newGame(seats) {
+        G.cfg = cfgFix(G.cfg || UI.cfg); CFG = G.cfg;
         G.np = seats.length; G.seats = seats.map(s => blankSeat(s)); G.round = 0; G.gid = Math.random().toString(36).slice(2, 8);
         G.fx = []; G.fxId = 0; G.log = ['元素大富豪のはじまり！ 手札を先に出しきろう。']; G.phase = 'play';
         startRound(null);
     }
     function startRound(prev) {
-        G.round++; G.phase = 'play'; G.field = null; G.rev = false; G.lock = null; G.lastBy = -1; G.places = []; G.passed = G.seats.map(() => false);
+        G.round++; G.phase = 'play'; G.field = null; G.rev = false; G.back = false; G.lock = null; G.lastBy = -1; G.places = []; G.passed = G.seats.map(() => false);
         G.seats.forEach(s => { s.hand = []; s.out = false; s.place = 0; });
         shuffle(makeDeck()).forEach((c, k) => G.seats[k % G.np].hand.push(c));
-        if (prev && prev.length > 1) exchange(prev);
+        if (prev && prev.length > 1 && CFG.exch) exchange(prev);
         G.seats.forEach(s => s.hand.sort(cardSort));
         G.turn = prev ? prev[prev.length - 1] : rnd(G.np);
         addLog(`— 第${G.round}ラウンド —　${G.seats[G.turn].name}から`);
@@ -5862,9 +5876,9 @@ initAuth();
     function viewFor(seat) {
         const over = G.phase === 'over', s = G.seats[seat];
         return {
-            ph: G.phase, np: G.np, you: seat, turn: G.turn, code: G.code || '', host: seat === 0, gid: G.gid, round: G.round, rounds: ROUNDS,
+            ph: G.phase, np: G.np, you: seat, turn: G.turn, code: G.code || '', host: seat === 0, gid: G.gid, round: G.round, rounds: G.cfg ? G.cfg.rounds : CFG.rounds,
             players: G.seats.map((p, i) => ({ n: p.name, k: p.kind, hn: p.hand.length, out: p.out, place: p.place, pts: p.pts, passed: !!(G.passed && G.passed[i]) })),
-            hand: s ? s.hand.slice().sort(cardSort) : [], field: G.field || null, rev: !!G.rev, lock: G.lock === undefined ? null : G.lock,
+            hand: s ? s.hand.slice().sort(cardSort) : [], field: G.field || null, rev: erev(), kk: !!G.rev, back: !!G.back, cfg: G.cfg, lock: G.lock === undefined ? null : G.lock,
             fx: (G.fx || []).slice(-10), log: (G.log || []).slice(-6),
             places: G.places || [], rank: over ? G.seats.map((p, i) => ({ i, n: p.name, pts: p.pts })).sort((a, b) => b.pts - a.pts) : null
         };
@@ -5876,20 +5890,21 @@ initAuth();
     }
     function step() { if (!G || G.phase !== 'play') return; if (G.seats[G.turn].kind === 'cpu') later(cpuAct, 800 + rnd(500)); }
     function clearField(lead) {
-        G.field = null; G.lock = null; G.lastBy = -1; G.passed = G.seats.map(() => false);
+        G.field = null; G.lock = null; G.back = false; G.lastBy = -1; G.passed = G.seats.map(() => false);
         G.turn = G.seats[lead].out ? nextActive(lead) : lead; broadcast(); step();
     }
     function play(seat, uids) {
         if (!G || G.phase !== 'play' || G.turn !== seat || !Array.isArray(uids)) return false;
         const s = G.seats[seat], cards = uids.map(u => s.hand.find(c => c.uid === u));
         if (!cards.length || cards.some(x => !x) || new Set(uids).size !== uids.length) return false;
-        const p = legal(G.field, G.rev, G.lock, cards); if (!p) return false;
+        const p = legal(G.field, erev(), G.lock, cards); if (!p) return false;
         s.hand = s.hand.filter(c => !cards.includes(c));
-        if (G.field && G.lock === null && p.sig !== null && G.field.sig === p.sig) { G.lock = p.sig; fx(-1, '🔒 しばり！', SUITS[p.sig][1] + 'だけ出せる', 'n'); addLog('🔒 しばり！'); }
+        if (CFG.lock && G.field && G.lock === null && p.sig !== null && G.field.sig === p.sig) { G.lock = p.sig; fx(-1, '🔒 しばり！', SUITS[p.sig][1] + 'だけ出せる', 'n'); addLog('🔒 しばり！'); }
         G.field = { type: p.type, n: p.n, r: p.r, sig: p.sig, lo: p.lo || 0, hi: p.hi || 0, cards: cards.slice().sort(cardSort), by: seat };
         G.lastBy = seat; G.passed = G.seats.map(() => false);
         addLog(`${s.name}が ${label(p)} を出した（${cards.slice().sort(cardSort).map(c => c.j ? '🧪' : EL[c.r - 1]).join(' ')}）`);
-        if (p.rev) { G.rev = !G.rev; fx(-1, '🔥 革命！', G.rev ? '強さが逆になった' : '強さがもとにもどった', 'm'); addLog('🔥 革命！'); }
+        if (p.rev) { G.rev = !G.rev; fx(-1, '🔥 革命！', erev() ? '強さが逆になった' : '強さがもとにもどった', 'm'); addLog('🔥 革命！'); }
+        if (p.jb && !p.eight) { G.back = !G.back; fx(-1, '↩️ Jバック！', erev() ? '場が流れるまで強さが逆' : '強さがもとにもどった', 'm'); addLog('↩️ Jバック！'); }
         if (!s.hand.length) {
             s.out = true; G.places.push(seat); s.place = G.places.length;
             fx(seat, s.place === 1 ? '🎉 1位であがり！' : `🎉 ${s.place}位であがり！`, '', 'p'); addLog(`🎉 ${s.name}があがり（${s.place}位）`);
@@ -5916,17 +5931,17 @@ initAuth();
         G.phase = 'roundEnd'; G.field = null; addLog('— ラウンド終了 —'); broadcast();
         later(() => {
             if (!G || G.phase !== 'roundEnd') return;
-            if (G.round >= ROUNDS) { G.phase = 'over'; broadcast(); } else startRound(G.places.slice());
+            if (G.round >= G.cfg.rounds) { G.phase = 'over'; broadcast(); } else startRound(G.places.slice());
         }, 6500);
     }
     // ---------- CPU ----------
     function cpuAct() {
         if (!G || G.phase !== 'play') return;
         const seat = G.turn, s = G.seats[seat]; if (s.kind !== 'cpu') return;
-        const opts = candidates(s.hand).map(cs => ({ cs, p: legal(G.field, G.rev, G.lock, cs) })).filter(o => o.p);
+        const opts = candidates(s.hand).map(cs => ({ cs, p: legal(G.field, erev(), G.lock, cs) })).filter(o => o.p);
         if (!opts.length) { if (G.field) return pass(seat); return play(seat, [s.hand[0].uid]); }
-        const strong = (o) => o.cs.some(c => c.j) || STR(o.p.r, G.rev) >= 12;
-        const score = (o) => STR(o.p.r, G.rev) - 0.9 * o.p.n - (o.p.rev ? (s.hand.length <= 6 ? 3 : -4) : 0) + (o.p.eight ? (s.hand.length - o.cs.length <= 2 ? -3 : 1.5) : 0) + (o.cs.some(c => c.j) ? 5 : 0);
+        const strong = (o) => o.cs.some(c => c.j) || STR(o.p.r, erev()) >= 12;
+        const score = (o) => STR(o.p.r, erev()) - 0.9 * o.p.n - (o.p.rev ? (s.hand.length <= 6 ? 3 : -4) : 0) + (o.p.eight ? (s.hand.length - o.cs.length <= 2 ? -3 : 1.5) : 0) + (o.cs.some(c => c.j) ? 5 : 0);
         opts.sort((a, b) => score(a) - score(b));
         let pick = opts[0];
         if (G.field && strong(pick) && s.hand.length > 5 && Math.random() < 0.55) return pass(seat);
@@ -5938,7 +5953,7 @@ initAuth();
     // ---------- 開始・オンライン ----------
     function fillCpu(seats) { let k = 0; return seats.map(s => s.kind === 'human' ? s : { kind: 'cpu', name: CPUN[k++ % CPUN.length] }); }
     function startSolo() {
-        reset(); role = 'solo'; G = { phase: 'play', code: '' };
+        reset(); role = 'solo'; G = { phase: 'play', code: '', cfg: cfgFix(UI.cfg) };
         const seats = [{ kind: 'human', name: nameOf(UI.name || myName() || 'あなた') }];
         for (let i = 0; i < UI.npSolo; i++) seats.push({ kind: 'cpu', name: CPUN[i] });
         newGame(seats);
@@ -5953,7 +5968,7 @@ initAuth();
         }
         if (!p) throw new Error('部屋を作れませんでした');
         peer = p; role = 'host';
-        G = { phase: 'lobby', code: c, np: 4, log: [], fx: [], fxId: 0, seats: [blankSeat({ kind: 'human', name: nameOf(UI.name || myName() || 'ホスト') }), blankSeat({ kind: 'empty' }), blankSeat({ kind: 'empty' }), blankSeat({ kind: 'empty' })] };
+        G = { phase: 'lobby', code: c, np: 4, cfg: cfgFix(UI.cfg), log: [], fx: [], fxId: 0, seats: [blankSeat({ kind: 'human', name: nameOf(UI.name || myName() || 'ホスト') }), blankSeat({ kind: 'empty' }), blankSeat({ kind: 'empty' }), blankSeat({ kind: 'empty' })] };
         peer.on('connection', onGuest);
         peer.on('disconnected', () => { try { if (peer) peer.reconnect(); } catch (e) {} });
         ping = setInterval(hostPing, 3000);
@@ -6005,7 +6020,7 @@ initAuth();
     }
     function startOnline() {
         if (role !== 'host' || !G || G.phase !== 'lobby') return;
-        const keep = G.code; newGame(fillCpu(G.seats.map(s => ({ kind: s.kind, name: s.name, conn: s.conn, seen: s.seen })))); G.code = keep;
+        const keep = G.code; G.cfg = cfgFix(G.cfg); newGame(fillCpu(G.seats.map(s => ({ kind: s.kind, name: s.name, conn: s.conn, seen: s.seen })))); G.code = keep;
     }
     function again() {
         if (!G || G.phase !== 'over' || (role !== 'host' && role !== 'solo')) return;
@@ -6049,6 +6064,10 @@ initAuth();
     }
 
     // ---------- 画面 ----------
+    const cfgPanel = (c, editable) => `<div class="yn-card df-cfg"><b>⚙️ ルール設定${editable ? '' : '（ホストが決めます）'}</b>
+        <div class="yn-row"><span>ラウンド数</span>${editable ? '<button class="yn-btn" data-f="rounds" data-d="-1">−</button>' : ''}<b>${c.rounds}</b>${editable ? '<button class="yn-btn" data-f="rounds" data-d="1">＋</button>' : ''}<small style="opacity:.6">（1〜10）</small></div>
+        <div class="df-flags">${CFG_FLAGS.map(f => `<button class="df-flag ${c[f[0]] ? 'on' : ''}" ${editable ? `data-f="flag" data-k2="${f[0]}"` : 'disabled'} title="${esc(f[2])}"><b>${c[f[0]] ? 'ON' : 'OFF'}</b> ${f[1]}<small>${esc(f[2])}</small></button>`).join('')}</div>
+        ${editable ? '<div class="yn-row"><button class="yn-btn" data-f="cfgreset">初期設定にもどす</button></div>' : ''}</div>`;
     const cardEl = (c, cls, attr) => {
         if (c.j) return `<div ${attr || ''} class="df-c df-j relative flex flex-col items-center justify-center rounded-lg border-2 shadow-md font-bold select-none shrink-0 overflow-hidden w-16 h-24 ${cls || ''}"><span class="yn-no">★</span><span class="z-10 font-black text-4xl mb-3">🧪</span><span class="absolute bottom-1 w-11/12 text-center font-black tracking-widest text-[9px] py-[2px] bg-black/15 rounded-sm leading-none">JOKER</span></div>`;
         return `<div ${attr || ''} class="df-c df-s${c.s} relative flex flex-col items-center justify-center rounded-lg border-2 shadow-md font-bold select-none shrink-0 overflow-hidden w-16 h-24 ${cls || ''}"><span class="yn-no">${LBL[c.r - 1]}</span><span class="yn-tt">${SUITS[c.s][0]}</span><span class="z-10 font-black text-4xl mb-3">${EL[c.r - 1]}</span><span class="absolute bottom-1 w-11/12 text-center font-black tracking-widest text-[9px] py-[2px] bg-black/15 rounded-sm leading-none">${c.r === EIGHT ? '8切り' : SUITS[c.s][1]}</span></div>`;
@@ -6069,22 +6088,26 @@ initAuth();
     }
     function draw() {
         if (!ov || !ov.classList.contains('is-open')) return;
+        if (V && V.cfg) CFG = V.cfg;
         if (V && role !== 'none') pumpFx(V);
+        UI.oldF = null; try { const of = ov.querySelector('#field-area > .df-field'); if (of) UI.oldF = { node: of.cloneNode(true), rect: of.getBoundingClientRect() }; } catch (er) {}
         UI.lastRects = {}; try { ov.querySelectorAll('.df-hand [data-f="card"]').forEach(e => { UI.lastRects[e.getAttribute('data-u')] = e.getBoundingClientRect(); }); } catch (er) {}
         if (role === 'none' || !V || V.ph === 'lobby' || V.ph === 'over') UI.lastHtml = '';
         const top = (t) => `<div class="yn-top"><b>🧪 元素大富豪</b>${t || ''}<span class="sp"></span><button class="yn-btn" data-f="leave">${role === 'none' ? 'とじる' : 'やめる'}</button></div>`;
         if (role === 'none' || !V) {
             const nm = UI.name || myName();
             ov.innerHTML = `<div class="yn-wrap">${top()}
-            <div class="yn-card yn-big"><h2>🧪 元素大富豪</h2><p>元素カードで遊ぶ大富豪。原子番号が大きいほど強い！ 手札を先に出しきった人が勝ちで、全${ROUNDS}ラウンドの合計点で競います。</p>
+            <div class="yn-card yn-big"><h2>🧪 元素大富豪</h2><p>元素カードで遊ぶ大富豪。原子番号が大きいほど強い！ 手札を先に出しきった人が勝ちで、全${UI.cfg.rounds}ラウンドの合計点で競います。</p>
             <ul class="yn-rules">
             <li><b>出し方</b>：場に出ているカードと同じ枚数・同じ形で、より強いカードを出します。出せない（出したくない）ときはパス。全員がパスすると場が流れて、最後に出した人からまた始められます。</li>
             <li><b>強さ</b>：<b>3 4 5 6 7 8 9 10 J Q K 1 2</b> の順に強くなります（2が最強）。カードの数字は、元素の原子番号と同じです（8＝O、J＝11＝Na、1＝H、2＝He）。🧪ジョーカーは何にでも化けられ、1枚だけなら最強です。</li>
             <li><b>形</b>：同じ元素を<b>ペア・3枚・4枚</b>。同じ状態（☁️気体 💧液体 🧊固体 ⚡プラズマ）で、強さが連続したカードを3枚以上並べる<b>階段</b>（例：6-7-8）。</li>
             <li><b>🔥革命</b>：同じ元素4枚（階段なら5枚以上）を出すと、強さが逆になります。もう一度出すと元に戻ります。</li>
-            <li><b>💨8切り</b>：<b>8（元素はO・酸素）</b>を含む組を出すと、場が燃えつきて流れ、出した人がもう一度先に出せます。</li>
+            <li><b>💨8切り</b>（設定でON/OFF）：<b>8（元素はO・酸素）</b>を含む組を出すと、場が燃えつきて流れ、出した人がもう一度先に出せます。</li>
             <li><b>🔒しばり</b>：同じ状態のカードが2回続けて出ると、場が流れるまでその状態しか出せません。</li>
+            <li><b>↩️Jバック</b>（初期はOFF）：<b>J（Na）</b>を含む組を出すと、場が流れるまで強さが逆になります。</li>
             <li><b>点数・交換</b>：あがった順に点が入ります。次のラウンドは、いちばん遅かった人（大貧民）から始まり、強い2枚が大富豪の弱い2枚と交換されます。</li></ul>
+            ${cfgPanel(UI.cfg, true)}
             ${UI.msg ? `<div class="yn-msg">${esc(UI.msg)}</div>` : ''}
             <div class="yn-row"><input id="yn-name" class="yn-in" maxlength="8" placeholder="なまえ（8文字まで）" value="${esc(nm)}" style="width:170px"></div>
             <div class="yn-row"><span>CPUの人数</span>${[1, 2, 3, 4, 5].map(n => `<button class="yn-btn ${UI.npSolo === n ? 'go' : ''}" data-f="npsolo" data-n="${n}">${n}</button>`).join('')}<button class="yn-btn go" data-f="solo">ひとりで遊ぶ</button></div>
@@ -6095,6 +6118,7 @@ initAuth();
         if (v.ph === 'lobby') {
             ov.innerHTML = `<div class="yn-wrap">${top()}<div class="yn-card yn-big"><p>部屋コード</p><div class="yn-code">${esc(v.code)}</div><p>このコードを友だちに伝えてください。</p>${role === 'guest' ? '<p>ホストが始めるのを待っています…</p>' : ''}</div>
             <div class="yn-card"><b>メンバー（${pl.filter(p => p.k === 'human').length}人／${v.np}席）</b><div class="yn-pl">${pl.map((p, i) => `<div class="yn-p ${i === me ? 'me' : ''}"><b>${esc(p.n)}${i === me ? '（あなた）' : ''}</b><small>${p.k === 'empty' ? '空席（CPUが入ります）' : ''}</small></div>`).join('')}</div>
+            ${cfgPanel(v.cfg || CFG, role === 'host')}
             ${role === 'host' ? `<div class="yn-row"><span>席の数</span><button class="yn-btn" data-f="np" data-d="-1">−</button><b>${v.np}</b><button class="yn-btn" data-f="np" data-d="1">＋</button></div><div class="yn-row"><button class="yn-btn go" data-f="start">はじめる</button></div>` : ''}</div></div>`;
             return;
         }
@@ -6141,7 +6165,7 @@ initAuth();
             <div class="cpu-right-zone">${R.map(i => cpuArea(i, 'side')).join('')}</div>
             <div class="center-zone"><div class="center-play-row">
               <div class="df-info"><div class="mb-1 text-[10px] font-black tracking-[0.18em]" style="color:#60a5fa">STATE</div>
-                <div class="df-badge ${v.rev ? 'on-m' : ''}">🔥 ${v.rev ? '革命中' : '通常'}</div><div class="df-badge ${v.lock !== null ? 'on-n' : ''}">🔒 ${v.lock !== null ? 'しばり ' + SUITS[v.lock][0] : 'なし'}</div></div>
+                <div class="df-badge ${v.rev ? 'on-m' : ''}">🔥 ${v.rev ? (v.kk && v.back ? '逆転(革命+J)' : v.back ? 'Jバック中' : '革命中') : '通常'}</div><div class="df-badge ${v.lock !== null ? 'on-n' : ''}">🔒 ${v.lock !== null ? 'しばり ' + SUITS[v.lock][0] : 'なし'}</div></div>
               <div class="overflow-hidden bg-slate-950/65 rounded-3xl border border-cyan-300/20 flex flex-col items-center justify-center p-4 relative backdrop-blur-xl shadow-[inset_0_0_24px_rgba(0,0,0,0.45),0_12px_40px_rgba(0,0,0,0.25)] z-10" id="field-area"><span class="absolute top-3 left-4 text-[10px] font-black tracking-widest text-cyan-200/55">FIELD</span>${fieldInner}</div>
             </div><div class="field-status-lane relative z-10 flex items-center justify-center"></div></div>
           </div>
@@ -6171,6 +6195,15 @@ initAuth();
         const sig = v.field ? v.field.cards.map(c => c.uid).join(',') : '';
         if (sig && sig !== UI.fsig) { // 新しく出されたカードが、出した人の位置から場へ飛ぶ
             const els = ov.querySelectorAll('.df-field [data-fu]');
+            if (UI.fsig && UI.oldF) { // 飛んでいる間は前の場のカードを残し、着地したら消す
+                try {
+                    const area = ov.querySelector('#field-area'), ar = area.getBoundingClientRect(), g = document.createElement('div');
+                    g.className = 'df-ghost'; g.style.cssText = `position:absolute;left:${UI.oldF.rect.left - ar.left}px;top:${UI.oldF.rect.top - ar.top}px;width:${UI.oldF.rect.width}px;z-index:0;pointer-events:none`;
+                    UI.oldF.node.querySelectorAll('[data-fu],[data-k]').forEach(e => { e.removeAttribute('data-fu'); e.removeAttribute('data-k'); });
+                    g.appendChild(UI.oldF.node); area.appendChild(g);
+                    setTimeout(() => { try { g.remove(); } catch (er) {} }, 360 + els.length * 40 + 40);
+                } catch (er) {}
+            }
             let src = null;
             const area = ov.querySelector(`[data-seat="${v.field.by}"]`); if (area && v.field.by !== v.you) { const r = area.getBoundingClientRect(); src = { x: r.left + r.width / 2, y: r.top + r.height / 2, s: .55, back: true }; }
             els.forEach((e, i) => {
@@ -6205,7 +6238,7 @@ initAuth();
             else fin.push(a.ownerDocument.importNode(bn, true));
         });
         const keep = new Set(fin);
-        ac.forEach(n => { if (!keep.has(n)) a.removeChild(n); });
+        ac.forEach(n => { if (!keep.has(n) && !(n.classList && n.classList.contains('df-ghost'))) a.removeChild(n); });
         fin.forEach((n, i) => { if (a.childNodes[i] !== n) a.insertBefore(n, a.childNodes[i] || null); });
     }
     function open() {
@@ -6218,6 +6251,9 @@ initAuth();
                 const send = (m) => { try { hostConn.send(m); } catch (e) {} };
                 try {
                     if (a === 'leave') { const wasIn = role !== 'none'; leave(true); UI.msg = ''; if (!wasIn) { ov.classList.remove('is-open'); return; } }
+                    else if (a === 'rounds') { const d = parseInt(b.getAttribute('data-d'), 10); if (role === 'host' && G && G.phase === 'lobby') { G.cfg.rounds = Math.max(1, Math.min(10, G.cfg.rounds + d)); UI.cfg = cfgFix(G.cfg); } else UI.cfg.rounds = Math.max(1, Math.min(10, UI.cfg.rounds + d)); cfgSave(UI.cfg); if (role === 'host') broadcast(); }
+                    else if (a === 'flag') { const k = b.getAttribute('data-k2'); if (role === 'host' && G && G.phase === 'lobby') { G.cfg[k] = !G.cfg[k]; UI.cfg = cfgFix(G.cfg); } else UI.cfg[k] = !UI.cfg[k]; cfgSave(UI.cfg); if (role === 'host') broadcast(); }
+                    else if (a === 'cfgreset') { UI.cfg = cfgFix({}); if (role === 'host' && G && G.phase === 'lobby') G.cfg = cfgFix({}); cfgSave(UI.cfg); if (role === 'host') broadcast(); }
                     else if (a === 'npsolo') UI.npSolo = parseInt(b.getAttribute('data-n'), 10);
                     else if (a === 'solo') startSolo();
                     else if (a === 'host') { if (UI.name) try { localStorage.setItem('bunshi-online-name', UI.name); } catch (e) {} UI.msg = '部屋をつくっています…'; draw(); await hostRoom(); UI.msg = ''; }
