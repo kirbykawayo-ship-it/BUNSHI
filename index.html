@@ -673,9 +673,10 @@ const MAX_DECK_COUNT = 60;
 const deckCountOf = (cfg, e) => (cfg.deckCounts && Number.isFinite(cfg.deckCounts[e])) ? cfg.deckCounts[e] : BASE_DECK_COUNTS[e];
 const atomOn = (cfg, e) => cfg.atoms[e] !== false && deckCountOf(cfg, e) > 0;
 // 「アトム！宣言」を使うか。ゲストはホストの設定（state.useDeclare）に従う
+const swapOn = () => (typeof isGuest === 'function' && isGuest()) ? state.useSwap !== false : settings.useSwap !== false;
 const declareOn = () => (typeof isGuest === 'function' && isGuest()) ? state.useDeclare !== false : settings.useDeclare !== false;
 function defaultSettings() {
-    return { atoms: Object.fromEntries(ALL_ELEMENTS.map(e => [e, true])), useReaction: true, useYaku: true, offYaku: [], customYaku: [], customMolecules: [], customAtoms: [], deckCounts: {}, useDeclare: true };
+    return { atoms: Object.fromEntries(ALL_ELEMENTS.map(e => [e, true])), useReaction: true, useYaku: true, offYaku: [], customYaku: [], customMolecules: [], customAtoms: [], deckCounts: {}, useDeclare: true, useSwap: true };
 }
 function allFormulas() { return MOLECULES.map(m => getMoleculeFormula(m.name)).concat(SPECIAL_ELEMENTS); }
 function sanitizeSettings(raw) {
@@ -693,6 +694,7 @@ function sanitizeSettings(raw) {
     }
     d.useReaction = raw.useReaction !== false;
     d.useDeclare = raw.useDeclare !== false;
+    d.useSwap = raw.useSwap !== false;
     d.useYaku = raw.useYaku !== false;
     d.offYaku = Array.isArray(raw.offYaku) ? raw.offYaku.filter(x => typeof x === 'string').slice(0, 60) : [];
     const known = new Set(allFormulas());
@@ -1442,6 +1444,7 @@ function triggerDrawAnimation(playerIdx, count, drawnCards, callback) {
 
 // ♻ 交換: 出せない手札を1〜3枚、山札の底に戻して同じ枚数を引き、そのターンを終える
 function executeSwapCards(seat, ids) {
+    if (!swapOn()) return false;
     const hand = state.players[seat] || [];
     const uniq = [...new Set((ids || []).map(String))];
     const out = hand.filter(c => c && uniq.includes(String(c.id)));
@@ -2291,7 +2294,7 @@ function render() {
                         </section>
                         <section class="bg-slate-900/80 p-5 rounded-xl border-l-4 border-yellow-500 shadow-md">
                             <h3 class="text-xl font-black text-amber-300 mb-3">03　アトム！宣言 <span class="text-xs bg-amber-300 text-slate-950 px-2 py-1 rounded-full ml-2 align-middle">重要</span></h3>
-                            <p class="mb-3 leading-relaxed"><b class="text-cyan-300">♻ 交換</b>：出せないカード（C や金属が溜まったときなど）を1〜3枚選ぶと、パスのボタンが「交換」に変わります。選んだカードを山札の底に戻し、同じ枚数を引いて、そのターンが終わります。</p>
+                            ${swapOn() ? `<p class="mb-3 leading-relaxed"><b class="text-cyan-300">♻ 交換</b>：出せないカード（C や金属が溜まったときなど）を1〜3枚選ぶと、パスのボタンが「交換」に変わります。選んだカードを山札の底に戻し、同じ枚数を引いて、そのターンが終わります。</p>` : '<p class="mb-3 text-emerald-300 font-bold">※ この設定では「♻ 交換」は使えません。</p>'}
                             ${declareOn() ? '' : '<p class="mb-3 text-emerald-300 font-bold">※ この設定では「アトム！宣言」は使いません。リーチになっても宣言は不要で、そのまま上がれます。</p>'}
                             <p class="mb-3 leading-relaxed">手札があと1回のプレイで上がれる状態（リーチ）になったら、<strong class="text-white text-lg border-b-2 border-yellow-500 bg-yellow-500/10 px-1">上がるターンの「一手前」までに必ず「アトム！宣言」</strong>をしなければなりません。</p>
                             <ul class="list-disc pl-6 space-y-1 text-slate-300 text-sm">
@@ -2408,7 +2411,7 @@ function render() {
             subActionText = 'パス';
             subActionType = 'pass';
             subActionDisabled = state.isAnimating;
-            if (!validPlay && state.selectedCards.length >= 1 && state.selectedCards.length <= 3) {
+            if (swapOn() && !validPlay && state.selectedCards.length >= 1 && state.selectedCards.length <= 3) {
                 subActionText = `♻ 交換(${state.selectedCards.length}枚)`;
                 subActionType = 'swap-cards';
             }
@@ -3291,6 +3294,7 @@ function buildViewFor(seat) {
         direction: state.direction,
         heStack: state.heStack,
         useDeclare: settings.useDeclare !== false,
+        useSwap: settings.useSwap !== false,
         shield: rot(state.shield || falses()),
         pick: state.pick ? { seat: (state.pick.seat - seat + NP) % NP, cards: state.pick.cards.map(c => (state.pick.seat === seat && !spec) ? { id: c.id, element: c.element } : { id: c.id, element: null }) } : null,
         phase: state.phase,
@@ -3359,6 +3363,7 @@ function applyHostState(v) {
         direction: v.direction,
         heStack: v.heStack,
         useDeclare: v.useDeclare !== false,
+        useSwap: v.useSwap !== false,
         shield: Array.isArray(v.shield) ? v.shield.map(x => !!x) : falses(),
         pick: v.pick && typeof v.pick === 'object' && Array.isArray(v.pick.cards) ? { seat: v.pick.seat | 0, cards: v.pick.cards.slice(0, 3).map(c => ({ id: String(c.id), element: typeof c.element === 'string' && ALL_ELEMENTS.includes(c.element) ? c.element : null })) } : null,
         phase: v.phase,
@@ -4200,6 +4205,7 @@ function renderSettingsDialog() {
 
         <div class="st-sec">
             <h3>ボーナス</h3>
+            <div class="st-switch"><span>♻ 交換（オフにすると、出せないカードの交換ができません）</span><button type="button" data-sa="use-swap" class="${settings.useSwap ? 'is-on' : ''}">${settings.useSwap ? 'オン' : 'オフ'}</button></div>
             <div class="st-switch"><span>📣 アトム！宣言（オフにすると、宣言なしでそのまま上がれます）</span><button type="button" data-sa="use-declare" class="${settings.useDeclare ? 'is-on' : ''}">${settings.useDeclare ? 'オン' : 'オフ'}</button></div>
             <div class="st-switch"><span>⚡ 反応ボーナス（直前の分子からの化学反応）</span><button type="button" data-sa="use-reaction" class="${settings.useReaction ? 'is-on' : ''}">${settings.useReaction ? 'オン' : 'オフ'}</button></div>
             <div class="st-switch"><span>👑 役（出した分子の組み合わせ）</span><button type="button" data-sa="use-yaku" class="${settings.useYaku ? 'is-on' : ''}">${settings.useYaku ? 'オン' : 'オフ'}</button></div>
@@ -4268,6 +4274,7 @@ function onSettingsClick(e) {
             settings.deckCounts = dc;
         }
     } else if (a === 'use-declare') settings.useDeclare = !settings.useDeclare;
+    else if (a === 'use-swap') settings.useSwap = !settings.useSwap;
     else if (a === 'use-reaction') settings.useReaction = !settings.useReaction;
     else if (a === 'use-yaku') settings.useYaku = !settings.useYaku;
     else if (a === 'yaku-item') {
