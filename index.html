@@ -1251,6 +1251,48 @@ function nextTurn(currentTurn, dir, skip = false) {
     return next;
 }
 
+// ---- ハイライト（結果画面に「今回の名場面」を出す。各端末が結果を見たときに記録する）----
+const HL = { rounds: {} };
+const hlName = (i) => `P${pNum(i)}${i === 0 && !isSpectator() ? '(あなた)' : ''}`;
+function hlRecord() {
+    if (!Array.isArray(state.roundScores) || state.roundWinner === null || state.roundWinner === undefined) return;
+    if (state.round === 1) HL.rounds = {};
+    const seats = seatList(), bonus = [];
+    seats.forEach(i => (((state.yakuLog || [])[i]) || []).forEach(e => { if (e && e.pts) bonus.push({ seat: i, kind: e.kind, label: e.label, pts: e.pts }); }));
+    HL.rounds[state.round] = { scores: state.scores.slice(), rs: state.roundScores.slice(), winner: state.roundWinner, bonus };
+}
+function hlRanks(scores) { const seats = seatList(); return seats.map(i => 1 + seats.filter(j => scores[j] > scores[i]).length); }
+function highlightsHTML(isGameOver) {
+    try {
+        hlRecord();
+        const seats = seatList(), keys = Object.keys(HL.rounds).map(Number).sort((a, b) => a - b), cur = HL.rounds[state.round];
+        if (!cur) return '';
+        const rows = [];
+        const topBonus = (arr) => arr.slice().sort((a, b) => b.pts - a.pts)[0];
+        if (!isGameOver) {
+            const b = topBonus(cur.bonus); if (b) rows.push(['🏅', 'このラウンドの最高ボーナス', `${hlName(b.seat)}：${esc(b.label)}（+${b.pts}）`]);
+            const worst = seats.slice().sort((a, b) => cur.rs[a] - cur.rs[b])[0]; if (cur.rs[worst] < 0) rows.push(['💥', '最大の被弾', `${hlName(worst)}：${cur.rs[worst]}点（手札が重かった…）`]);
+            const cnt = seats.map(i => cur.bonus.filter(b => b.seat === i).length); const mx = Math.max(...cnt); if (mx >= 2) rows.push(['🧪', '反応・役の数', `${hlName(cnt.indexOf(mx))}：${mx}個`]);
+            if (cur.winner !== null && cur.winner !== undefined) rows.push(['⚡', 'あがり', `${hlName(cur.winner)}が手札を使い切った！`]);
+        } else {
+            const all = []; keys.forEach(r => HL.rounds[r].bonus.forEach(b => all.push(Object.assign({ round: r }, b))));
+            const b = topBonus(all); if (b) rows.push(['🏅', '最高のボーナス', `第${b.round}回戦 ${hlName(b.seat)}：${esc(b.label)}（+${b.pts}）`]);
+            let wr = null; keys.forEach(r => seats.forEach(i => { const v = HL.rounds[r].rs[i]; if (!wr || v < wr.v) wr = { r, i, v }; })); if (wr && wr.v < 0) rows.push(['💥', '最大の被弾', `第${wr.r}回戦 ${hlName(wr.i)}：${wr.v}点`]);
+            let bw = null; keys.forEach(r => seats.forEach(i => { const v = HL.rounds[r].rs[i]; if (!bw || v > bw.v) bw = { r, i, v }; })); if (bw && bw.v > 0) rows.push(['🚀', '最大のラウンド得点', `第${bw.r}回戦 ${hlName(bw.i)}：+${bw.v}点`]);
+            const tot = seats.map(i => all.filter(x => x.seat === i).length), tm = Math.max(...tot); if (tm >= 2) rows.push(['🧪', '反応・役の数が最多', `${hlName(tot.indexOf(tm))}：全${tm}個`]);
+            const fin = hlRanks(state.scores), win = seats.filter(i => fin[i] === 1);
+            if (win.length === 1 && keys.length >= 2) {
+                const w = win[0]; let worst = 1, wrr = 0; keys.slice(0, -1).forEach(r => { const rk = hlRanks(HL.rounds[r].scores)[w]; if (rk > worst) { worst = rk; wrr = r; } });
+                if (worst >= 2) rows.push(['🔄', '大逆転', `${hlName(w)}は第${wrr}回戦のあと${worst}位から優勝！`]);
+            }
+            const sorted = seats.map(i => state.scores[i]).sort((a, b) => b - a); const gap = sorted[0] - sorted[1];
+            if (sorted.length > 1) rows.push([gap <= 5 ? '🔥' : '📊', gap <= 5 ? '大接戦' : '1位と2位の差', `${gap}点差`]);
+            const wins = seats.map(i => keys.filter(r => HL.rounds[r].winner === i).length), wm = Math.max(...wins); if (wm >= 2) rows.push(['👑', 'ラウンド勝利が最多', `${hlName(wins.indexOf(wm))}：${wm}勝`]);
+        }
+        if (!rows.length) return '';
+        return `<div class="bunshi-highlights bg-slate-900/70 rounded-xl p-3 mb-6 border border-amber-400/30 text-left"><div class="text-amber-300 font-black text-sm mb-2">✨ ${isGameOver ? 'この対戦のハイライト' : 'このラウンドのハイライト'}</div>${rows.map(r => `<div class="flex items-baseline gap-2 py-1 text-[13px] text-slate-200"><span>${r[0]}</span><b class="text-slate-400 whitespace-nowrap">${r[1]}</b><span class="ml-auto text-right text-white font-bold">${r[2]}</span></div>`).join('')}</div>`;
+    } catch (e) { return ''; }
+}
 function endRound(winnerIndex) {
     if (state.gameState !== 'PLAYING' || state.roundWinner !== null) return;
     const roundBonus = seatList().map(i => ((state.yakuLog && state.yakuLog[i]) || []).reduce((sum, e) => sum + (e.pts || 0), 0));
@@ -2519,6 +2561,7 @@ function render() {
                         })()}
                     </div>
 
+                    ${highlightsHTML(isGameOver)}
                     <div class="flex flex-col gap-3">
                         ${isGuest() ? `<div class="w-full py-3 text-center text-slate-300 font-bold text-base">ホストが次へ進めるのを待っています…（ホストが「ロビーに戻る」を選ぶと、みんなロビーに戻ります）</div>` : isGameOver ? `
                             <button data-action="restart-game" class="w-full py-4 bg-blue-600 hover:bg-blue-500 active:scale-95 active:shadow-none text-white rounded-xl font-bold text-xl transition-all shadow-[0_0_15px_rgba(37,99,235,0.5)] touch-manipulation">
