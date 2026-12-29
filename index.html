@@ -5729,6 +5729,7 @@ initAuth();
 
 <style id="bunshi-daifugo-style">
 .df-field{position:relative;z-index:1}.df-ghost .df-field{z-index:0}
+.df-peek{max-width:1180px;margin:2px auto;padding:4px 10px;border-radius:10px;background:rgba(88,28,135,.35);border:1px solid rgba(192,132,252,.5);color:#e9d5ff;font-size:12px;font-weight:800}
 .df-cfg{margin:10px auto;max-width:640px;text-align:left}.df-flags{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px;margin:8px 0}
 .df-flag{display:flex;flex-direction:column;gap:2px;text-align:left;padding:8px 10px;border-radius:12px;border:1px solid rgba(148,163,184,.3);background:rgba(15,30,52,.7);color:#94a3b8;font-size:12.5px;font-weight:800;cursor:pointer}
 .df-flag b{font-size:10px;letter-spacing:.1em;margin-right:4px}.df-flag small{font-size:10.5px;font-weight:500;opacity:.75;line-height:1.35}
@@ -5760,8 +5761,8 @@ initAuth();
     'use strict';
     const PFX = 'bunshi-dfg-';
     const CFGKEY = 'bunshi-dfg-cfg';
-    const CFG_DEF = { rounds: 3, eight: true, rev: true, lock: true, seq: true, joker: true, exch: true, jback: false };
-    const CFG_FLAGS = [['eight', '💨 8切り', '8（酸素O）を出すと場が流れる'], ['rev', '🔥 革命', '同じ元素4枚（階段は5枚以上）で強さが逆転'], ['lock', '🔒 しばり', '同じ状態が2回続くとその状態しか出せない'], ['seq', '🪜 階段', '同じ状態で連続した3枚以上'], ['joker', '🧪 ジョーカー', 'デッキに2枚入る（何にでも化ける）'], ['exch', '🃏 カード交換', '次のラウンドの初めに大富豪⇔大貧民で2枚交換'], ['jback', '↩️ Jバック（11バック）', 'J（Na）を出すと、場が流れるまで強さが逆になる']];
+    const CFG_DEF = { rounds: 3, eight: true, rev: true, lock: true, seq: true, joker: true, exch: true, jback: false, fxs: true };
+    const CFG_FLAGS = [['eight', '💨 8切り', '8（酸素O）を出すと場が流れる'], ['rev', '🔥 革命', '同じ元素4枚（階段は5枚以上）で強さが逆転'], ['lock', '🔒 しばり', '同じ状態が2回続くとその状態しか出せない'], ['seq', '🪜 階段', '同じ状態で連続した3枚以上'], ['joker', '🧪 ジョーカー', 'デッキに2枚入る（何にでも化ける）'], ['exch', '🃏 カード交換', '次のラウンドの初めに大富豪⇔大貧民で2枚交換'], ['fxs', '⚛️ 元素の特性', 'Li・Be・B・C・N・F・Ne・Na・Mg・Al・Hを出すと、元素ごとの効果が発動（Heは不活性で効果なし）'], ['jback', '↩️ Jバック（11バック）', 'J（Na）を出すと、場が流れるまで強さが逆になる']];
     const cfgFix = (c) => { c = c || {}; const o = {}; Object.keys(CFG_DEF).forEach(k => { o[k] = typeof CFG_DEF[k] === 'boolean' ? (typeof c[k] === 'boolean' ? c[k] : CFG_DEF[k]) : CFG_DEF[k]; }); const r = parseInt(c.rounds, 10); o.rounds = r >= 1 && r <= 10 ? r : CFG_DEF.rounds; return o; };
     const cfgLoad = () => { try { return cfgFix(JSON.parse(localStorage.getItem(CFGKEY) || '{}')); } catch (e) { return cfgFix({}); } };
     const cfgSave = (c) => { try { localStorage.setItem(CFGKEY, JSON.stringify(c)); } catch (e) {} };
@@ -5854,7 +5855,7 @@ initAuth();
         startRound(null);
     }
     function startRound(prev) {
-        G.round++; G.phase = 'play'; G.field = null; G.rev = false; G.back = false; G.lock = null; G.lastBy = -1; G.places = []; G.passed = G.seats.map(() => false);
+        G.round++; G.phase = 'play'; G.field = null; G.rev = false; G.back = false; G.dir = 1; G.peek = null; G.lock = null; G.lastBy = -1; G.places = []; G.passed = G.seats.map(() => false);
         G.seats.forEach(s => { s.hand = []; s.out = false; s.place = 0; });
         shuffle(makeDeck()).forEach((c, k) => G.seats[k % G.np].hand.push(c));
         if (prev && prev.length > 1 && CFG.exch) exchange(prev);
@@ -5878,7 +5879,7 @@ initAuth();
         return {
             ph: G.phase, np: G.np, you: seat, turn: G.turn, code: G.code || '', host: seat === 0, gid: G.gid, round: G.round, rounds: G.cfg ? G.cfg.rounds : CFG.rounds,
             players: G.seats.map((p, i) => ({ n: p.name, k: p.kind, hn: p.hand.length, out: p.out, place: p.place, pts: p.pts, passed: !!(G.passed && G.passed[i]) })),
-            hand: s ? s.hand.slice().sort(cardSort) : [], field: G.field || null, rev: erev(), kk: !!G.rev, back: !!G.back, cfg: G.cfg, lock: G.lock === undefined ? null : G.lock,
+            hand: s ? s.hand.slice().sort(cardSort) : [], field: G.field || null, rev: erev(), dir: G.dir || 1, peek: G.peek && G.peek.by === seat ? G.peek : null, kk: !!G.rev, back: !!G.back, cfg: G.cfg, lock: G.lock === undefined ? null : G.lock,
             fx: (G.fx || []).slice(-10), log: (G.log || []).slice(-6),
             places: G.places || [], rank: over ? G.seats.map((p, i) => ({ i, n: p.name, pts: p.pts })).sort((a, b) => b.pts - a.pts) : null
         };
@@ -5898,6 +5899,7 @@ initAuth();
         const s = G.seats[seat], cards = uids.map(u => s.hand.find(c => c.uid === u));
         if (!cards.length || cards.some(x => !x) || new Set(uids).size !== uids.length) return false;
         const p = legal(G.field, erev(), G.lock, cards); if (!p) return false;
+        if (G.peek && G.peek.by === seat) G.peek = null;
         s.hand = s.hand.filter(c => !cards.includes(c));
         if (CFG.lock && G.field && G.lock === null && p.sig !== null && G.field.sig === p.sig) { G.lock = p.sig; fx(-1, '🔒 しばり！', SUITS[p.sig][1] + 'だけ出せる', 'n'); addLog('🔒 しばり！'); }
         G.field = { type: p.type, n: p.n, r: p.r, sig: p.sig, lo: p.lo || 0, hi: p.hi || 0, cards: cards.slice().sort(cardSort), by: seat };
@@ -5911,15 +5913,41 @@ initAuth();
             if (G.places.length >= G.np - 1) { endRound(); return true; }
         }
         if (p.eight) { fx(-1, '💨 8切り！', '酸素で場が燃えつきた', 'n'); addLog('💨 8切り！'); clearField(seat); return true; }
-        advance(seat); return true;
+        const sk = CFG.fxs && p.type === 'set' && !s.out ? applyFx(seat, p) : false;
+        advance(seat, sk); return true;
     }
-    function advance(seat) {
+    function advance(seat, skip) {
         let nx = seat;
-        for (let k = 0; k < G.np; k++) { nx = (nx + 1) % G.np; if (!G.seats[nx].out && !G.passed[nx]) break; }
+        for (let n = skip ? 2 : 1; n > 0; n--) for (let k = 0; k < G.np; k++) { nx = (nx + (G.dir || 1) + G.np) % G.np; if (!G.seats[nx].out && !G.passed[nx]) break; }
         G.turn = nx; broadcast(); step();
+    }
+    // ---------- 元素の特性（その元素を含む組を出したときの効果） ----------
+    function applyFx(seat, p) {
+        const s = G.seats[seat], nx = nextActive(seat), T = G.seats[nx], hasNx = nx !== seat && T.hand.length > 0;
+        const power = (c) => (c.j ? 99 : STR(c.r, erev())), weakest = (h) => h.slice().sort((a, b) => power(a) - power(b))[0], strongest = (h) => h.slice().sort((a, b) => power(b) - power(a))[0];
+        const take = (h, c) => { h.splice(h.indexOf(c), 1); };
+        const say = (t, sub) => { fx(-1, '⚛️ ' + t, sub, 'n'); addLog('⚛️ ' + t + '：' + sub); };
+        const opps = active().filter(i => i !== seat && G.seats[i].hand.length > 0);
+        const resort = () => G.seats.forEach(x => x.hand.sort(cardSort));
+        switch (p.r) {
+            case 1: say('Li 炎色反応', `${T.name}は1回休み`); return true;
+            case 2: if (hasNx && T.hand.length > 1 && s.hand.length > 0) { const g = weakest(s.hand), t = T.hand[rnd(T.hand.length)]; take(s.hand, g); take(T.hand, t); s.hand.push(t); T.hand.push(g); resort(); say('Be 毒性', `${T.name}から1枚奪い、最弱カードを押しつけた`); } break;
+            case 3: if (G.lock === null && p.sig !== null) { G.lock = p.sig; say('B 半導体', `${SUITS[p.sig][1]}でしばりをかけた`); } else if (G.lock !== null) { G.lock = null; say('B 半導体', 'しばりが解けた'); } break;
+            case 4: if (hasNx && s.hand.length > 1) { const g = weakest(s.hand); take(s.hand, g); T.hand.push(g); resort(); say('C 炭素の結合', `最弱カードを${T.name}に渡した`); } break;
+            case 5: G.dir = -(G.dir || 1); say('N 液体窒素', '順番の向きが逆になった'); break;
+            case 7: if (hasNx && T.hand.length > 1) { take(T.hand, strongest(T.hand)); say('F 腐食', `${T.name}の最強カードを1枚溶かした`); } break;
+            case 8: G.passed = G.seats.map(() => false); say('Ne ネオンサイン', 'パスした人も復帰した'); break;
+            case 9: if (opps.length && s.hand.length > 0) { const o = G.seats[opps[rnd(opps.length)]], a = s.hand[rnd(s.hand.length)], b = o.hand[rnd(o.hand.length)]; take(s.hand, a); take(o.hand, b); s.hand.push(b); o.hand.push(a); resort(); say('Na 激しい反応', `${o.name}とカードを1枚ずつ入れ替えた`); } break;
+            case 10: if (s.hand.length > 1) { take(s.hand, weakest(s.hand)); say('Mg 閃光', '最弱カードを1枚燃やした'); } break;
+            case 11: if (s.hand.length >= 3 && opps.length) { const o = G.seats[opps.slice().sort((a, b) => G.seats[b].hand.length - G.seats[a].hand.length)[0]]; for (let k = 0; k < 2; k++) { const g = weakest(s.hand); take(s.hand, g); o.hand.push(g); } resort(); say('Al 軽金属', `最弱カード2枚を${o.name}に押しつけた`); } break;
+            case 12: if (opps.length) { const o = G.seats[opps[rnd(opps.length)]]; G.peek = { by: seat, name: o.name, cards: o.hand.slice().sort(cardSort) }; fx(seat, '⚛️ H 水素の目', `${o.name}の手札をのぞいた`, 'p'); addLog(`⚛️ H：${s.name}が誰かの手札をのぞいた`); } break;
+            default: break;
+        }
+        return false;
     }
     function pass(seat) {
         if (!G || G.phase !== 'play' || G.turn !== seat || !G.field) return false;
+        if (G.peek && G.peek.by === seat) G.peek = null;
         G.passed[seat] = true; addLog(`${G.seats[seat].name}はパス`);
         const others = active().filter(i => i !== G.lastBy);
         if (others.every(i => G.passed[i])) { fx(-1, '場が流れた', '', 'n'); addLog('場が流れた'); clearField(G.lastBy); return true; }
@@ -6105,6 +6133,7 @@ initAuth();
             <li><b>🔥革命</b>：同じ元素4枚（階段なら5枚以上）を出すと、強さが逆になります。もう一度出すと元に戻ります。</li>
             <li><b>💨8切り</b>（設定でON/OFF）：<b>8（元素はO・酸素）</b>を含む組を出すと、場が燃えつきて流れ、出した人がもう一度先に出せます。</li>
             <li><b>🔒しばり</b>：同じ状態のカードが2回続けて出ると、場が流れるまでその状態しか出せません。</li>
+            <li><b>⚛️元素の特性</b>（設定でON/OFF）：組を出すと元素ごとの効果が発動します。<b>Li</b>(3)次の人が1回休み／<b>Be</b>(4)次の人から1枚奪い最弱を押しつけ／<b>B</b>(5)しばりをかける・解く／<b>C</b>(6)最弱カードを次の人へ／<b>N</b>(7)順番が逆回り／<b>F</b>(9)次の人の最強カードを溶かす／<b>Ne</b>(10)パスした人が復帰／<b>Na</b>(J)ランダムな相手と1枚交換／<b>Mg</b>(Q)最弱カードを1枚燃やす／<b>Al</b>(K)最弱2枚を手札の多い人へ／<b>H</b>(A)ランダムな相手の手札をのぞく。<b>O</b>は8切り、<b>He</b>(2)は不活性で効果なし。</li>
             <li><b>↩️Jバック</b>（初期はOFF）：<b>J（Na）</b>を含む組を出すと、場が流れるまで強さが逆になります。</li>
             <li><b>点数・交換</b>：あがった順に点が入ります。次のラウンドは、いちばん遅かった人（大貧民）から始まり、強い2枚が大富豪の弱い2枚と交換されます。</li></ul>
             ${cfgPanel(UI.cfg, true)}
@@ -6165,7 +6194,7 @@ initAuth();
             <div class="cpu-right-zone">${R.map(i => cpuArea(i, 'side')).join('')}</div>
             <div class="center-zone"><div class="center-play-row">
               <div class="df-info"><div class="mb-1 text-[10px] font-black tracking-[0.18em]" style="color:#60a5fa">STATE</div>
-                <div class="df-badge ${v.rev ? 'on-m' : ''}">🔥 ${v.rev ? (v.kk && v.back ? '逆転(革命+J)' : v.back ? 'Jバック中' : '革命中') : '通常'}</div><div class="df-badge ${v.lock !== null ? 'on-n' : ''}">🔒 ${v.lock !== null ? 'しばり ' + SUITS[v.lock][0] : 'なし'}</div></div>
+                <div class="df-badge ${v.rev ? 'on-m' : ''}">🔥 ${v.rev ? (v.kk && v.back ? '逆転(革命+J)' : v.back ? 'Jバック中' : '革命中') : '通常'}</div><div class="df-badge ${v.lock !== null ? 'on-n' : ''}">🔒 ${v.lock !== null ? 'しばり ' + SUITS[v.lock][0] : 'なし'}</div>${v.dir < 0 ? '<div class="df-badge on-n">🔄 逆回り</div>' : ''}</div>
               <div class="overflow-hidden bg-slate-950/65 rounded-3xl border border-cyan-300/20 flex flex-col items-center justify-center p-4 relative backdrop-blur-xl shadow-[inset_0_0_24px_rgba(0,0,0,0.45),0_12px_40px_rgba(0,0,0,0.25)] z-10" id="field-area"><span class="absolute top-3 left-4 text-[10px] font-black tracking-widest text-cyan-200/55">FIELD</span>${fieldInner}</div>
             </div><div class="field-status-lane relative z-10 flex items-center justify-center"></div></div>
           </div>
@@ -6175,6 +6204,7 @@ initAuth();
               <div class="player-actions"><button data-f="play" ${myTurn && sp ? '' : 'disabled'} class="yn-act go">出す</button><button data-f="pass" ${myTurn && v.field ? '' : 'disabled'} class="yn-act gray">パス</button></div>
               <div class="beginner-hint"><span class="beginner-hint-label">ヒント</span><span class="beginner-hint-text">${hint}</span></div>
             </div>
+            ${v.peek ? `<div class="df-peek">👁 ${esc(v.peek.name)}の手札：${v.peek.cards.map(c => c.j ? '🧪' : EL[c.r - 1] + SUITS[c.s][0]).join(' ')}</div>` : ''}
             <div class="player-hand-row df-hand ${myTurn ? 'player-turn-active bg-blue-500/18 ring-2 ring-blue-400 turn-glow' : ''}" style="--ov:${ov2}px">${hand}</div>
             <div class="yn-logline">${esc(v.log[v.log.length - 1] || '')}</div>
           </div></div>${roundEnd}</div>`;
