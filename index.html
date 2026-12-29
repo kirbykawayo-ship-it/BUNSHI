@@ -2330,7 +2330,7 @@ function render() {
                     ${accountBarHTML()}
                     <div class="title-row2">
                     <button type="button" data-action="open-settings" class="title-settings-btn">⚙ ゲーム設定（使う原子・反応・役）</button>
-                    <button type="button" data-dfg="open" class="rg-title-btn" title="元素カードで遊ぶ大富豪（革命・8切り・しばり・階段・ジョーカー、オンライン対応）">🧪 元素大富豪</button>
+                    <button type="button" data-dfg="open" class="rg-title-btn" title="元素カードで遊ぶ大富豪（3が弱く2が最強。革命・8切り・しばり・階段・ジョーカー、オンライン対応）">🧪 元素大富豪</button>
                     <button type="button" data-yami="open" class="rg-title-btn" title="UNOのようにカードを出して、数枚ごとに鍋を混ぜてみんなで食べる闇鍋モード（オンライン対応）">🍲 闇鍋</button>
                     <button type="button" data-rogue="open" class="rg-title-btn" title="手札の原子で分子をつくって、敵をたおしながら8階をめざすミニゲーム">⚔️ 分子ローグ</button>
                     <div class="cc-row"><span>CPUの人数</span>${[1, 2, 3, 4, 5].map(n => `<button type="button" data-action="set-cpu-count" data-n="${n}" class="cc-btn ${n === cpuCount ? 'is-on' : ''}">${n}</button>`).join('')}</div>
@@ -5728,7 +5728,7 @@ initAuth();
 </script>
 
 <style id="bunshi-daifugo-style">
-.df-c{transition:transform .08s,box-shadow .12s;isolation:isolate}.df-hand>div,.df-field>*{position:relative}
+.df-c{transition:transform .14s ease-out,box-shadow .14s;isolation:isolate}.df-hand>div,.df-field>*{position:relative}
 .df-s0{background:linear-gradient(#fff 0,#fff 22%,#cffafe 100%);color:#155e75;border-color:#22d3ee}
 .df-s1{background:linear-gradient(#fff 0,#fff 22%,#bbf7d0 100%);color:#14532d;border-color:#4ade80}
 .df-s2{background:linear-gradient(#fff 0,#fff 22%,#fde68a 100%);color:#78350f;border-color:#fbbf24}
@@ -5754,7 +5754,12 @@ initAuth();
 (function () {
     'use strict';
     const PFX = 'bunshi-dfg-', ROUNDS = 3;
-    const EL = ['H', 'He', 'Li', 'Be', 'B', 'C', 'N', 'O', 'F', 'Ne', 'Na', 'Mg', 'Al'];
+    // 強さの順は大富豪と同じ：3 4 5 6 7 8 9 10 J Q K 1(A) 2（2が最強）。元素は数字＝原子番号で割り当てる
+    const EL13 = ['H', 'He', 'Li', 'Be', 'B', 'C', 'N', 'O', 'F', 'Ne', 'Na', 'Mg', 'Al'];
+    const ATN = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 1, 2];
+    const LBL = ['3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A', '2'];
+    const EL = ATN.map(n => EL13[n - 1]);       // EL[r-1] = そのカード(強さr)の元素記号
+    const EIGHT = 6;                              // 「8」(酸素O)の強さ番号（3から数えて6番目）
     const SUITS = [['☁️', '気体'], ['💧', '液体'], ['🧊', '固体'], ['⚡', 'プラズマ']];
     const CPUN = ['ミケ', 'ポチ', 'タマ', 'ココ', 'モモ'];
     const rnd = (n) => Math.floor(Math.random() * n);
@@ -5775,7 +5780,7 @@ initAuth();
         const rest = cards.filter(c => !c.j);
         if (!rest.length) return n <= 2 ? { type: 'set', n, r: 14, sig: null, eight: false, rev: false } : null;
         const r0 = rest[0].r;
-        if (rest.every(c => c.r === r0) && n <= 4) return { type: 'set', n, r: r0, sig: sigOf(rest), eight: r0 === 8, rev: n >= 4 };
+        if (rest.every(c => c.r === r0) && n <= 4) return { type: 'set', n, r: r0, sig: sigOf(rest), eight: r0 === EIGHT, rev: n >= 4 };
         if (n >= 3 && rest.every(c => c.s === rest[0].s)) {
             const rs = rest.map(c => c.r).sort((a, b) => a - b);
             for (let i = 1; i < rs.length; i++) if (rs[i] === rs[i - 1]) return null;
@@ -5784,7 +5789,7 @@ initAuth();
             let lo = lo0, hi = lo0 + n - 1;
             if (hi > 13) { hi = 13; lo = hi - n + 1; }
             if (lo < 1 || lo > lo0 || hi < hi0) return null;
-            return { type: 'seq', n, r: hi, lo, hi, sig: rest[0].s, eight: lo <= 8 && 8 <= hi, rev: n >= 5 };
+            return { type: 'seq', n, r: hi, lo, hi, sig: rest[0].s, eight: lo <= EIGHT && EIGHT <= hi, rev: n >= 5 };
         }
         return null;
     }
@@ -6046,7 +6051,7 @@ initAuth();
     // ---------- 画面 ----------
     const cardEl = (c, cls, attr) => {
         if (c.j) return `<div ${attr || ''} class="df-c df-j relative flex flex-col items-center justify-center rounded-lg border-2 shadow-md font-bold select-none shrink-0 overflow-hidden w-16 h-24 ${cls || ''}"><span class="yn-no">★</span><span class="z-10 font-black text-4xl mb-3">🧪</span><span class="absolute bottom-1 w-11/12 text-center font-black tracking-widest text-[9px] py-[2px] bg-black/15 rounded-sm leading-none">JOKER</span></div>`;
-        return `<div ${attr || ''} class="df-c df-s${c.s} relative flex flex-col items-center justify-center rounded-lg border-2 shadow-md font-bold select-none shrink-0 overflow-hidden w-16 h-24 ${cls || ''}"><span class="yn-no">${c.r}</span><span class="yn-tt">${SUITS[c.s][0]}</span><span class="z-10 font-black text-4xl mb-3">${EL[c.r - 1]}</span><span class="absolute bottom-1 w-11/12 text-center font-black tracking-widest text-[9px] py-[2px] bg-black/15 rounded-sm leading-none">${c.r === 8 ? '8切り' : SUITS[c.s][1]}</span></div>`;
+        return `<div ${attr || ''} class="df-c df-s${c.s} relative flex flex-col items-center justify-center rounded-lg border-2 shadow-md font-bold select-none shrink-0 overflow-hidden w-16 h-24 ${cls || ''}"><span class="yn-no">${LBL[c.r - 1]}</span><span class="yn-tt">${SUITS[c.s][0]}</span><span class="z-10 font-black text-4xl mb-3">${EL[c.r - 1]}</span><span class="absolute bottom-1 w-11/12 text-center font-black tracking-widest text-[9px] py-[2px] bg-black/15 rounded-sm leading-none">${c.r === EIGHT ? '8切り' : SUITS[c.s][1]}</span></div>`;
     };
     const back = '<div class="shrink-0 relative flex flex-col items-center justify-center rounded-lg border-2 border-slate-300 shadow-sm bg-indigo-700 w-12 h-16"><div class="w-[calc(100%-8px)] h-[calc(100%-8px)] border border-indigo-400/40 rounded flex items-center justify-center bg-[repeating-linear-gradient(45deg,transparent,transparent_3px,rgba(255,255,255,0.05)_3px,rgba(255,255,255,0.05)_6px)]"><span class="text-indigo-200/60 font-black text-[10px] tracking-widest -rotate-45">BUNSHI</span></div></div>';
     function popFx(e, v) {
@@ -6074,10 +6079,10 @@ initAuth();
             <div class="yn-card yn-big"><h2>🧪 元素大富豪</h2><p>元素カードで遊ぶ大富豪。原子番号が大きいほど強い！ 手札を先に出しきった人が勝ちで、全${ROUNDS}ラウンドの合計点で競います。</p>
             <ul class="yn-rules">
             <li><b>出し方</b>：場に出ているカードと同じ枚数・同じ形で、より強いカードを出します。出せない（出したくない）ときはパス。全員がパスすると場が流れて、最後に出した人からまた始められます。</li>
-            <li><b>強さ</b>：<b>H</b>(弱い) 〜 <b>Al</b>(強い)。🧪ジョーカーは何にでも化けられ、1枚だけなら最強です。</li>
-            <li><b>形</b>：同じ元素を<b>ペア・3枚・4枚</b>。同じ状態（☁️気体 💧液体 🧊固体 ⚡プラズマ）で連続した元素を3枚以上並べる<b>階段</b>（例：C-N-O）。</li>
+            <li><b>強さ</b>：<b>3 4 5 6 7 8 9 10 J Q K 1 2</b> の順に強くなります（2が最強）。カードの数字は、元素の原子番号と同じです（8＝O、J＝11＝Na、1＝H、2＝He）。🧪ジョーカーは何にでも化けられ、1枚だけなら最強です。</li>
+            <li><b>形</b>：同じ元素を<b>ペア・3枚・4枚</b>。同じ状態（☁️気体 💧液体 🧊固体 ⚡プラズマ）で、強さが連続したカードを3枚以上並べる<b>階段</b>（例：6-7-8）。</li>
             <li><b>🔥革命</b>：同じ元素4枚（階段なら5枚以上）を出すと、強さが逆になります。もう一度出すと元に戻ります。</li>
-            <li><b>💨8切り</b>：<b>O（酸素）</b>を含む組を出すと、場が燃えつきて流れ、出した人がもう一度先に出せます。</li>
+            <li><b>💨8切り</b>：<b>8（元素はO・酸素）</b>を含む組を出すと、場が燃えつきて流れ、出した人がもう一度先に出せます。</li>
             <li><b>🔒しばり</b>：同じ状態のカードが2回続けて出ると、場が流れるまでその状態しか出せません。</li>
             <li><b>点数・交換</b>：あがった順に点が入ります。次のラウンドは、いちばん遅かった人（大貧民）から始まり、強い2枚が大富豪の弱い2枚と交換されます。</li></ul>
             ${UI.msg ? `<div class="yn-msg">${esc(UI.msg)}</div>` : ''}
@@ -6106,7 +6111,7 @@ initAuth();
         if (others.length === 1) T = others; else if (others.length === 2) { L = [others[0]]; R = [others[1]]; } else { L = [others[0]]; R = [others[others.length - 1]]; T = others.slice(1, -1); }
         const tagOf = (p) => (p.out ? `<span class="yn-tag p">${p.place}位</span>` : p.passed ? '<span class="yn-tag n">PASS</span>' : '');
         const cpuArea = (i, kind) => { const p = pl[i], n = p.out ? 0 : p.hn;
-            return `<div data-seat="${i}" class="cpu-area flex flex-col w-full ${kind === 'top' ? 'max-w-[860px]' : ''} p-3 rounded-2xl transition-all duration-300 glass-panel ${v.ph === 'play' && v.turn === i && !p.out ? 'yn-turn' : ''}">
+            return `<div data-seat="${i}" data-k="s${i}" class="cpu-area flex flex-col w-full ${kind === 'top' ? 'max-w-[860px]' : ''} p-3 rounded-2xl transition-all duration-300 glass-panel ${v.ph === 'play' && v.turn === i && !p.out ? 'yn-turn' : ''}">
               <div class="text-white/90 font-bold text-xs md:text-sm mb-1.5 flex items-center justify-between gap-2 w-full px-1"><span class="flex items-center gap-1.5 whitespace-nowrap">${esc(p.n)}${p.k === 'cpu' ? '<span class="yn-cpu-tag"> (CPU)</span>' : ''}</span><span class="flex items-center gap-1.5 whitespace-nowrap">${tagOf(p)}<span class="text-slate-300 text-[11px]">${n}枚</span></span></div>
               ${kind === 'top' ? `<div class="cpu-top-card-grid df-topgrid" style="--top-count:${n};--top-half:${Math.ceil(n / 2)};--top-third:${Math.ceil(n / 3)}">${back.repeat(Math.min(n, 14))}</div>` : `<div class="cpu-side-card-grid df-sidegrid">${back.repeat(Math.min(n, 12))}</div>`}</div>`; };
         let status;
@@ -6115,9 +6120,9 @@ initAuth();
         else if (myTurn) status = v.field ? '現在の番: あなた（出すかパス）' : '現在の番: あなた（好きなカードから）';
         else status = `現在の番: ${esc(pl[v.turn].n)}`;
         const strip = pl.map((p, i) => `<div class="rounded-xl px-3 py-2 border ${v.ph === 'play' && v.turn === i && !p.out ? 'border-blue-400 bg-blue-500/12 text-blue-200 turn-glow' : 'border-white/10 bg-white/5 text-gray-300'}"><div class="text-[11px] uppercase tracking-wider opacity-70">${i === me ? 'あなた' : esc(p.n)}</div><div class="font-black text-base text-white">${p.pts}<small class="text-[10px] opacity-60">点</small></div></div>`).join('');
-        const fieldInner = v.field ? `<div class="df-field">${v.field.cards.map(c => cardEl(c, 'df-fc', `data-fu="${c.uid}"`)).join('')}</div><div class="yn-cap">${esc(pl[v.field.by].n)}：${label(v.field)}</div>` : '<div class="text-slate-500 font-bold text-xs md:text-sm">場は空です。好きなカードから出せます</div>';
+        const fieldInner = v.field ? `<div class="df-field">${v.field.cards.map(c => cardEl(c, 'df-fc', `data-fu="${c.uid}" data-k="f${c.uid}"`)).join('')}</div><div class="yn-cap">${esc(pl[v.field.by].n)}：${label(v.field)}</div>` : '<div class="text-slate-500 font-bold text-xs md:text-sm">場は空です。好きなカードから出せます</div>';
         const hint = !myTurn ? (pl[me].out ? 'あがりました！ 結果を待ちましょう' : '相手の番です') : sp ? `${label(sp)}を出します` : selC.length ? 'その組み合わせは出せません' : (v.field ? `場と同じ形（${label(v.field)}）で、より${v.rev ? '弱い' : '強い'}元素を` : '出したいカードを選ぼう');
-        const hand = v.hand.map(c => `<div class="transition-transform duration-300">${cardEl(c, `hover:-translate-y-2 cursor-pointer ${UI.sel.includes(c.uid) ? 'yn-sel' : ''}`, `data-f="card" data-u="${c.uid}" role="button"`)}</div>`).join('');
+        const hand = v.hand.map(c => `<div data-k="h${c.uid}" class="transition-transform duration-300">${cardEl(c, `hover:-translate-y-2 cursor-pointer ${UI.sel.includes(c.uid) ? 'yn-sel' : ''}`, `data-f="card" data-u="${c.uid}" role="button"`)}</div>`).join('');
         const cw = window.innerWidth <= 560 ? 46 - 8 : 64 + 8, avail = Math.max(240, window.innerWidth - 44), nh = v.hand.length;
         const ov2 = nh > 1 && nh * cw > avail ? -Math.min(cw - 18, Math.ceil((nh * cw - avail) / (nh - 1))) : 0;
         const roundEnd = v.ph === 'roundEnd' ? `<div class="yn-meal"><div class="yn-meal-box"><div class="yn-meal-h">🏁 第${v.round}ラウンド結果</div>
@@ -6150,7 +6155,9 @@ initAuth();
             <div class="yn-logline">${esc(v.log[v.log.length - 1] || '')}</div>
           </div></div>${roundEnd}</div>`;
         if (html === UI.lastHtml) return; // 同じ画面なら描き直さない（動きを止めないため）
-        UI.lastHtml = html; ov.innerHTML = html;
+        if (UI.lastHtml && ov.firstElementChild && ov.firstElementChild.classList.contains('yn-shell')) { const tpl = document.createElement('template'); tpl.innerHTML = html; sync(ov, tpl.content); }
+        else ov.innerHTML = html;
+        UI.lastHtml = html;
         try { animate(v); } catch (er) {}
     }
     // ---------- なめらかな動き（手札→場へ飛ぶ／選択で持ち上がる／配られる） ----------
@@ -6177,11 +6184,29 @@ initAuth();
             });
         }
         UI.fsig = sig;
-        // 選択の持ち上がり／戻り
-        const now = UI.sel.slice(), prev = UI.prevSel || [];
-        now.filter(u => !prev.includes(u)).forEach(u => { const e = ov.querySelector(`.df-hand [data-u="${u}"]`); if (e) e.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-10px)' }], { duration: 140, easing: 'ease-out' }); });
-        prev.filter(u => !now.includes(u)).forEach(u => { const e = ov.querySelector(`.df-hand [data-u="${u}"]`); if (e) e.animate([{ transform: 'translateY(-10px)' }, { transform: 'translateY(0)' }], { duration: 140, easing: 'ease-out' }); });
+        const now = UI.sel.slice();
         UI.prevSel = now;
+    }
+    // 変わった部分だけを書き換える（全部作り直すとチカチカするため）
+    const kOf = (n) => (n.nodeType === 1 ? n.getAttribute('data-k') : null);
+    function sync(a, b) {
+        if (a.nodeType === 1 && b.nodeType === 1) {
+            Array.from(a.attributes).forEach(at => { if (!b.hasAttribute(at.name)) a.removeAttribute(at.name); });
+            Array.from(b.attributes).forEach(at => { if (a.getAttribute(at.name) !== at.value) a.setAttribute(at.name, at.value); });
+        }
+        const ac = Array.from(a.childNodes), bc = Array.from(b.childNodes), map = new Map(), uk = ac.filter(n => !kOf(n));
+        ac.forEach(n => { const k = kOf(n); if (k) map.set(k, n); });
+        let j = 0; const fin = [];
+        bc.forEach(bn => {
+            const k = kOf(bn); let an = null;
+            if (k) an = map.get(k) || null;
+            else { const c = uk[j]; if (c && c.nodeType === bn.nodeType && c.nodeName === bn.nodeName) { an = c; j++; } }
+            if (an) { if (an.nodeType === 3) { if (an.nodeValue !== bn.nodeValue) an.nodeValue = bn.nodeValue; } else sync(an, bn); fin.push(an); }
+            else fin.push(a.ownerDocument.importNode(bn, true));
+        });
+        const keep = new Set(fin);
+        ac.forEach(n => { if (!keep.has(n)) a.removeChild(n); });
+        fin.forEach((n, i) => { if (a.childNodes[i] !== n) a.insertBefore(n, a.childNodes[i] || null); });
     }
     function open() {
         if (!ov) {
