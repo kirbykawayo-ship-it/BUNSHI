@@ -2330,6 +2330,7 @@ function render() {
                     ${accountBarHTML()}
                     <div class="title-row2">
                     <button type="button" data-action="open-settings" class="title-settings-btn">⚙ ゲーム設定（使う原子・反応・役）</button>
+                    <button type="button" data-dfg="open" class="rg-title-btn" title="元素カードで遊ぶ大富豪（革命・8切り・しばり・階段・ジョーカー、オンライン対応）">🧪 元素大富豪</button>
                     <button type="button" data-yami="open" class="rg-title-btn" title="UNOのようにカードを出して、数枚ごとに鍋を混ぜてみんなで食べる闇鍋モード（オンライン対応）">🍲 闇鍋</button>
                     <button type="button" data-rogue="open" class="rg-title-btn" title="手札の原子で分子をつくって、敵をたおしながら8階をめざすミニゲーム">⚔️ 分子ローグ</button>
                     <div class="cc-row"><span>CPUの人数</span>${[1, 2, 3, 4, 5].map(n => `<button type="button" data-action="set-cpu-count" data-n="${n}" class="cc-btn ${n === cpuCount ? 'is-on' : ''}">${n}</button>`).join('')}</div>
@@ -5723,6 +5724,462 @@ initAuth();
     }
     document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-yami="open"]'); if (b) open(); });
     window.__yami = { get G() { return G; }, get V() { return V; }, get role() { return role; }, open, UI, cpuAct, play, challenge, drawTurn, startMeal, viewFor, broadcast };
+})();
+</script>
+
+<style id="bunshi-daifugo-style">
+.df-c{transition:transform .08s,box-shadow .12s;isolation:isolate}.df-hand>div,.df-field>*{position:relative}
+.df-s0{background:linear-gradient(#fff 0,#fff 22%,#cffafe 100%);color:#155e75;border-color:#22d3ee}
+.df-s1{background:linear-gradient(#fff 0,#fff 22%,#bbf7d0 100%);color:#14532d;border-color:#4ade80}
+.df-s2{background:linear-gradient(#fff 0,#fff 22%,#fde68a 100%);color:#78350f;border-color:#fbbf24}
+.df-s3{background:linear-gradient(#fff 0,#fff 22%,#f5d0fe 100%);color:#701a75;border-color:#e879f9}
+.df-j{background:linear-gradient(160deg,#1e293b,#020617);color:#fde68a;border-color:#facc15}
+.df-j .yn-no{color:#fde68a}
+.df-field{display:flex;justify-content:center;align-items:center;flex-wrap:nowrap;padding:6px 0}.df-field .df-c{margin-left:-16px;box-shadow:0 6px 14px rgba(0,0,0,.5)}.df-field .df-c:first-child{margin-left:0}
+.df-info{width:96px;display:flex;flex-direction:column;gap:6px;align-items:center;z-index:10}
+.df-badge{font-size:11px;font-weight:900;padding:6px 8px;border-radius:12px;border:1px solid rgba(148,163,184,.3);color:#94a3b8;background:rgba(15,30,52,.7);text-align:center;white-space:nowrap}
+.df-badge.on-m{color:#fca5a5;border-color:#f87171;background:rgba(127,29,29,.35);box-shadow:0 0 12px rgba(248,113,113,.35)}
+.df-badge.on-n{color:#fde68a;border-color:#facc15;background:rgba(113,63,18,.35)}
+.df-hand{flex-wrap:nowrap!important;overflow-x:auto;justify-content:center}.df-hand>div+div{margin-left:var(--ov,0px)}
+.df-hand::-webkit-scrollbar{height:6px}.df-hand::-webkit-scrollbar-thumb{background:#475569;border-radius:3px}
+@media(max-width:560px){
+.df-hand{justify-content:flex-start}.df-hand>div>.df-c{width:46px!important;height:68px!important}.df-hand>div+div{margin-left:calc(var(--ov,0px) - 8px)}
+.df-hand .text-4xl{font-size:20px}.df-hand .yn-no{font-size:10px;left:4px;top:3px}.df-hand .yn-tt{font-size:8px;right:3px}.df-hand .absolute.bottom-1{font-size:6px;bottom:2px}
+.df-info{width:62px}.df-badge{font-size:9px;padding:4px 4px}
+.df-field .df-c{width:44px!important;height:66px!important;margin-left:-14px}.df-field .text-4xl{font-size:20px}.df-field .yn-no{font-size:10px}.df-field .absolute.bottom-1{font-size:6px}
+.yn-shell .df-topgrid{display:flex!important;flex-wrap:wrap;justify-content:center;gap:2px}.yn-shell .df-topgrid>div{width:26px!important;height:36px!important;margin-left:0}
+}
+</style>
+<script id="bunshi-daifugo">
+(function () {
+    'use strict';
+    const PFX = 'bunshi-dfg-', ROUNDS = 3;
+    const EL = ['H', 'He', 'Li', 'Be', 'B', 'C', 'N', 'O', 'F', 'Ne', 'Na', 'Mg', 'Al'];
+    const SUITS = [['☁️', '気体'], ['💧', '液体'], ['🧊', '固体'], ['⚡', 'プラズマ']];
+    const CPUN = ['ミケ', 'ポチ', 'タマ', 'ココ', 'モモ'];
+    const rnd = (n) => Math.floor(Math.random() * n);
+    function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+    const nameOf = (n) => cleanName(n) || 'ゲスト';
+    const myName = () => { try { return cleanName(localStorage.getItem('bunshi-online-name') || '') || ''; } catch (e) { return ''; } };
+    let G = null, peer = null, role = 'none', V = null, hostConn = null, ov = null, hostSeen = 0, ping = null, timers = [];
+    const UI = { sel: [], npSolo: 3, name: '', msg: '', gid: null, fxSeen: 0 };
+    const later = (fn, ms) => { const t = setTimeout(fn, ms); timers.push(t); return t; };
+    const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
+
+    // ---------- ルール（ホストとクライアントで共通の純粋関数） ----------
+    // カード: { uid, r:1..13(原子番号), s:0..3(状態), j:ジョーカー }
+    const STR = (r, rev) => (r === 14 ? 14 : (rev ? 14 - r : r));
+    const sigOf = (rest) => (rest.every(c => c.s === rest[0].s) ? rest[0].s : null);
+    function classify(cards) {
+        const n = cards.length; if (!n || n > 13) return null;
+        const rest = cards.filter(c => !c.j);
+        if (!rest.length) return n <= 2 ? { type: 'set', n, r: 14, sig: null, eight: false, rev: false } : null;
+        const r0 = rest[0].r;
+        if (rest.every(c => c.r === r0) && n <= 4) return { type: 'set', n, r: r0, sig: sigOf(rest), eight: r0 === 8, rev: n >= 4 };
+        if (n >= 3 && rest.every(c => c.s === rest[0].s)) {
+            const rs = rest.map(c => c.r).sort((a, b) => a - b);
+            for (let i = 1; i < rs.length; i++) if (rs[i] === rs[i - 1]) return null;
+            const lo0 = rs[0], hi0 = rs[rs.length - 1];
+            if (hi0 - lo0 + 1 > n) return null;
+            let lo = lo0, hi = lo0 + n - 1;
+            if (hi > 13) { hi = 13; lo = hi - n + 1; }
+            if (lo < 1 || lo > lo0 || hi < hi0) return null;
+            return { type: 'seq', n, r: hi, lo, hi, sig: rest[0].s, eight: lo <= 8 && 8 <= hi, rev: n >= 5 };
+        }
+        return null;
+    }
+    const canBeat = (field, p, rev) => !field || (p.type === field.type && p.n === field.n && STR(p.r, rev) > STR(field.r, rev));
+    const lockOk = (lock, cards) => lock === null || lock === undefined || cards.every(c => c.j || c.s === lock);
+    function legal(field, rev, lock, cards) { const p = classify(cards); return p && lockOk(lock, cards) && canBeat(field, p, rev) ? p : null; }
+    const cardSort = (a, b) => (b.j ? 1 : 0) - (a.j ? 1 : 0) || a.r - b.r || a.s - b.s;
+    const label = (p) => (p.type === 'seq' ? `階段${p.n}` : ['', 'シングル', 'ペア', '3枚', '4枚'][p.n] || p.n + '枚');
+
+    function makeDeck() {
+        const d = []; let u = 0;
+        for (let s = 0; s < 4; s++) for (let r = 1; r <= 13; r++) d.push({ uid: ++u, r, s, j: false });
+        d.push({ uid: ++u, r: 0, s: -1, j: true }); d.push({ uid: ++u, r: 0, s: -1, j: true });
+        return shuffle(d);
+    }
+    // CPU用: 手札から出せる組を列挙
+    function candidates(hand) {
+        const out = [], js = hand.filter(c => c.j), by = {};
+        hand.filter(c => !c.j).forEach(c => { (by[c.r] = by[c.r] || []).push(c); });
+        const combos = (arr, k) => { const res = []; (function go(i, cur) { if (cur.length === k) { res.push(cur.slice()); return; } for (let x = i; x < arr.length; x++) { cur.push(arr[x]); go(x + 1, cur); cur.pop(); } })(0, []); return res; };
+        Object.keys(by).forEach(r => {
+            const arr = by[r];
+            for (let k = 1; k <= arr.length; k++) combos(arr, k).forEach(cs => out.push(cs));
+            if (js.length) for (let k = 1; k < arr.length + 1 && k + 1 <= 4; k++) combos(arr, k).forEach(cs => out.push(cs.concat([js[0]])));
+        });
+        js.forEach(j => out.push([j]));
+        if (js.length === 2) out.push(js.slice());
+        for (let s = 0; s < 4; s++) {
+            const have = {}; hand.filter(c => c.s === s && !c.j).forEach(c => { have[c.r] = c; });
+            for (let lo = 1; lo <= 11; lo++) for (let hi = lo + 2; hi <= 13; hi++) {
+                let ok = true; const cs = [];
+                for (let r = lo; r <= hi; r++) { if (!have[r]) { ok = false; break; } cs.push(have[r]); }
+                if (!ok) break; out.push(cs);
+            }
+        }
+        return out;
+    }
+
+    // ---------- ゲーム進行（ホスト） ----------
+    const blankSeat = (o) => Object.assign({ hand: [], out: false, place: 0, pts: 0 }, o);
+    function fx(seat, text, sub, kind) { G.fx.push({ id: ++G.fxId, seat, text, sub: sub || '', kind: kind || 'n' }); if (G.fx.length > 30) G.fx.shift(); }
+    const addLog = (s) => { G.log.push(s); if (G.log.length > 30) G.log.shift(); };
+    const active = () => G.seats.map((s, i) => i).filter(i => !G.seats[i].out);
+    function nextActive(from) { for (let k = 1; k <= G.np; k++) { const i = (from + k) % G.np; if (!G.seats[i].out) return i; } return from; }
+    function newGame(seats) {
+        G.np = seats.length; G.seats = seats.map(s => blankSeat(s)); G.round = 0; G.gid = Math.random().toString(36).slice(2, 8);
+        G.fx = []; G.fxId = 0; G.log = ['元素大富豪のはじまり！ 手札を先に出しきろう。']; G.phase = 'play';
+        startRound(null);
+    }
+    function startRound(prev) {
+        G.round++; G.phase = 'play'; G.field = null; G.rev = false; G.lock = null; G.lastBy = -1; G.places = []; G.passed = G.seats.map(() => false);
+        G.seats.forEach(s => { s.hand = []; s.out = false; s.place = 0; });
+        shuffle(makeDeck()).forEach((c, k) => G.seats[k % G.np].hand.push(c));
+        if (prev && prev.length > 1) exchange(prev);
+        G.seats.forEach(s => s.hand.sort(cardSort));
+        G.turn = prev ? prev[prev.length - 1] : rnd(G.np);
+        addLog(`— 第${G.round}ラウンド —　${G.seats[G.turn].name}から`);
+        fx(-1, `第${G.round}ラウンド`, `${G.seats[G.turn].name}から始める`, 'n');
+        broadcast(); step();
+    }
+    function exchange(prev) { // 大貧民の強い2枚 ⇔ 大富豪の弱い2枚
+        const rich = G.seats[prev[0]], poor = G.seats[prev[prev.length - 1]]; if (rich === poor) return;
+        const strongest = poor.hand.slice().sort((a, b) => (b.j ? 99 : b.r) - (a.j ? 99 : a.r) || b.s - a.s).slice(0, 2);
+        strongest.forEach(c => { poor.hand.splice(poor.hand.indexOf(c), 1); rich.hand.push(c); });
+        const weakest = rich.hand.filter(c => !strongest.includes(c)).sort((a, b) => (a.j ? 99 : a.r) - (b.j ? 99 : b.r) || a.s - b.s).slice(0, 2);
+        weakest.forEach(c => { rich.hand.splice(rich.hand.indexOf(c), 1); poor.hand.push(c); });
+        addLog(`🃏 カード交換：${poor.name} → ${rich.name}（強い2枚）／ ${rich.name} → ${poor.name}（弱い2枚）`);
+        fx(prev[0], '🃏 カード交換！', `${poor.name}から強い2枚をもらった`, 'p'); fx(prev[prev.length - 1], '🃏 カード交換…', `強い2枚を${rich.name}に取られた`, 'm');
+    }
+    function viewFor(seat) {
+        const over = G.phase === 'over', s = G.seats[seat];
+        return {
+            ph: G.phase, np: G.np, you: seat, turn: G.turn, code: G.code || '', host: seat === 0, gid: G.gid, round: G.round, rounds: ROUNDS,
+            players: G.seats.map((p, i) => ({ n: p.name, k: p.kind, hn: p.hand.length, out: p.out, place: p.place, pts: p.pts, passed: !!(G.passed && G.passed[i]) })),
+            hand: s ? s.hand.slice().sort(cardSort) : [], field: G.field || null, rev: !!G.rev, lock: G.lock === undefined ? null : G.lock,
+            fx: (G.fx || []).slice(-10), log: (G.log || []).slice(-6),
+            places: G.places || [], rank: over ? G.seats.map((p, i) => ({ i, n: p.name, pts: p.pts })).sort((a, b) => b.pts - a.pts) : null
+        };
+    }
+    function broadcast() {
+        if (!G) return;
+        G.seats.forEach((s, i) => { if (s.kind === 'human' && s.conn) { try { if (s.conn.open) s.conn.send({ t: 'view', v: viewFor(i) }); } catch (e) {} } });
+        if (role === 'solo' || role === 'host') { V = viewFor(0); draw(); }
+    }
+    function step() { if (!G || G.phase !== 'play') return; if (G.seats[G.turn].kind === 'cpu') later(cpuAct, 800 + rnd(500)); }
+    function clearField(lead) {
+        G.field = null; G.lock = null; G.lastBy = -1; G.passed = G.seats.map(() => false);
+        G.turn = G.seats[lead].out ? nextActive(lead) : lead; broadcast(); step();
+    }
+    function play(seat, uids) {
+        if (!G || G.phase !== 'play' || G.turn !== seat || !Array.isArray(uids)) return false;
+        const s = G.seats[seat], cards = uids.map(u => s.hand.find(c => c.uid === u));
+        if (!cards.length || cards.some(x => !x) || new Set(uids).size !== uids.length) return false;
+        const p = legal(G.field, G.rev, G.lock, cards); if (!p) return false;
+        s.hand = s.hand.filter(c => !cards.includes(c));
+        if (G.field && G.lock === null && p.sig !== null && G.field.sig === p.sig) { G.lock = p.sig; fx(-1, '🔒 しばり！', SUITS[p.sig][1] + 'だけ出せる', 'n'); addLog('🔒 しばり！'); }
+        G.field = { type: p.type, n: p.n, r: p.r, sig: p.sig, lo: p.lo || 0, hi: p.hi || 0, cards: cards.slice().sort(cardSort), by: seat };
+        G.lastBy = seat; G.passed = G.seats.map(() => false);
+        addLog(`${s.name}が ${label(p)} を出した（${cards.slice().sort(cardSort).map(c => c.j ? '🧪' : EL[c.r - 1]).join(' ')}）`);
+        if (p.rev) { G.rev = !G.rev; fx(-1, '🔥 革命！', G.rev ? '強さが逆になった' : '強さがもとにもどった', 'm'); addLog('🔥 革命！'); }
+        if (!s.hand.length) {
+            s.out = true; G.places.push(seat); s.place = G.places.length;
+            fx(seat, s.place === 1 ? '🎉 1位であがり！' : `🎉 ${s.place}位であがり！`, '', 'p'); addLog(`🎉 ${s.name}があがり（${s.place}位）`);
+            if (G.places.length >= G.np - 1) { endRound(); return true; }
+        }
+        if (p.eight) { fx(-1, '💨 8切り！', '酸素で場が燃えつきた', 'n'); addLog('💨 8切り！'); clearField(seat); return true; }
+        advance(seat); return true;
+    }
+    function advance(seat) {
+        let nx = seat;
+        for (let k = 0; k < G.np; k++) { nx = (nx + 1) % G.np; if (!G.seats[nx].out && !G.passed[nx]) break; }
+        G.turn = nx; broadcast(); step();
+    }
+    function pass(seat) {
+        if (!G || G.phase !== 'play' || G.turn !== seat || !G.field) return false;
+        G.passed[seat] = true; addLog(`${G.seats[seat].name}はパス`);
+        const others = active().filter(i => i !== G.lastBy);
+        if (others.every(i => G.passed[i])) { fx(-1, '場が流れた', '', 'n'); addLog('場が流れた'); clearField(G.lastBy); return true; }
+        advance(seat); return true;
+    }
+    function endRound() {
+        const last = active()[0]; if (last !== undefined && !G.seats[last].out) { G.seats[last].out = true; G.places.push(last); G.seats[last].place = G.places.length; }
+        G.places.forEach((i, k) => { G.seats[i].pts += G.np - (k + 1); });
+        G.phase = 'roundEnd'; G.field = null; addLog('— ラウンド終了 —'); broadcast();
+        later(() => {
+            if (!G || G.phase !== 'roundEnd') return;
+            if (G.round >= ROUNDS) { G.phase = 'over'; broadcast(); } else startRound(G.places.slice());
+        }, 6500);
+    }
+    // ---------- CPU ----------
+    function cpuAct() {
+        if (!G || G.phase !== 'play') return;
+        const seat = G.turn, s = G.seats[seat]; if (s.kind !== 'cpu') return;
+        const opts = candidates(s.hand).map(cs => ({ cs, p: legal(G.field, G.rev, G.lock, cs) })).filter(o => o.p);
+        if (!opts.length) { if (G.field) return pass(seat); return play(seat, [s.hand[0].uid]); }
+        const strong = (o) => o.cs.some(c => c.j) || STR(o.p.r, G.rev) >= 12;
+        const score = (o) => STR(o.p.r, G.rev) - 0.9 * o.p.n - (o.p.rev ? (s.hand.length <= 6 ? 3 : -4) : 0) + (o.p.eight ? (s.hand.length - o.cs.length <= 2 ? -3 : 1.5) : 0) + (o.cs.some(c => c.j) ? 5 : 0);
+        opts.sort((a, b) => score(a) - score(b));
+        let pick = opts[0];
+        if (G.field && strong(pick) && s.hand.length > 5 && Math.random() < 0.55) return pass(seat);
+        if (G.field && Math.random() < 0.08 && s.hand.length > 3) return pass(seat);
+        // 上がれるなら必ず出す
+        const finish = opts.find(o => o.cs.length === s.hand.length); if (finish) pick = finish;
+        play(seat, pick.cs.map(c => c.uid));
+    }
+    // ---------- 開始・オンライン ----------
+    function fillCpu(seats) { let k = 0; return seats.map(s => s.kind === 'human' ? s : { kind: 'cpu', name: CPUN[k++ % CPUN.length] }); }
+    function startSolo() {
+        reset(); role = 'solo'; G = { phase: 'play', code: '' };
+        const seats = [{ kind: 'human', name: nameOf(UI.name || myName() || 'あなた') }];
+        for (let i = 0; i < UI.npSolo; i++) seats.push({ kind: 'cpu', name: CPUN[i] });
+        newGame(seats);
+    }
+    const genCode = () => { let s = ''; for (let i = 0; i < 5; i++) s += CODE_CHARS[rnd(CODE_CHARS.length)]; return s; };
+    async function hostRoom() {
+        reset();
+        let p = null, c = '';
+        for (let i = 0; i < 6 && !p; i++) {
+            c = genCode();
+            try { p = await openPeer(PFX + c); } catch (err) { if (err && err.type === 'unavailable-id') continue; throw err; }
+        }
+        if (!p) throw new Error('部屋を作れませんでした');
+        peer = p; role = 'host';
+        G = { phase: 'lobby', code: c, np: 4, log: [], fx: [], fxId: 0, seats: [blankSeat({ kind: 'human', name: nameOf(UI.name || myName() || 'ホスト') }), blankSeat({ kind: 'empty' }), blankSeat({ kind: 'empty' }), blankSeat({ kind: 'empty' })] };
+        peer.on('connection', onGuest);
+        peer.on('disconnected', () => { try { if (peer) peer.reconnect(); } catch (e) {} });
+        ping = setInterval(hostPing, 3000);
+        broadcast();
+    }
+    function resizeSeats(n) {
+        n = Math.max(2, Math.min(6, n));
+        const last = G.seats.reduce((m, s, i) => (s.kind === 'human' ? i : m), 0);
+        if (n < last + 1) n = last + 1;
+        while (G.seats.length < n) G.seats.push(blankSeat({ kind: 'empty' }));
+        G.seats.length = n; G.np = n;
+    }
+    function onGuest(conn) {
+        conn.on('open', () => {
+            const reject = (r) => { try { conn.send({ t: 'reject', reason: r }); } catch (e) {} setTimeout(() => { try { conn.close(); } catch (e) {} }, 500); };
+            if (!G || G.phase !== 'lobby') return reject('この部屋では、もうゲームが始まっています');
+            const i = G.seats.findIndex((s, k) => k > 0 && s.kind === 'empty');
+            if (i < 0) return reject('この部屋は満員です');
+            Object.assign(G.seats[i], { kind: 'human', name: 'ゲスト', conn, seen: Date.now() });
+            conn.on('data', (m) => onGuestData(i, conn, m));
+            conn.on('close', () => onGuestGone(i, conn));
+            conn.on('error', () => onGuestGone(i, conn));
+            try { conn.send({ t: 'welcome', seat: i }); } catch (e) {}
+            broadcast();
+        });
+    }
+    function onGuestData(i, conn, m) {
+        const s = G && G.seats[i]; if (!s || s.conn !== conn || !m) return;
+        s.seen = Date.now();
+        if (m.t === 'hello') { s.name = nameOf(m.name); broadcast(); }
+        else if (m.t === 'play') play(i, Array.isArray(m.uids) ? m.uids.map(x => x | 0) : []);
+        else if (m.t === 'pass') pass(i);
+    }
+    function onGuestGone(i, conn) {
+        const s = G && G.seats[i]; if (!s || s.conn !== conn) return;
+        s.conn = null;
+        if (G.phase === 'lobby') G.seats[i] = blankSeat({ kind: 'empty' });
+        else { s.kind = 'cpu'; s.name = s.name + '(CPU)'; addLog(`${s.name}が抜けたので、CPUが代わります`); }
+        broadcast(); if (G.phase === 'play') step();
+    }
+    function hostPing() {
+        if (!G) return; const now = Date.now();
+        G.seats.forEach((s, i) => {
+            if (s.kind === 'human' && s.conn) {
+                try { if (s.conn.open) s.conn.send({ t: 'ping' }); } catch (e) {}
+                if (now - (s.seen || now) > 20000) { const c = s.conn; onGuestGone(i, c); try { c.close(); } catch (e) {} }
+            }
+        });
+    }
+    function startOnline() {
+        if (role !== 'host' || !G || G.phase !== 'lobby') return;
+        const keep = G.code; newGame(fillCpu(G.seats.map(s => ({ kind: s.kind, name: s.name, conn: s.conn, seen: s.seen })))); G.code = keep;
+    }
+    function again() {
+        if (!G || G.phase !== 'over' || (role !== 'host' && role !== 'solo')) return;
+        clearTimers(); UI.sel = []; const keep = G.code;
+        newGame(G.seats.map(s => ({ kind: s.kind, name: s.name, conn: s.conn, seen: s.seen }))); G.code = keep;
+    }
+    async function joinRoom(c) {
+        reset();
+        const p = await openPeer(null);
+        await new Promise((resolve, reject) => {
+            let done = false;
+            const conn = p.connect(PFX + c, { reliable: true, serialization: 'json' });
+            const fail = (msg) => { if (done) return; done = true; clearTimeout(timer); try { conn.close(); } catch (e) {} try { p.destroy(); } catch (e) {} reject(new Error(msg)); };
+            const timer = setTimeout(() => fail('接続がタイムアウトしました。コードと、ホストの部屋がまだ開いているかを確認してください。'), 15000);
+            p.on('error', (err) => fail(err && err.type === 'peer-unavailable' ? 'その部屋コードの元素大富豪が見つかりません。' : describeNetError(err)));
+            conn.on('open', () => {
+                if (done) return; done = true; clearTimeout(timer);
+                peer = p; hostConn = conn; role = 'guest'; hostSeen = Date.now();
+                conn.on('data', onHostData); conn.on('close', hostGone); conn.on('error', hostGone);
+                try { conn.send({ t: 'hello', name: nameOf(UI.name || myName() || 'ゲスト') }); } catch (e) {}
+                ping = setInterval(() => { if (role === 'guest' && Date.now() - hostSeen > 15000) hostGone(); }, 3000);
+                resolve();
+            });
+        });
+    }
+    function hostGone() { if (role !== 'guest') return; leave(true); UI.msg = 'ホストとの接続が切れました。'; draw(); }
+    function onHostData(m) {
+        if (!m) return; hostSeen = Date.now();
+        if (m.t === 'ping') { try { hostConn.send({ t: 'pong' }); } catch (e) {} }
+        else if (m.t === 'view') { V = m.v; draw(); }
+        else if (m.t === 'reject') { leave(true); UI.msg = String(m.reason || '入れませんでした'); draw(); }
+    }
+    function reset() { leave(true); UI.msg = ''; UI.sel = []; }
+    function leave(silent) {
+        clearTimers(); if (ping) { clearInterval(ping); ping = null; }
+        if (G && G.seats) G.seats.forEach(s => { if (s.conn) { try { s.conn.close(); } catch (e) {} } });
+        if (hostConn) { try { hostConn.close(); } catch (e) {} }
+        if (peer) { try { peer.destroy(); } catch (e) {} }
+        G = null; peer = null; hostConn = null; role = 'none'; V = null;
+        if (!silent) draw();
+    }
+
+    // ---------- 画面 ----------
+    const cardEl = (c, cls, attr) => {
+        if (c.j) return `<div ${attr || ''} class="df-c df-j relative flex flex-col items-center justify-center rounded-lg border-2 shadow-md font-bold select-none shrink-0 overflow-hidden w-16 h-24 ${cls || ''}"><span class="yn-no">★</span><span class="z-10 font-black text-4xl mb-3">🧪</span><span class="absolute bottom-1 w-11/12 text-center font-black tracking-widest text-[9px] py-[2px] bg-black/15 rounded-sm leading-none">JOKER</span></div>`;
+        return `<div ${attr || ''} class="df-c df-s${c.s} relative flex flex-col items-center justify-center rounded-lg border-2 shadow-md font-bold select-none shrink-0 overflow-hidden w-16 h-24 ${cls || ''}"><span class="yn-no">${c.r}</span><span class="yn-tt">${SUITS[c.s][0]}</span><span class="z-10 font-black text-4xl mb-3">${EL[c.r - 1]}</span><span class="absolute bottom-1 w-11/12 text-center font-black tracking-widest text-[9px] py-[2px] bg-black/15 rounded-sm leading-none">${c.r === 8 ? '8切り' : SUITS[c.s][1]}</span></div>`;
+    };
+    const back = '<div class="shrink-0 relative flex flex-col items-center justify-center rounded-lg border-2 border-slate-300 shadow-sm bg-indigo-700 w-12 h-16"><div class="w-[calc(100%-8px)] h-[calc(100%-8px)] border border-indigo-400/40 rounded flex items-center justify-center bg-[repeating-linear-gradient(45deg,transparent,transparent_3px,rgba(255,255,255,0.05)_3px,rgba(255,255,255,0.05)_6px)]"><span class="text-indigo-200/60 font-black text-[10px] tracking-widest -rotate-45">BUNSHI</span></div></div>';
+    function popFx(e, v) {
+        let box = document.getElementById('yn-pops'); if (!box) { box = document.createElement('div'); box.id = 'yn-pops'; document.body.appendChild(box); }
+        const mine = e.seat === v.you || e.seat < 0, who = e.seat >= 0 && v.players[e.seat] ? v.players[e.seat].n : '';
+        const el = document.createElement('div'); el.className = 'yn-pop ' + (mine ? 'big ' : 'small ') + e.kind;
+        el.innerHTML = mine ? `<b>${esc(e.text)}</b>${e.sub ? `<small>${esc(e.sub)}</small>` : ''}` : `<b>${esc(who)}：${esc(e.text)}</b>`;
+        box.appendChild(el); setTimeout(() => { try { el.remove(); } catch (er) {} }, mine ? 2100 : 1800);
+    }
+    function pumpFx(v) {
+        if (!v || !v.fx) return;
+        const last = v.fx.length ? v.fx[v.fx.length - 1].id : 0;
+        if (UI.gid !== v.gid) { UI.gid = v.gid; UI.fxSeen = last; return; }
+        v.fx.forEach(e => { if (e.id > UI.fxSeen) { UI.fxSeen = e.id; popFx(e, v); } });
+    }
+    function draw() {
+        if (!ov || !ov.classList.contains('is-open')) return;
+        if (V && role !== 'none') pumpFx(V);
+        const top = (t) => `<div class="yn-top"><b>🧪 元素大富豪</b>${t || ''}<span class="sp"></span><button class="yn-btn" data-f="leave">${role === 'none' ? 'とじる' : 'やめる'}</button></div>`;
+        if (role === 'none' || !V) {
+            const nm = UI.name || myName();
+            ov.innerHTML = `<div class="yn-wrap">${top()}
+            <div class="yn-card yn-big"><h2>🧪 元素大富豪</h2><p>元素カードで遊ぶ大富豪。原子番号が大きいほど強い！ 手札を先に出しきった人が勝ちで、全${ROUNDS}ラウンドの合計点で競います。</p>
+            <ul class="yn-rules">
+            <li><b>出し方</b>：場に出ているカードと同じ枚数・同じ形で、より強いカードを出します。出せない（出したくない）ときはパス。全員がパスすると場が流れて、最後に出した人からまた始められます。</li>
+            <li><b>強さ</b>：<b>H</b>(弱い) 〜 <b>Al</b>(強い)。🧪ジョーカーは何にでも化けられ、1枚だけなら最強です。</li>
+            <li><b>形</b>：同じ元素を<b>ペア・3枚・4枚</b>。同じ状態（☁️気体 💧液体 🧊固体 ⚡プラズマ）で連続した元素を3枚以上並べる<b>階段</b>（例：C-N-O）。</li>
+            <li><b>🔥革命</b>：同じ元素4枚（階段なら5枚以上）を出すと、強さが逆になります。もう一度出すと元に戻ります。</li>
+            <li><b>💨8切り</b>：<b>O（酸素）</b>を含む組を出すと、場が燃えつきて流れ、出した人がもう一度先に出せます。</li>
+            <li><b>🔒しばり</b>：同じ状態のカードが2回続けて出ると、場が流れるまでその状態しか出せません。</li>
+            <li><b>点数・交換</b>：あがった順に点が入ります。次のラウンドは、いちばん遅かった人（大貧民）から始まり、強い2枚が大富豪の弱い2枚と交換されます。</li></ul>
+            ${UI.msg ? `<div class="yn-msg">${esc(UI.msg)}</div>` : ''}
+            <div class="yn-row"><input id="yn-name" class="yn-in" maxlength="8" placeholder="なまえ（8文字まで）" value="${esc(nm)}" style="width:170px"></div>
+            <div class="yn-row"><span>CPUの人数</span>${[1, 2, 3, 4, 5].map(n => `<button class="yn-btn ${UI.npSolo === n ? 'go' : ''}" data-f="npsolo" data-n="${n}">${n}</button>`).join('')}<button class="yn-btn go" data-f="solo">ひとりで遊ぶ</button></div>
+            <div class="yn-row"><button class="yn-btn go" data-f="host">オンライン：部屋をつくる</button><input id="yn-code" class="yn-in" maxlength="5" placeholder="部屋コード" style="width:120px;text-transform:uppercase"><button class="yn-btn" data-f="join">部屋に入る</button></div></div></div>`;
+            return;
+        }
+        const v = V, me = v.you, pl = v.players;
+        if (v.ph === 'lobby') {
+            ov.innerHTML = `<div class="yn-wrap">${top()}<div class="yn-card yn-big"><p>部屋コード</p><div class="yn-code">${esc(v.code)}</div><p>このコードを友だちに伝えてください。</p>${role === 'guest' ? '<p>ホストが始めるのを待っています…</p>' : ''}</div>
+            <div class="yn-card"><b>メンバー（${pl.filter(p => p.k === 'human').length}人／${v.np}席）</b><div class="yn-pl">${pl.map((p, i) => `<div class="yn-p ${i === me ? 'me' : ''}"><b>${esc(p.n)}${i === me ? '（あなた）' : ''}</b><small>${p.k === 'empty' ? '空席（CPUが入ります）' : ''}</small></div>`).join('')}</div>
+            ${role === 'host' ? `<div class="yn-row"><span>席の数</span><button class="yn-btn" data-f="np" data-d="-1">−</button><b>${v.np}</b><button class="yn-btn" data-f="np" data-d="1">＋</button></div><div class="yn-row"><button class="yn-btn go" data-f="start">はじめる</button></div>` : ''}</div></div>`;
+            return;
+        }
+        if (v.ph === 'over') {
+            ov.innerHTML = `<div class="yn-wrap">${top()}<div class="yn-card yn-big"><h2>🏆 ${esc(v.rank[0].n)}${v.rank[0].i === me ? '（あなた）' : ''} の優勝！</h2>${v.rank.map((r, k) => `<div class="yn-rank"><span class="no">${k + 1}</span><span><b>${esc(r.n)}</b>${r.i === me ? '（あなた）' : ''}</span><span class="sc">${r.pts} 点</span></div>`).join('')}
+            ${role === 'guest' ? '<p>ホストの操作を待っています…</p>' : '<div class="yn-row"><button class="yn-btn go" data-f="again">もう一度</button></div>'}</div></div>`;
+            return;
+        }
+        const myTurn = v.ph === 'play' && v.turn === me && !pl[me].out;
+        const selC = UI.sel.map(u => v.hand.find(c => c.uid === u)).filter(Boolean);
+        const sp = selC.length ? legal(v.field, v.rev, v.lock, selC) : null;
+        const others = []; for (let k = 1; k < v.np; k++) others.push((me + k) % v.np);
+        let L = [], T = [], R = [];
+        if (others.length === 1) T = others; else if (others.length === 2) { L = [others[0]]; R = [others[1]]; } else { L = [others[0]]; R = [others[others.length - 1]]; T = others.slice(1, -1); }
+        const tagOf = (p) => (p.out ? `<span class="yn-tag p">${p.place}位</span>` : p.passed ? '<span class="yn-tag n">PASS</span>' : '');
+        const cpuArea = (i, kind) => { const p = pl[i], n = p.out ? 0 : p.hn;
+            return `<div class="cpu-area flex flex-col w-full ${kind === 'top' ? 'max-w-[860px]' : ''} p-3 rounded-2xl transition-all duration-300 glass-panel ${v.ph === 'play' && v.turn === i && !p.out ? 'yn-turn' : ''}">
+              <div class="text-white/90 font-bold text-xs md:text-sm mb-1.5 flex items-center justify-between gap-2 w-full px-1"><span class="flex items-center gap-1.5 whitespace-nowrap">${esc(p.n)}${p.k === 'cpu' ? '<span class="yn-cpu-tag"> (CPU)</span>' : ''}</span><span class="flex items-center gap-1.5 whitespace-nowrap">${tagOf(p)}<span class="text-slate-300 text-[11px]">${n}枚</span></span></div>
+              ${kind === 'top' ? `<div class="cpu-top-card-grid df-topgrid" style="--top-count:${n};--top-half:${Math.ceil(n / 2)};--top-third:${Math.ceil(n / 3)}">${back.repeat(Math.min(n, 14))}</div>` : `<div class="cpu-side-card-grid df-sidegrid">${back.repeat(Math.min(n, 12))}</div>`}</div>`; };
+        let status;
+        if (v.ph === 'roundEnd') status = '🏁 ラウンド終了！';
+        else if (pl[me].out) status = `あがり（${pl[me].place}位）観戦中`;
+        else if (myTurn) status = v.field ? '現在の番: あなた（出すかパス）' : '現在の番: あなた（好きなカードから）';
+        else status = `現在の番: ${esc(pl[v.turn].n)}`;
+        const strip = pl.map((p, i) => `<div class="rounded-xl px-3 py-2 border ${v.ph === 'play' && v.turn === i && !p.out ? 'border-blue-400 bg-blue-500/12 text-blue-200 turn-glow' : 'border-white/10 bg-white/5 text-gray-300'}"><div class="text-[11px] uppercase tracking-wider opacity-70">${i === me ? 'あなた' : esc(p.n)}</div><div class="font-black text-base text-white">${p.pts}<small class="text-[10px] opacity-60">点</small></div></div>`).join('');
+        const fieldInner = v.field ? `<div class="df-field">${v.field.cards.map(c => cardEl(c, 'df-fc')).join('')}</div><div class="yn-cap">${esc(pl[v.field.by].n)}：${label(v.field)}</div>` : '<div class="text-slate-500 font-bold text-xs md:text-sm">場は空です。好きなカードから出せます</div>';
+        const hint = !myTurn ? (pl[me].out ? 'あがりました！ 結果を待ちましょう' : '相手の番です') : sp ? `${label(sp)}を出します` : selC.length ? 'その組み合わせは出せません' : (v.field ? `場と同じ形（${label(v.field)}）で、より${v.rev ? '弱い' : '強い'}元素を` : '出したいカードを選ぼう');
+        const hand = v.hand.map(c => `<div class="transition-transform duration-300">${cardEl(c, `hover:-translate-y-2 cursor-pointer ${UI.sel.includes(c.uid) ? 'yn-sel' : ''}`, `data-f="card" data-u="${c.uid}" role="button"`)}</div>`).join('');
+        const cw = window.innerWidth <= 560 ? 46 - 8 : 64 + 8, avail = Math.max(240, window.innerWidth - 44), nh = v.hand.length;
+        const ov2 = nh > 1 && nh * cw > avail ? -Math.min(cw - 18, Math.ceil((nh * cw - avail) / (nh - 1))) : 0;
+        const roundEnd = v.ph === 'roundEnd' ? `<div class="yn-meal"><div class="yn-meal-box"><div class="yn-meal-h">🏁 第${v.round}ラウンド結果</div>
+          ${v.places.map((i, k) => `<div class="yn-meal-row"><span class="yn-meal-n">${k + 1}位</span><span class="yn-meal-f">${esc(pl[i].n)}${i === me ? '（あなた）' : ''}</span><span class="yn-tag p">+${v.np - (k + 1)}点</span><span class="yn-meal-t">合計 ${pl[i].pts} 点</span></div>`).join('')}
+          <div class="yn-meal-note" style="text-align:center;margin-top:6px">${v.round >= v.rounds ? 'まもなく最終結果です' : 'まもなく次のラウンド（カード交換あり）'}</div></div></div>` : '';
+        ov.innerHTML = `<div class="game-shell yn-shell" style="--cpu-unified: 45px;">
+          <header class="bg-slate-950/85 text-white px-3 md:px-5 py-3 border-b border-white/10 shadow-lg backdrop-blur-xl" style="position:relative;z-index:120">
+            <div class="flex flex-col lg:flex-row lg:justify-between lg:items-center gap-3">
+              <div class="flex flex-wrap items-center gap-2 md:gap-3"><span class="text-white tracking-[0.12em] font-black text-lg">BUNSHI</span><span class="text-xs md:text-sm opacity-80 bg-white/10 px-2 py-1 rounded-full">🧪 大富豪</span><span class="text-xs md:text-sm opacity-80 bg-white/10 px-2 py-1 rounded-full">R ${v.round}/${v.rounds}</span><button type="button" class="yn-quit" data-f="leave">${role === 'none' ? 'とじる' : 'やめる'}</button></div>
+              <div class="phase-badge fixed-turn-status bg-cyan-400/12 text-cyan-200 border border-cyan-300/20 text-xs md:text-sm" role="status"><span class="turn-main-line">${status}</span></div>
+              <div class="top-right-controls"><div class="score-strip text-sm font-medium" style="--np:${v.np}">${strip}</div></div>
+            </div></header>
+          <div class="game-board-grid">
+            <div class="cpu-top-zone ${T.length > 1 ? 'yn-top-multi' : ''}">${T.map(i => `<div class="cpu-top-item">${cpuArea(i, 'top')}</div>`).join('')}</div>
+            <div class="cpu-left-zone">${L.map(i => cpuArea(i, 'side')).join('')}</div>
+            <div class="cpu-right-zone">${R.map(i => cpuArea(i, 'side')).join('')}</div>
+            <div class="center-zone"><div class="center-play-row">
+              <div class="df-info"><div class="mb-1 text-[10px] font-black tracking-[0.18em]" style="color:#60a5fa">STATE</div>
+                <div class="df-badge ${v.rev ? 'on-m' : ''}">🔥 ${v.rev ? '革命中' : '通常'}</div><div class="df-badge ${v.lock !== null ? 'on-n' : ''}">🔒 ${v.lock !== null ? 'しばり ' + SUITS[v.lock][0] : 'なし'}</div></div>
+              <div class="overflow-hidden bg-slate-950/65 rounded-3xl border border-cyan-300/20 flex flex-col items-center justify-center p-4 relative backdrop-blur-xl shadow-[inset_0_0_24px_rgba(0,0,0,0.45),0_12px_40px_rgba(0,0,0,0.25)] z-10" id="field-area"><span class="absolute top-3 left-4 text-[10px] font-black tracking-widest text-cyan-200/55">FIELD</span>${fieldInner}</div>
+            </div><div class="field-status-lane relative z-10 flex items-center justify-center"></div></div>
+          </div>
+          <div class="player-dock"><div class="max-w-[1180px] mx-auto">
+            <div class="player-command-row">
+              <div class="player-guide"><div class="player-guide-fixed font-black text-white"><span class="player-label-slot">あなたの手札</span> <span class="text-slate-400 text-xs">${v.hand.length}枚</span> ${myTurn ? '<span class="bg-blue-500 text-white text-[10px] py-1 rounded-full whitespace-nowrap px-2">あなたの番</span>' : ''}</div></div>
+              <div class="player-actions"><button data-f="play" ${myTurn && sp ? '' : 'disabled'} class="yn-act go">出す</button><button data-f="pass" ${myTurn && v.field ? '' : 'disabled'} class="yn-act gray">パス</button></div>
+              <div class="beginner-hint"><span class="beginner-hint-label">ヒント</span><span class="beginner-hint-text">${hint}</span></div>
+            </div>
+            <div class="player-hand-row df-hand ${myTurn ? 'player-turn-active bg-blue-500/18 ring-2 ring-blue-400 turn-glow' : ''}" style="--ov:${ov2}px">${hand}</div>
+            <div class="yn-logline">${esc(v.log[v.log.length - 1] || '')}</div>
+          </div></div>${roundEnd}</div>`;
+    }
+    function open() {
+        if (!ov) {
+            ov = document.createElement('div'); ov.className = 'yn-ov'; ov.id = 'df-overlay'; document.body.appendChild(ov);
+            ov.addEventListener('click', async (ev) => {
+                const b = ev.target.closest('[data-f]'); if (!b || b.disabled) return;
+                const a = b.getAttribute('data-f');
+                const nm = ov.querySelector('#yn-name'); if (nm) UI.name = cleanName(nm.value);
+                const send = (m) => { try { hostConn.send(m); } catch (e) {} };
+                try {
+                    if (a === 'leave') { const wasIn = role !== 'none'; leave(true); UI.msg = ''; if (!wasIn) { ov.classList.remove('is-open'); return; } }
+                    else if (a === 'npsolo') UI.npSolo = parseInt(b.getAttribute('data-n'), 10);
+                    else if (a === 'solo') startSolo();
+                    else if (a === 'host') { if (UI.name) try { localStorage.setItem('bunshi-online-name', UI.name); } catch (e) {} UI.msg = '部屋をつくっています…'; draw(); await hostRoom(); UI.msg = ''; }
+                    else if (a === 'join') {
+                        const c = (ov.querySelector('#yn-code').value || '').trim().toUpperCase();
+                        if (c.length !== 5) UI.msg = '部屋コードは5文字です';
+                        else { UI.msg = '接続しています…'; draw(); await joinRoom(c); UI.msg = ''; }
+                    }
+                    else if (a === 'np' && role === 'host' && G.phase === 'lobby') { resizeSeats(G.np + parseInt(b.getAttribute('data-d'), 10)); broadcast(); }
+                    else if (a === 'start') startOnline();
+                    else if (a === 'again') again();
+                    else if (a === 'card') { const u = parseInt(b.getAttribute('data-u'), 10); const i = UI.sel.indexOf(u); if (i >= 0) UI.sel.splice(i, 1); else UI.sel.push(u); }
+                    else if (a === 'play' && UI.sel.length) { const us = UI.sel.slice(); UI.sel = []; if (role === 'guest') send({ t: 'play', uids: us }); else play(0, us); }
+                    else if (a === 'pass') { UI.sel = []; if (role === 'guest') send({ t: 'pass' }); else pass(0); }
+                } catch (err) { leave(true); UI.msg = (err && err.message) || describeNetError(err); }
+                draw();
+            });
+        }
+        ov.classList.add('is-open'); draw();
+    }
+    document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-dfg="open"]'); if (b) open(); });
+    window.__dfg = { get G() { return G; }, get V() { return V; }, get role() { return role; }, open, UI, classify, canBeat, lockOk, legal, candidates, play, pass, cpuAct, viewFor, broadcast, startRound, endRound, makeDeck };
 })();
 </script>
 
