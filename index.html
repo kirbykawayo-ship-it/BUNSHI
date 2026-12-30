@@ -108,6 +108,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 .st-chip{min-height:38px;padding:6px 12px;border-radius:999px;border:1px solid #475569;background:#1e293b;color:#94a3b8;font-weight:800;font-size:14px;cursor:pointer;touch-action:manipulation}
 .st-chip.is-on{background:#0369a1;border-color:#38bdf8;color:#fff}
 .st-chip.sm{min-height:32px;padding:4px 9px;font-size:13px}
+.st-preset .st-switch{flex-wrap:wrap}.st-preset .st-switch>span:first-child{flex:1 1 200px}.st-preset .st-switch button{width:auto;padding:8px 12px}
 .st-switch{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;margin-bottom:6px;border-radius:12px;background:#1e293b;border:1px solid #334155;font-weight:800}
 .st-switch button{min-width:70px;min-height:36px;border-radius:999px;border:1px solid #64748b;background:#334155;color:#cbd5e1;font-weight:900;cursor:pointer}
 .st-switch button.is-on{background:#059669;border-color:#34d399;color:#fff}
@@ -690,6 +691,16 @@ const atomOn = (cfg, e) => cfg.atoms[e] !== false && deckCountOf(cfg, e) > 0;
 // 「アトム！宣言」を使うか。ゲストはホストの設定（state.useDeclare）に従う
 const swapOn = () => (typeof isGuest === 'function' && isGuest()) ? state.useSwap !== false : settings.useSwap !== false;
 const declareOn = () => (typeof isGuest === 'function' && isGuest()) ? state.useDeclare !== false : settings.useDeclare !== false;
+// 「標準」＝初期設定のまま（全原子・初期の枚数・反応/役/宣言/交換オン・自作なし）。試合中の実績は標準のときだけ記録される
+function settingsAreStandard(c) {
+    try {
+        return ALL_ELEMENTS.every(e => c.atoms[e] !== false) && !Object.keys(c.deckCounts || {}).length
+            && c.useReaction !== false && c.useYaku !== false && c.useDeclare !== false && c.useSwap !== false
+            && !(c.offYaku || []).length && !(c.customYaku || []).length && !(c.customMolecules || []).length && !(c.customAtoms || []).length;
+    } catch (e) { return false; }
+}
+const isStandardNow = () => { try { return (typeof isGuest === 'function' && isGuest()) ? state.std === true : settingsAreStandard(settings); } catch (e) { return false; } };
+const CUSTOM_BACKUP_KEY = 'bunshi-settings-custom-v1';
 function defaultSettings() {
     return { atoms: Object.fromEntries(ALL_ELEMENTS.map(e => [e, true])), useReaction: true, useYaku: true, offYaku: [], customYaku: [], customMolecules: [], customAtoms: [], deckCounts: {}, useDeclare: true, useSwap: true };
 }
@@ -1782,7 +1793,9 @@ function executePlayCards(playerIdx, cardsToPlay, moleculeName = null, isSpecial
             if (willWin) {
                 // 同じターン内に宣言したばかりの場合はペナルティ
                 const isMolqDeclaredThisTurn = state.molqDeclaredAt[playerIdx] === state.totalTurns;
-                const isValidMolq = !declareOn() || (isMolqDeclared && !isMolqDeclaredThisTurn);
+                // 自分の最初の番で上がる（天和・地和）ときは、宣言する時間がないので、宣言なしで認める
+                const isFirstTurnWin = ((state.turnsTaken || [])[playerIdx] | 0) === 0;
+                const isValidMolq = !declareOn() || isFirstTurnWin || (isMolqDeclared && !isMolqDeclaredThisTurn);
 
                 if (!isValidMolq) {
                     if (!isMolqDeclared) {
@@ -2357,6 +2370,7 @@ function render() {
                             <ul class="list-disc pl-6 space-y-1 text-slate-300 text-sm">
                                 <li class="text-red-400 font-bold">そのターン内に宣言してすぐ上がる（例：カードを引いて、アトム！宣言して、すぐ上がる）のはルール違反となり、5枚ペナルティになります。</li>
                                 <li class="text-red-400 font-bold">宣言を忘れて上がった場合も、上がりは取り消されペナルティとして5枚引かされます。</li>
+                                <li class="text-emerald-300 font-bold">ただし、自分の最初の番で上がる（天和・地和）ときは、宣言なしで上がれます。</li>
                                 <li>山札からカードを引いた結果、リーチ状態でなくなった場合は自動的に解除されます。</li>
                                 <li>自分の番で「宣言取消」を押すと宣言を取り消せます。再宣言した場合は、そのターンからの宣言として扱います。</li>
                             </ul>
@@ -3354,6 +3368,7 @@ function buildViewFor(seat) {
         heStack: state.heStack,
         useDeclare: settings.useDeclare !== false,
         useSwap: settings.useSwap !== false,
+        std: settingsAreStandard(settings),
         shield: rot(state.shield || falses()),
         pick: state.pick ? { seat: (state.pick.seat - seat + NP) % NP, cards: state.pick.cards.map(c => (state.pick.seat === seat && !spec) ? { id: c.id, element: c.element } : { id: c.id, element: null }) } : null,
         phase: state.phase,
@@ -3424,6 +3439,7 @@ function applyHostState(v) {
         heStack: v.heStack,
         useDeclare: v.useDeclare !== false,
         useSwap: v.useSwap !== false,
+        std: v.std === true,
         shield: Array.isArray(v.shield) ? v.shield.map(x => !!x) : falses(),
         pick: v.pick && typeof v.pick === 'object' && Array.isArray(v.pick.cards) ? { seat: v.pick.seat | 0, cards: v.pick.cards.slice(0, 3).map(c => ({ id: String(c.id), element: typeof c.element === 'string' && ALL_ELEMENTS.includes(c.element) ? c.element : null })) } : null,
         phase: v.phase,
@@ -4223,6 +4239,12 @@ function renderSettingsDialog() {
     <div class="st-panel" role="dialog" aria-label="ゲーム設定">
         <div class="st-head">⚙ ゲーム設定</div>
         <div class="st-sub">変更はすぐ保存されます。オンライン対戦ではホストの設定が全員に使われます。</div>
+        <div class="st-sec st-preset">
+            <h3>プリセット</h3>
+            <div class="st-switch"><span>${settingsAreStandard(settings) ? '✅ いまは「標準」です<small style="display:block;font-weight:600;color:#94a3b8">試合中の実績・成績が記録されます</small>' : '🛠 いまは「カスタム」です<small style="display:block;font-weight:600;color:#fbbf24">この設定では、試合中の実績・成績は記録されません</small>'}</span>
+                <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button type="button" data-sa="preset-std" class="${settingsAreStandard(settings) ? 'is-on' : ''}">標準にする</button><button type="button" data-sa="preset-custom">カスタムにもどす</button></span></div>
+            <div class="st-sub" style="margin:0">「標準にする」と、全原子・初期の枚数・反応/役/宣言/交換オンの初期設定になります。いまの設定はとっておくので、「カスタムにもどす」でいつでも戻せます（自作の原子・分子・役もそのままです）。</div>
+        </div>
 
         <div class="st-sec">
             <h3>使う原子（デッキに入る元素）</h3>
@@ -4328,6 +4350,15 @@ function onSettingsClick(e) {
         const next = { ...settings, atoms: { ...settings.atoms, [el]: settings.atoms[el] === false } };
         if (!possibleMoleculesFor(next).length) { renderSettingsDialog(); stMsg('その設定では分子を1つも作れないので、変更できません。'); return; }
         settings = next;
+    } else if (a === 'preset-std') {
+        if (!settingsAreStandard(settings)) { try { localStorage.setItem(CUSTOM_BACKUP_KEY, JSON.stringify(settings)); } catch (er) {} }
+        settings = defaultSettings();
+        stMsg('「標準」にしました。試合中の実績・成績が記録されます。');
+    } else if (a === 'preset-custom') {
+        let raw = null; try { raw = JSON.parse(localStorage.getItem(CUSTOM_BACKUP_KEY)); } catch (er) {}
+        if (!raw) { renderSettingsDialog(); stMsg('もどせるカスタム設定がありません。下の項目を変えると、カスタムになります。'); return; }
+        settings = sanitizeSettings(raw);
+        stMsg('カスタム設定にもどしました。');
     } else if (a === 'dc-inc' || a === 'dc-dec' || a === 'dc-reset') {
         if (a === 'dc-reset') settings.deckCounts = {};
         else {
@@ -4603,6 +4634,7 @@ function mergeStats(a, b) {
 let statsData = (() => { try { return sanitizeStats(JSON.parse(localStorage.getItem(STATS_KEY))); } catch (err) { return emptyStats(); } })();
 function saveStatsLocal() { try { localStorage.setItem(STATS_KEY, JSON.stringify(statsData)); } catch (err) {} }
 function recordRoundStats() {
+    if (!isStandardNow()) return; // 試合中の実績・成績は「標準」の設定のときだけ記録する
     const s = statsData;
     s.rounds++;
     if (state.roundWinner === 0) s.roundWins++;
@@ -5452,7 +5484,16 @@ initAuth();
         { id: 'a_spec', t: 1, icon: '👀', name: '見守り隊', text: '観戦で試合を見る', ok: s => !!s.ach.spec },
         { id: 'a_event', t: 1, icon: '📅', name: 'イベント参加', text: 'イベント戦を遊ぶ', ok: s => !!s.ach.ev1 },
         { id: 'a_mol10c', t: 1, icon: '🧫', name: '見習い研究員', text: '分子を累計10回作る', ok: s => s.molecules >= 10, p: prog('molecules', 10) },
+        { id: 'a_night', t: 1, icon: '🌙', name: '夜ふかし研究員', text: '夜中の0時〜4時に、1ラウンド遊びきる', ok: s => !!s.ach.night },
+        { id: 'a_newyear', t: 1, icon: '🎍', name: 'あけおめ実験', text: '1月1日に、1ラウンド遊びきる', ok: s => !!s.ach.newyear },
+        { id: 'a_xmas', t: 1, icon: '🎄', name: '聖夜のフラスコ', text: '12月25日に、1ラウンド遊びきる', ok: s => !!s.ach.xmas },
         // ★★ ふつう
+        { id: 'a_water10', t: 2, icon: '🚰', name: '水道局', text: '水（H₂O）を10回作る', ok: s => (s.mol['H₂O'] || 0) >= 10, p: s => [Math.min(s.mol['H₂O'] || 0, 10), 10] },
+        { id: 'a_co2_10', t: 2, icon: '🏭', name: '息をするだけで', text: '二酸化炭素（CO₂）を10回作る', ok: s => (s.mol['CO₂'] || 0) >= 10, p: s => [Math.min(s.mol['CO₂'] || 0, 10), 10] },
+        { id: 'a_nacl', t: 2, icon: '🧂', name: 'しお対応', text: '食塩（NaCl）を作る', ok: s => has(s, 'NaCl') },
+        { id: 'a_heavyLose', t: 2, icon: '🧳', name: 'お荷物が多すぎる', text: '手札を10枚以上のこして、ラウンドに負ける', ok: s => !!s.ach.heavyLose },
+        { id: 'a_he3', t: 2, icon: '🎈', name: 'いじわるヘリウム', text: '1ラウンドで「2枚ドロー」のカードを3回出す', ok: s => !!s.ach.he3 },
+        { id: 'a_allH', t: 2, icon: '🫧', name: '水素まみれ', text: '手札が6枚以上、ぜんぶ H になる', ok: s => !!s.ach.allH },
         { id: 'a_mol50', t: 2, icon: '🧪', name: '実験の日々', text: '分子を累計50回作る', ok: s => s.molecules >= 50, p: prog('molecules', 50) },
         { id: 'a_rounds25', t: 2, icon: '🎲', name: 'ラウンドの虫', text: '25ラウンド遊ぶ', ok: s => s.rounds >= 25, p: prog('rounds', 25) },
         { id: 'a_win25', t: 2, icon: '🥇', name: '勝ち慣れてきた', text: 'ラウンドで25回上がる', ok: s => s.roundWins >= 25, p: prog('roundWins', 25) },
@@ -5476,7 +5517,11 @@ initAuth();
         { id: 'a_champ10', t: 3, icon: '🏆', name: '王者の風格', text: '総合優勝を10回', ok: s => s.wins >= 10, p: prog('wins', 10) },
         { id: 'a_react3', t: 3, icon: '🔗', name: '連鎖反応', text: '「連鎖反応」の役を達成する', ok: s => yk(s, '連鎖反応') },
         { id: 'a_noble5', t: 3, icon: '🌌', name: '貴ガス・フルセット', text: 'He・Ne・Ar・Kr・Xe をすべて出したことがある', ok: s => ['He', 'Ne', 'Ar', 'Kr', 'Xe'].every(f => has(s, f)) },
+        { id: 'a_dontmind', t: 3, icon: '🫠', name: 'ドンマイ！', text: '10ラウンド遊んで、一度も上がれていない', ok: s => !!s.ach.dontmind },
+        { id: 'a_debt', t: 3, icon: '💸', name: '借金生活', text: '累計得点が -100 点以下になる', ok: s => !!s.ach.debt },
+        { id: 'a_longRound', t: 3, icon: '🐢', name: '終わらないラウンド', text: '1ラウンドが80ターン以上かかる', ok: s => !!s.ach.longRound },
         // ★★★★ ちょうむずかしい
+        { id: 'a_oneshot', t: 4, icon: '🥊', name: 'ワンパン', text: '自分の1回のプレイだけでラウンドに勝つ', ok: s => !!s.ach.oneshot },
         { id: 'a_master9', t: 4, icon: '⚛️', name: '原子マスター！', text: '試合中、手札を H・He・C・N・O・Ne・Ar・S・Cl ちょうど1枚ずつにする', ok: s => !!s.ach.master9 },
         { id: 'a_stubborn5', t: 4, icon: '🪨', name: '超・固執', text: '5回連続で同じ分子を出す', ok: s => !!s.ach.stubborn5 },
         { id: 'a_quick', t: 4, icon: '⚡', name: '電光石火', text: '自分の3回のプレイ以内で上がる', ok: s => !!s.ach.quick },
@@ -5536,7 +5581,7 @@ initAuth();
     // ---- ゲーム中の出来事を見張る（ホスト・ゲスト・一人用で共通） ----
     const HAND9 = ['H', 'He', 'C', 'N', 'O', 'Ne', 'Ar', 'S', 'Cl'];
     let ctx = null, lastSig = '', endDone = '', gameWins = 0, lastGame = '';
-    const fresh = () => ({ maxHand: 0, heOwn: false, lastMol: null, streak: 0, plays: 0 });
+    const fresh = () => ({ maxHand: 0, heOwn: false, lastMol: null, streak: 0, plays: 0, draw2n: 0 });
     function exactlyOnce(hand, list) {
         if (hand.length !== list.length) return false;
         const c = {}; hand.forEach(x => { c[x.element] = (c[x.element] || 0) + 1; });
@@ -5547,12 +5592,14 @@ initAuth();
             if (typeof state === 'undefined') return;
             if (isSpectator() && state.gameState === 'PLAYING') { unlock('spec'); return; }
             if (state.gameState !== 'PLAYING') { ctx = null; lastSig = ''; return; }
+            if (!isStandardNow()) { ctx = null; return; } // 試合中の実績は「標準」の設定のときだけ
             if (!ctx) ctx = fresh();
             if (state.totalTurns === 0 && ctx.plays) { ctx = fresh(); lastSig = ''; endDone = ''; }
             const hand = (state.players && state.players[0]) || [];
             if (state.roundWinner === null) {
                 ctx.maxHand = Math.max(ctx.maxHand, hand.length);
                 if (hand.length >= 20) unlock('heavy20');
+                if (hand.length >= 6 && hand.every(c => c && c.element === 'H')) unlock('allH');
                 if (exactlyOnce(hand, HAND9)) unlock('master9');
                 if (hand.length === ALL_ELEMENTS.length && exactlyOnce(hand, ALL_ELEMENTS)) unlock('masterAll');
                 if (state.heStack >= 8) unlock('hell');
@@ -5573,7 +5620,7 @@ initAuth();
                             if (ctx.streak >= 3) unlock('stubborn'); if (ctx.streak >= 5) unlock('stubborn5');
                         } else { ctx.lastMol = null; ctx.streak = 0; }
                         const draw2 = lp.type === 'special' && (FX_OF[lp.name] === 'draw2' || (FXC_OF[lp.name] && FXC_OF[lp.name].draw));
-                        if (draw2) ctx.heOwn = true;
+                        if (draw2) { ctx.heOwn = true; ctx.draw2n = (ctx.draw2n || 0) + 1; if (ctx.draw2n >= 3) unlock('he3'); }
                     }
                 }
             }
@@ -5582,6 +5629,15 @@ initAuth();
                 if (endDone !== key) {
                     endDone = key;
                     if (state.round === 1) gameWins = 0;
+                    const now = new Date(), hr = now.getHours();
+                    if (hr >= 0 && hr < 4) unlock('night');
+                    if (now.getMonth() === 0 && now.getDate() === 1) unlock('newyear');
+                    if (now.getMonth() === 11 && now.getDate() === 25) unlock('xmas');
+                    if (state.roundWinner !== 0 && hand.length >= 10) unlock('heavyLose');
+                    if (state.roundWinner === 0 && ctx.plays === 1) unlock('oneshot');
+                    if (state.totalTurns >= 80) unlock('longRound');
+                    if (statsData.rounds >= 10 && statsData.roundWins === 0) unlock('dontmind');
+                    if (statsData.points <= -100) unlock('debt');
                     if (state.roundWinner === 0) {
                         gameWins++;
                         if (ctx.maxHand >= 12) unlock('comeback');
@@ -5594,8 +5650,8 @@ initAuth();
     }
     setInterval(() => { tick(); check(); }, 400);
     // ♻交換
-    try { const _sw = executeSwapCards; executeSwapCards = function (seat) { const r = _sw.apply(this, arguments); if (r && seat === 0) unlock('swap'); return r; }; } catch (e) {}
-    try { const _gs = guestSend; guestSend = function (action) { if (action === 'swap-cards') unlock('swap'); return _gs.apply(this, arguments); }; } catch (e) {}
+    try { const _sw = executeSwapCards; executeSwapCards = function (seat) { const r = _sw.apply(this, arguments); if (r && seat === 0 && isStandardNow()) unlock('swap'); return r; }; } catch (e) {}
+    try { const _gs = guestSend; guestSend = function (action) { if (action === 'swap-cards' && isStandardNow()) unlock('swap'); return _gs.apply(this, arguments); }; } catch (e) {}
     // スタンプ・イベント
     window.__achStamp = () => unlock('stamp');
     window.__achEvent = (id) => { unlock('ev1'); unlock('evp_' + id); };
