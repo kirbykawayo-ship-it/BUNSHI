@@ -1798,6 +1798,7 @@ function executePlayCards(playerIdx, cardsToPlay, moleculeName = null, isSpecial
                 const isValidMolq = !declareOn() || isFirstTurnWin || (isMolqDeclared && !isMolqDeclaredThisTurn);
 
                 if (!isValidMolq) {
+                    if (playerIdx === 0 && isStandardNow()) { try { window.__achUnlock('penalty'); } catch (er) {} }
                     if (!isMolqDeclared) {
                         showPopup(`宣言忘れ！<br>${ATOM_DECLARATION_PENALTY}枚ペナルティ`, 'danger');
                     } else {
@@ -4391,6 +4392,7 @@ function onSettingsClick(e) {
         const label = String(stDraft.label || '').replace(/[<>&"'`]/g, '').trim();
         if (!label) { stMsg('役の名前を入力してください。'); return; }
         settings.customYaku = settings.customYaku.concat({ label, pts: stDraft.pts, count: stDraft.count, set: stDraft.set.slice() });
+        try { window.__achUnlock('newyaku'); } catch (er) {}
         stDraft = { label: '', pts: 5, count: 2, set: [] };
     } else if (a === 'atom-kind' || a === 'atom-fx' || a === 'atom-color') {
         const v = t.getAttribute('data-v');
@@ -4411,6 +4413,7 @@ function onSettingsClick(e) {
         if (BASE_SYMBOLS.includes(sym) || settings.customAtoms.some(x => x.sym === sym)) { stMsgAtom('その記号はすでに使われています。'); return; }
         settings.customAtoms = settings.customAtoms.concat({ sym, num: stAtom.num, kind: stAtom.kind, fx: stAtom.kind === 'special' ? stAtom.fx : '', fxc: stAtom.kind === 'special' && stAtom.fx === 'custom' ? sanitizeFxc(stAtom.fxc) : null, color: stAtom.color, count: stAtom.count });
         stAtom = newStAtom();
+        try { window.__achUnlock('newatom'); } catch (er) {}
     } else if (a === 'del-atom') {
         const sym = t.getAttribute('data-sym');
         settings.customAtoms = settings.customAtoms.filter(x => x.sym !== sym);
@@ -4435,6 +4438,7 @@ function onSettingsClick(e) {
         const sig = molSignature(stMol.req);
         if (MOLECULES.some(m => molSignature(m.req) === sig)) { stMsgMol('同じ組み合わせの分子がすでにあります。'); return; }
         settings.customMolecules = settings.customMolecules.concat({ label, req: { ...stMol.req }, order: stMol.order.slice() });
+        try { window.__achUnlock('newmol'); } catch (er) {}
         stMol = { label: '', req: {}, order: [] };
     } else if (a === 'del-mol') {
         const sig = t.getAttribute('data-sig');
@@ -4613,7 +4617,7 @@ function sanitizeStats(raw) {
     if (!raw || typeof raw !== 'object') return s;
     STATS_COUNTERS.forEach(k => { const n = Number(raw[k]); s[k] = Number.isFinite(n) ? Math.max(0, Math.min(1e7, Math.floor(n))) : 0; });
     const pn = Number(raw.points); s.points = Number.isFinite(pn) ? Math.max(-1e7, Math.min(1e7, Math.round(pn))) : 0;
-    if (raw.ach && typeof raw.ach === 'object') Object.keys(raw.ach).slice(0, 200).forEach(k => { const n = Number(raw.ach[k]); if (/^[a-z0-9_]{1,24}$/.test(k) && Number.isFinite(n) && n > 0) s.ach[k] = Math.floor(n); });
+    if (raw.ach && typeof raw.ach === 'object') Object.keys(raw.ach).slice(0, 200).forEach(k => { const n = Number(raw.ach[k]); if (/^[A-Za-z0-9_]{1,24}$/.test(k) && Number.isFinite(n) && n > 0) s.ach[k] = Math.floor(n); });
     ['mol', 'yk'].forEach(k => {
         if (!raw[k] || typeof raw[k] !== 'object') return;
         Object.keys(raw[k]).slice(0, 300).forEach(key => {
@@ -5558,6 +5562,60 @@ initAuth();
         { id: 'a_everything', t: 5, icon: '🎖️', name: '実績コンプリート', text: 'ほかの実績をすべて解除する', ok: s => BADGES.filter(b => b.id !== 'a_everything').every(b => b.ok(s)) }
     ];
     ADD.forEach(b => { if (!BADGES.some(x => x.id === b.id)) BADGES.push(b); });
+    // ---- ユーモア・行動系の実績（分子ネタ以外） ----
+    const ADD2 = [
+        { id: 'a_decl', t: 1, icon: '📣', name: 'アトム！と叫ぶ', text: 'はじめて「アトム！宣言」をする', ok: s => !!s.ach.decl },
+        { id: 'a_cancel', t: 1, icon: '🙈', name: '前言撤回', text: 'アトム！宣言を取り消す', ok: s => !!s.ach.cancel },
+        { id: 'a_penalty', t: 1, icon: '😱', name: '宣言わすれ…', text: '宣言ミスのペナルティ（5枚）を受ける', ok: s => !!s.ach.penalty },
+        { id: 'a_heUse', t: 1, icon: '🛡️', name: 'ヘリウムの盾', text: 'Heを使って、ヘリウムのドローを防ぐ', ok: s => !!s.ach.heUse },
+        { id: 'a_useNe', t: 1, icon: '⏭️', name: 'スキップ！', text: 'Neを出して、相手の番を飛ばす', ok: s => !!s.ach.useNe },
+        { id: 'a_useAr', t: 1, icon: '🔃', name: 'リバース！', text: 'Arを出して、順番を逆にする', ok: s => !!s.ach.useAr },
+        { id: 'a_useKr', t: 1, icon: '🔁', name: 'もう一回！', text: 'Krを出して、もう一度自分の番にする', ok: s => !!s.ach.useKr },
+        { id: 'a_useXe', t: 1, icon: '🍽️', name: 'みんなで引こう', text: 'Xeを出して、全員にカードを引かせる', ok: s => !!s.ach.useXe },
+        { id: 'a_useRn', t: 1, icon: '🎁', name: 'おしつけ', text: 'Rnを出して、カードをおしつける', ok: s => !!s.ach.useRn },
+        { id: 'a_last1', t: 1, icon: '☝️', name: 'ラスト1枚！', text: '手札が1枚になる', ok: s => !!s.ach.last1 },
+        { id: 'a_swap3', t: 1, icon: '🔄', name: '全とっかえ', text: '♻交換で、3枚まとめて入れ替える', ok: s => !!s.ach.swap3 },
+        { id: 'a_easyWin', t: 1, icon: '🍼', name: 'やさしい世界', text: '初級で、ラウンドに勝つ', ok: s => !!s.ach.easyWin },
+        { id: 'a_lastPlace', t: 1, icon: '🐢', name: 'ビリでも笑顔', text: '1ゲームを、ひとりだけ最下位で終える', ok: s => !!s.ach.lastPlace },
+        { id: 'a_allLose', t: 1, icon: '🏳️', name: '全敗', text: '1ゲームの全ラウンドで負ける', ok: s => !!s.ach.allLose },
+        { id: 'a_valentine', t: 1, icon: '🍫', name: 'バレンタイン実験', text: '2月14日に、1ラウンド遊びきる', ok: s => !!s.ach.valentine },
+        { id: 'a_halloween', t: 1, icon: '🎃', name: 'ハロウィンの錬金術', text: '10月31日に、1ラウンド遊びきる', ok: s => !!s.ach.halloween },
+        { id: 'a_tanabata', t: 1, icon: '🎋', name: '七夕の化学', text: '7月7日に、1ラウンド遊びきる', ok: s => !!s.ach.tanabata },
+        { id: 'a_piday', t: 1, icon: '🥧', name: '円周率の日', text: '3月14日に、1ラウンド遊びきる', ok: s => !!s.ach.piday },
+        { id: 'a_lunch', t: 1, icon: '🍱', name: 'お昼休みの実験', text: 'お昼の12時台に、1ラウンド遊びきる', ok: s => !!s.ach.lunch },
+        { id: 'a_morning', t: 1, icon: '🐓', name: '早起き研究員', text: '朝の5時〜7時に、1ラウンド遊びきる', ok: s => !!s.ach.morning },
+        { id: 'a_dfgPlay', t: 1, icon: '🧪', name: '大富豪デビュー', text: '元素大富豪で遊ぶ', ok: s => !!s.ach.dfgPlay },
+        { id: 'a_swapMany', t: 2, icon: '🌀', name: '迷走中', text: '1ラウンドで、♻交換を3回使う', ok: s => !!s.ach.swapMany },
+        { id: 'a_pass3', t: 2, icon: '🪑', name: '見送り三振', text: '1ラウンドで、パスを3回つづける', ok: s => !!s.ach.pass3 },
+        { id: 'a_heTake', t: 2, icon: '🤲', name: 'ぜんぶ受けとめる', text: '4枚以上たまったHeを、すべて引きとる', ok: s => !!s.ach.heTake },
+        { id: 'a_nobleHand', t: 2, icon: '🎪', name: '貴ガスパーティ', text: '手札に、特殊カード（He〜Rn）が4枚以上ある', ok: s => !!s.ach.nobleHand },
+        { id: 'a_dealH', t: 2, icon: '🌧️', name: '水素の雨', text: '配られた手札に、Hが5枚以上ある', ok: s => !!s.ach.dealH },
+        { id: 'a_closeCall', t: 2, icon: '😅', name: '間一髪', text: '勝ったとき、誰かの手札が1枚だけだった', ok: s => !!s.ach.closeCall },
+        { id: 'a_bigDamage', t: 2, icon: '🔥', name: '大やけど', text: '1ラウンドで -60点 以下になる', ok: s => !!s.ach.bigDamage },
+        { id: 'a_hardWin', t: 2, icon: '🌶️', name: '辛口の勝利', text: '上級で、ラウンドに勝つ', ok: s => !!s.ach.hardWin },
+        { id: 'a_slow', t: 2, icon: '🤔', name: '長考の末に', text: '1ラウンドに10分以上かける', ok: s => !!s.ach.slow },
+        { id: 'a_onlineWin', t: 2, icon: '🌐', name: 'ネットの勝者', text: 'オンラインで、ラウンドに勝つ', ok: s => !!s.ach.onlineWin },
+        { id: 'a_moleday', t: 2, icon: '🐹', name: 'モルの日', text: '10月23日に、1ラウンド遊びきる', ok: s => !!s.ach.moleday },
+        { id: 'a_fri13', t: 2, icon: '🔪', name: '13日の金曜日', text: '13日の金曜日に、1ラウンド遊びきる', ok: s => !!s.ach.fri13 },
+        { id: 'a_newatom', t: 2, icon: '🆕', name: '新元素発見！', text: '設定で、自作の原子をつくる', ok: s => !!s.ach.newatom },
+        { id: 'a_newmol', t: 2, icon: '🧬', name: '分子デザイナー', text: '設定で、自作の分子をつくる', ok: s => !!s.ach.newmol },
+        { id: 'a_newyaku', t: 2, icon: '📝', name: '役づくり職人', text: '設定で、自作の役をつくる', ok: s => !!s.ach.newyaku },
+        { id: 'a_dfgWin', t: 2, icon: '🎩', name: '大富豪になった', text: '元素大富豪で、ラウンド1位であがる', ok: s => !!s.ach.dfgWin },
+        { id: 'a_dfgRev', t: 2, icon: '💥', name: '革命だ！', text: '元素大富豪で、革命を起こす', ok: s => !!s.ach.dfgRev },
+        { id: 'a_nobleSis', t: 3, icon: '👯', name: '貴ガス三姉妹', text: '1ラウンドで、3種類の特殊カードを出す', ok: s => !!s.ach.noble3 },
+        { id: 'a_deck0', t: 3, icon: '🕳️', name: '山札がからっぽ', text: '山札がなくなる', ok: s => !!s.ach.deck0 },
+        { id: 'a_distinct10', t: 3, icon: '📚', name: '手札が図鑑', text: '手札に、10種類以上の元素がそろう', ok: s => !!s.ach.distinct10 },
+        { id: 'a_dupes8', t: 3, icon: '👑', name: 'ダブりの帝王', text: '手札に、同じ元素が8枚以上ある', ok: s => !!s.ach.dupes8 },
+        { id: 'a_dealNoble', t: 3, icon: '🍀', name: '貴ガスに愛された', text: '配られた手札に、特殊カードが3枚以上ある', ok: s => !!s.ach.dealNoble },
+        { id: 'a_dealDiff', t: 3, icon: '🌈', name: 'バラバラ配牌', text: '配られた手札が、すべてちがう元素', ok: s => !!s.ach.dealDiff },
+        { id: 'a_shutout', t: 3, icon: '💪', name: '圧勝', text: '勝ったとき、全員が7枚以上のこっていた', ok: s => !!s.ach.shutout },
+        { id: 'a_closeGame', t: 3, icon: '🤏', name: '紙一重', text: '2位と3点以内の差で、総合優勝する', ok: s => !!s.ach.closeGame },
+        { id: 'a_bonusRich', t: 3, icon: '💰', name: '役でガッポリ', text: '1ラウンドの役・反応ボーナスが、合計40点以上', ok: s => !!s.ach.bonusRich },
+        { id: 'a_fast', t: 3, icon: '⚡', name: 'せっかち', text: '最初の番から60秒以内に、ラウンドに勝つ', ok: s => !!s.ach.fast },
+        { id: 'a_miracle', t: 4, icon: '☄️', name: '最終ラウンドの奇跡', text: '第1ラウンドで最下位から、総合優勝する', ok: s => !!s.ach.miracle },
+        { id: 'a_hardChamp', t: 4, icon: '🌶️', name: '激辛マスター', text: '上級で、総合優勝する', ok: s => !!s.ach.hardChamp },
+    ];
+    ADD2.forEach(b => { if (!BADGES.some(x => x.id === b.id)) BADGES.push(b); });
     const badgeEv = ['evall']; // 'evall' は下で自動に付ける
 
     function unlock(k) {
@@ -5599,8 +5657,8 @@ initAuth();
 
     // ---- ゲーム中の出来事を見張る（ホスト・ゲスト・一人用で共通） ----
     const HAND9 = ['H', 'He', 'C', 'N', 'O', 'Ne', 'Ar', 'S', 'Cl'];
-    let ctx = null, lastSig = '', endDone = '', gameWins = 0, lastGame = '';
-    const fresh = () => ({ maxHand: 0, heOwn: false, lastMol: null, streak: 0, plays: 0, draw2n: 0, spN: 0, lastSp: false });
+    let ctx = null, lastSig = '', endDone = '', gameWins = 0, lastGame = '', r1Last = false;
+    const fresh = () => ({ maxHand: 0, heOwn: false, lastMol: null, streak: 0, plays: 0, draw2n: 0, spN: 0, lastSp: false, t0: Date.now(), swaps: 0, passes: 0, spTypes: [], dealt: false });
     function exactlyOnce(hand, list) {
         if (hand.length !== list.length) return false;
         const c = {}; hand.forEach(x => { c[x.element] = (c[x.element] || 0) + 1; });
@@ -5619,6 +5677,20 @@ initAuth();
                 ctx.maxHand = Math.max(ctx.maxHand, hand.length);
                 if (hand.length >= 20) unlock('heavy20');
                 if (hand.length >= 6 && hand.every(c => c && c.element === 'H')) unlock('allH');
+                if (state.totalTurns === 0) ctx.t0 = Date.now();
+                const els = hand.map(c => c && c.element), cnt = {}; els.forEach(e => { cnt[e] = (cnt[e] || 0) + 1; });
+                const spHand = hand.filter(c => c && SPECIAL_ELEMENTS.includes(c.element)).length;
+                if (!ctx.dealt && hand.length >= 5 && state.totalTurns === 0) {
+                    ctx.dealt = true;
+                    if (spHand >= 3) unlock('dealNoble');
+                    if ((cnt.H || 0) >= 5) unlock('dealH');
+                    if (new Set(els).size === hand.length) unlock('dealDiff');
+                }
+                if (new Set(els).size >= 10) unlock('distinct10');
+                if (Math.max(0, ...Object.values(cnt)) >= 8) unlock('dupes8');
+                if (spHand >= 4) unlock('nobleHand');
+                if (hand.length === 1 && state.totalTurns > 0) unlock('last1');
+                if (state.totalTurns > 0 && state.deck && state.deck.length === 0) unlock('deck0');
                 if (exactlyOnce(hand, HAND9)) unlock('master9');
                 if (hand.length === ALL_ELEMENTS.length && exactlyOnce(hand, ALL_ELEMENTS)) unlock('masterAll');
                 if (state.heStack >= 8) unlock('hell');
@@ -5639,6 +5711,11 @@ initAuth();
                             if (ctx.streak >= 3) unlock('stubborn'); if (ctx.streak >= 5) unlock('stubborn5');
                         } else { ctx.lastMol = null; ctx.streak = 0; }
                         ctx.lastSp = lp.type === 'special';
+                        if (ctx.lastSp) {
+                            const k = { Ne: 'useNe', Ar: 'useAr', Kr: 'useKr', Xe: 'useXe', Rn: 'useRn' }[lp.name]; if (k) unlock(k);
+                            if (!ctx.spTypes.includes(lp.name)) ctx.spTypes.push(lp.name);
+                            if (ctx.spTypes.length >= 3) unlock('noble3');
+                        }
                         if (ctx.lastSp) { ctx.spN = (ctx.spN || 0) + 1; if (ctx.spN >= 5) unlock('noblefan'); }
                         const draw2 = lp.type === 'special' && (FX_OF[lp.name] === 'draw2' || (FXC_OF[lp.name] && FXC_OF[lp.name].draw));
                         if (draw2) { ctx.heOwn = true; ctx.draw2n = (ctx.draw2n || 0) + 1; if (ctx.draw2n >= 3) unlock('he3'); }
@@ -5666,14 +5743,58 @@ initAuth();
                         if (ctx.plays > 0 && ctx.plays <= 3) unlock('quick');
                     }
                     if (state.round >= MAX_ROUNDS && gameWins >= MAX_ROUNDS) unlock('perfect');
+                    {
+                        const others = (state.players || []).filter((_, i) => i !== 0), sc = state.scores || [], md = now.getMonth(), dd = now.getDate();
+                        if (state.roundWinner === 0) {
+                            if (others.length && others.every(h => h.length >= 7)) unlock('shutout');
+                            if (others.some(h => h.length === 1)) unlock('closeCall');
+                            if (state.difficulty === 'easy') unlock('easyWin');
+                            if (state.difficulty === 'hard') unlock('hardWin');
+                            if (Date.now() - ctx.t0 <= 60000) unlock('fast');
+                            if (typeof isOnline === 'function' && isOnline()) unlock('onlineWin');
+                        }
+                        if (Date.now() - ctx.t0 >= 600000) unlock('slow');
+                        if (((state.roundScores || [])[0] || 0) <= -60) unlock('bigDamage');
+                        if (((state.roundBonus || [])[0] || 0) >= 40) unlock('bonusRich');
+                        if (md === 1 && dd === 14) unlock('valentine');
+                        if (md === 9 && dd === 31) unlock('halloween');
+                        if (md === 6 && dd === 7) unlock('tanabata');
+                        if (md === 2 && dd === 14) unlock('piday');
+                        if (md === 9 && dd === 23) unlock('moleday');
+                        if (now.getDay() === 5 && dd === 13) unlock('fri13');
+                        if (hr === 12) unlock('lunch');
+                        if (hr >= 5 && hr < 7) unlock('morning');
+                        if (state.round === 1 && sc.length) r1Last = sc[0] === Math.min(...sc) && sc.filter(x => x === sc[0]).length === 1;
+                        if (state.round >= MAX_ROUNDS && sc.length) {
+                            const mx = Math.max(...sc), mn = Math.min(...sc), srt = sc.slice().sort((a, b) => b - a), champ = sc[0] === mx;
+                            if (champ && r1Last) unlock('miracle');
+                            if (champ && state.difficulty === 'hard') unlock('hardChamp');
+                            if (champ && srt.length > 1 && srt[0] - srt[1] <= 3) unlock('closeGame');
+                            if (sc[0] === mn && sc.filter(x => x === mn).length === 1) unlock('lastPlace');
+                            if (gameWins === 0) unlock('allLose');
+                        }
+                    }
                 }
             }
         } catch (e) {}
     }
     setInterval(() => { tick(); check(); }, 400);
     // ♻交換
-    try { const _sw = executeSwapCards; executeSwapCards = function (seat) { const r = _sw.apply(this, arguments); if (r && seat === 0 && isStandardNow()) unlock('swap'); return r; }; } catch (e) {}
+    try { const _sw = executeSwapCards; executeSwapCards = function (seat, ids) { const r = _sw.apply(this, arguments); if (r && seat === 0 && isStandardNow()) { unlock('swap'); if (ids && ids.length >= 3) unlock('swap3'); if (ctx) { ctx.swaps = (ctx.swaps || 0) + 1; if (ctx.swaps >= 3) unlock('swapMany'); } } return r; }; } catch (e) {}
     try { const _gs = guestSend; guestSend = function (action) { if (action === 'swap-cards' && isStandardNow()) unlock('swap'); return _gs.apply(this, arguments); }; } catch (e) {}
+    // 操作（宣言・パス・Heの防御）を見張る
+    document.addEventListener('click', (ev) => {
+        try {
+            if (!isStandardNow() || typeof state === 'undefined' || state.gameState !== 'PLAYING' || isSpectator()) return;
+            const b = ev.target.closest && ev.target.closest('[data-action]'); if (!b || b.disabled) return;
+            const a = b.getAttribute('data-action'); if (!ctx) ctx = fresh();
+            if (a === 'declare-molq' && state.turn === 0) { const was = !!state.molqStatus[0]; setTimeout(() => { const now = !!state.molqStatus[0]; if (!was && now) unlock('decl'); if (was && !now) unlock('cancel'); }, 150); }
+            else if (a === 'pass') { ctx.passes = (ctx.passes || 0) + 1; if (ctx.passes >= 3) unlock('pass3'); }
+            else if (a === 'play-cards' || a === 'draw-card') ctx.passes = 0;
+            else if (a === 'he-defense-use') unlock('heUse');
+            else if (a === 'he-defense-skip' && state.heStack >= 4) unlock('heTake');
+        } catch (e) {}
+    }, true);
     // スタンプ・イベント
     window.__achStamp = () => unlock('stamp');
     window.__achEvent = (id) => { unlock('ev1'); unlock('evp_' + id); };
@@ -6225,6 +6346,7 @@ initAuth();
 (function () {
     'use strict';
     const PFX = 'bunshi-dfg-';
+    const ach = (k) => { try { if (window.__achUnlock) window.__achUnlock(k); } catch (e) {} };
     const CFGKEY = 'bunshi-dfg-cfg';
     const CFG_DEF = { rounds: 3, eight: true, rev: true, lock: true, seq: true, joker: true, exch: true, jback: false, fxs: true, react: true };
     const CFG_FLAGS = [['eight', '💨 8切り', '8（酸素O）を出すと場が流れる'], ['rev', '🔥 革命', '同じ元素4枚（階段は5枚以上）で強さが逆転'], ['lock', '🔒 しばり', '同じ状態が2回続くとその状態しか出せない'], ['seq', '🪜 階段', '同じ状態で連続した3枚以上'], ['joker', '🧪 ジョーカー', 'デッキに2枚入る（何にでも化ける）'], ['exch', '🃏 カード交換', '次のラウンドの初めに大富豪⇔大貧民で2枚交換'], ['fxs', '⚛️ 元素の特性', 'Li・Be・B・C・N・F・Ne・Na・Mg・Al・Hを出すと、元素ごとの効果が発動（Heは不活性で効果なし）'], ['react', '💥 化合反応', '場の元素と結びつく元素を出すと（H→O で水など）、最弱カードを1枚捨てられる'], ['jback', '↩️ Jバック（11バック）', 'J（Na）を出すと、場が流れるまで強さが逆になる']];
@@ -6371,6 +6493,7 @@ initAuth();
         G.field = { type: p.type, n: p.n, r: p.r, sig: p.sig, lo: p.lo || 0, hi: p.hi || 0, cards: cards.slice().sort(cardSort), by: seat };
         G.lastBy = seat; G.passed = G.seats.map(() => false);
         addLog(`${s.name}が ${label(p)} を出した（${cards.slice().sort(cardSort).map(c => c.j ? '🧪' : EL[c.r - 1]).join(' ')}）`);
+        if (p.rev && seat === 0) ach('dfgRev');
         if (p.rev) { G.rev = !G.rev; fx(-1, '🔥 革命！', erev() ? '強さが逆になった' : '強さがもとにもどった', 'm'); addLog('🔥 革命！'); }
         if (p.jb && !p.eight) { G.back = !G.back; fx(-1, '↩️ Jバック！', erev() ? '場が流れるまで強さが逆' : '強さがもとにもどった', 'm'); addLog('↩️ Jバック！'); }
         if (!s.hand.length) {
@@ -6596,6 +6719,8 @@ initAuth();
         if (!ov || !ov.classList.contains('is-open')) return;
         if (V && V.cfg) CFG = V.cfg;
         if (V && role !== 'none') pumpFx(V);
+        if (V && role !== 'none' && V.ph && V.ph !== 'lobby') ach('dfgPlay');
+        if (V && V.ph === 'roundEnd' && V.places && V.places[0] === V.you) ach('dfgWin');
         UI.oldF = null; try { const of = ov.querySelector('#field-area > .df-field'); if (of) UI.oldF = { node: of.cloneNode(true), rect: of.getBoundingClientRect() }; } catch (er) {}
         UI.lastRects = {}; try { ov.querySelectorAll('.df-hand [data-f="card"]').forEach(e => { UI.lastRects[e.getAttribute('data-u')] = e.getBoundingClientRect(); }); } catch (er) {}
         if (role === 'none' || !V || V.ph === 'lobby' || V.ph === 'over') UI.lastHtml = '';
