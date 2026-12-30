@@ -690,13 +690,16 @@ const deckCountOf = (cfg, e) => (cfg.deckCounts && Number.isFinite(cfg.deckCount
 const atomOn = (cfg, e) => cfg.atoms[e] !== false && deckCountOf(cfg, e) > 0;
 // 「アトム！宣言」を使うか。ゲストはホストの設定（state.useDeclare）に従う
 const swapOn = () => (typeof isGuest === 'function' && isGuest()) ? state.useSwap !== false : settings.useSwap !== false;
-// ➕加点方式：分子を作ると、使った原子の枚数ぶん点が入る（特殊カードは1点）。あがりボーナス+10点。残った手札の減点はなし
-const PLUS_FINISH_BONUS = 10;
+// ➕加点方式：出したカードの原子番号ぶん点が入る。貴ガスは1枚5点。ヘリウム返し（Heの積み重ね）は、最後にHeを出した人が総取り。
+// 難しい役（10点以上）は、その点がさらに2倍プラスされる。あがりボーナス+30点。残った手札の減点はなし
+const PLUS_FINISH_BONUS = 30, PLUS_NOBLE_PTS = 5, HARD_YAKU_PTS = 10, HARD_YAKU_EXTRA = 2;
 const plusOn = () => (typeof isGuest === 'function' && isGuest()) ? state.scoreMode === 'plus' : settings.scoreMode === 'plus';
-const molPlusPoints = (f) => {
-    if (SPECIAL_ELEMENTS.includes(f)) return 1;
-    const m = MOLECULES.find(x => getMoleculeFormula(x.name) === f);
-    return m ? Object.values(m.req || {}).reduce((a, n) => a + n, 0) : 0;
+const plusCardPoints = (cards) => (cards || []).reduce((s, c) => s + (c && c.element ? (ATOMIC_NUMBERS[c.element] || 0) : 0), 0);
+// ヘリウム返しが終わったとき（だれかがドローを引き受けたとき）、たまった点を最後にHeを出した人に渡す
+const heResolvePatch = () => {
+    const g = (state.plusGain || zeros()).slice();
+    if ((state.hePot || 0) > 0 && state.heLast >= 0) g[state.heLast] += state.hePot;
+    return { plusGain: g, hePot: 0, heLast: -1 };
 };
 const declareOn = () => (typeof isGuest === 'function' && isGuest()) ? state.useDeclare !== false : settings.useDeclare !== false;
 // 「標準」＝初期設定のまま（全原子・初期の枚数・反応/役/宣言/交換オン・自作なし）。試合中の実績は標準のときだけ記録される
@@ -995,7 +998,7 @@ let state = {
     players: emptyLists(),
     turn: 0,
     direction: 1,
-    heStack: 0,
+    heStack: 0, plusGain: zeros(), hePot: 0, heLast: -1,
     phase: 'INIT',
     selectedCards: [],
     lastPlayed: null,
@@ -1105,7 +1108,7 @@ function returnToTitleNow(notice) {
         players: emptyLists(),
         turn: 0,
         direction: 1,
-        heStack: 0,
+        heStack: 0, plusGain: zeros(), hePot: 0, heLast: -1,
         phase: 'INIT',
         selectedCards: [],
         lastPlayed: null,
@@ -1265,7 +1268,7 @@ function startRound(difficulty = null) {
         players: initialPlayers,
         turn: 0,
         direction: 1,
-        heStack: 0,
+        heStack: 0, plusGain: zeros(), hePot: 0, heLast: -1,
         phase: 'INIT',
         lastPlayed: null,
         selectedCards: [],
@@ -1332,9 +1335,10 @@ function endRound(winnerIndex) {
     if (state.gameState !== 'PLAYING' || state.roundWinner !== null) return;
     const roundBonus = seatList().map(i => ((state.yakuLog && state.yakuLog[i]) || []).reduce((sum, e) => sum + (e.pts || 0), 0));
     const plus = plusOn();
-    const roundMol = state.players.map((_, idx) => plus ? (((state.moleculeLog || [])[idx]) || []).reduce((s, f) => s + molPlusPoints(f), 0) : 0);
+    const roundMol = plus ? heResolvePatch().plusGain : zeros(); // 出したカードの点（ヘリウム返しの総取りぶんも含む）
+    const roundHard = state.players.map((_, idx) => plus ? (((state.yakuLog || [])[idx]) || []).filter(e => e.kind === '役' && (e.pts || 0) >= HARD_YAKU_PTS).reduce((s, e) => s + e.pts * HARD_YAKU_EXTRA, 0) : 0);
     const roundScores = state.players.map((hand, idx) => {
-        if (plus) return roundMol[idx] + (idx === winnerIndex ? PLUS_FINISH_BONUS : 0) + roundBonus[idx];
+        if (plus) return roundMol[idx] + (idx === winnerIndex ? PLUS_FINISH_BONUS : 0) + roundBonus[idx] + roundHard[idx];
         const base = idx === winnerIndex ? 0 : -calculateHandScore(hand);
         return base + roundBonus[idx];
     });
@@ -1346,6 +1350,7 @@ function endRound(winnerIndex) {
         roundScores: roundScores,
         roundBonus: roundBonus,
         roundMol: roundMol,
+        roundHard: roundHard,
         roundWinner: winnerIndex, 
         showScoreModal: false,
         selectedCards: [],
@@ -1794,8 +1799,15 @@ function executePlayCards(playerIdx, cardsToPlay, moleculeName = null, isSpecial
                 }
             }
             const bonusResult = evaluatePlayBonuses(playerIdx, moleculeName, isSpecial, specialElement, willWin);
+            let plusPatch = {};
+            if (plusOn()) {
+                const pg = (state.plusGain || zeros()).slice(); plusPatch = { plusGain: pg };
+                if (!isSpecial) pg[playerIdx] += plusCardPoints(cardsToPlay);
+                else if (newHeStack > state.heStack) { plusPatch.hePot = (state.hePot || 0) + PLUS_NOBLE_PTS; plusPatch.heLast = playerIdx; } // ヘリウム返し：最後に出した人が総取り
+                else pg[playerIdx] += PLUS_NOBLE_PTS;
+            }
             state = { ...state, deck: xeDeck, molqStatus: xeMolq, players: newPlayers, lastPlayed: newLastPlayed, direction: nextDir, heStack: newHeStack, shield: newShield,
-                moleculeLog: bonusResult.moleculeLog, yakuLog: bonusResult.yakuLog };
+                moleculeLog: bonusResult.moleculeLog, yakuLog: bonusResult.yakuLog, ...plusPatch };
             bonusResult.gained.forEach((g, i) => {
                 scheduleGameTimeout(() => {
                     const who = (playerIdx === 0 && !isOnline()) ? '' : `P${playerIdx + 1} `;
@@ -2012,7 +2024,7 @@ function processCPUTurn() {
         } else {
             showPopup(`Heペナルティ: ${state.heStack}枚ドロー`, 'danger');
             executeDrawCards(currentTurn, state.heStack, () => {
-                updateState({ heStack: 0 });
+                updateState({ heStack: 0, ...heResolvePatch() });
                 finishTurn(currentTurn, state.direction, false);
             });
         }
@@ -2391,7 +2403,7 @@ function render() {
                         </section>
                         <section>
                             <h3 class="text-lg font-black text-cyan-300 mb-2">04　スコアと勝敗</h3>
-                            ${plusOn() ? `<p class="pl-6 mb-2 text-amber-300 font-bold">➕ 加点方式で遊んでいます：分子を作ると、使った原子の枚数ぶん（特殊カードは1枚1点）点が入り、上がると+${PLUS_FINISH_BONUS}点です。残った手札の減点はなく、反応・役のボーナスも加点されます。以下は、標準の「減点方式」の説明です。</p>` : ''}
+                            ${plusOn() ? `<p class="pl-6 mb-2 text-amber-300 font-bold">➕ 加点方式で遊んでいます：出したカードの原子番号ぶん点が入ります（貴ガスは1枚${PLUS_NOBLE_PTS}点。ヘリウム返しは、最後にHeを出した人が全部もらいます）。上がると+${PLUS_FINISH_BONUS}点、${HARD_YAKU_PTS}点以上の難しい役は、その点がさらに${HARD_YAKU_EXTRA}倍プラスされます。残った手札の減点はありません。以下は、標準の「減点方式」の説明です。</p>` : ''}
                             <p class="pl-6">誰かが手札を0枚にする（上がる）とラウンド終了です。残った手札の「原子番号の合計」がマイナス点（ペナルティ）として計算されます（1枚あたり最大20点。Kr・Xe・Rnは20点）。<br/>全${MAX_ROUNDS}ラウンドの合計得点で最終順位が決まります。</p>
                         </section>
 
@@ -2593,7 +2605,7 @@ function render() {
                                         <span class="inline-block w-8 font-bold text-slate-500 text-sm mr-1">${currentRank}位</span>
                                         ${isFinalWinner ? '👑 ' : ''}P${pNum(i)} ${i === 0 ? '(あなた)' : (isOnline() ? '(' + esc(seatName(i)) + ')' : '')}
                                         ${yakuSummaryHTML(i)}
-                                        ${plusOn() ? `<small class="block text-xs text-slate-400 font-normal pl-9">分子 +${(state.roundMol || [])[i] || 0}${i === state.roundWinner ? ' ／ あがり +' + PLUS_FINISH_BONUS : ''}${(state.roundBonus || [])[i] ? ' ／ 反応・役 +' + state.roundBonus[i] : ''}</small>` : ''}
+                                        ${plusOn() ? `<small class="block text-xs text-slate-400 font-normal pl-9">出したカード +${(state.roundMol || [])[i] || 0}${i === state.roundWinner ? ' ／ あがり +' + PLUS_FINISH_BONUS : ''}${(state.roundBonus || [])[i] ? ' ／ 反応・役 +' + state.roundBonus[i] : ''}${(state.roundHard || [])[i] ? ' ／ 難しい役ボーナス +' + state.roundHard[i] : ''}</small>` : ''}
                                     </span>
                                     <div class="flex gap-4 items-center">
                                         <span class="w-16 text-right text-sm ${data.roundScore < 0 ? 'text-red-400 font-bold' : 'text-emerald-400'}">
@@ -3037,7 +3049,7 @@ document.addEventListener('click', (e) => {
             }
         } else if (action === 'he-defense-skip') {
             executeDrawCards(0, state.heStack, () => {
-                updateState({ heStack: 0 });
+                updateState({ heStack: 0, ...heResolvePatch() });
                 finishTurn(0, state.direction, false);
             });
         } else if (action === 'swap-cards') {
@@ -3386,6 +3398,7 @@ function buildViewFor(seat) {
         useSwap: settings.useSwap !== false,
         scoreMode: settings.scoreMode === 'plus' ? 'plus' : 'minus',
         roundMol: rot(state.roundMol || zeros()),
+        roundHard: rot(state.roundHard || zeros()),
         std: settingsAreStandard(settings),
         shield: rot(state.shield || falses()),
         pick: state.pick ? { seat: (state.pick.seat - seat + NP) % NP, cards: state.pick.cards.map(c => (state.pick.seat === seat && !spec) ? { id: c.id, element: c.element } : { id: c.id, element: null }) } : null,
@@ -3459,6 +3472,7 @@ function applyHostState(v) {
         useSwap: v.useSwap !== false,
         scoreMode: v.scoreMode === 'plus' ? 'plus' : 'minus',
         roundMol: Array.isArray(v.roundMol) ? v.roundMol.map(n => Number.isFinite(n) ? n : 0) : zeros(),
+        roundHard: Array.isArray(v.roundHard) ? v.roundHard.map(n => Number.isFinite(n) ? n : 0) : zeros(),
         std: v.std === true,
         shield: Array.isArray(v.shield) ? v.shield.map(x => !!x) : falses(),
         pick: v.pick && typeof v.pick === 'object' && Array.isArray(v.pick.cards) ? { seat: v.pick.seat | 0, cards: v.pick.cards.slice(0, 3).map(c => ({ id: String(c.id), element: typeof c.element === 'string' && ALL_ELEMENTS.includes(c.element) ? c.element : null })) } : null,
@@ -3616,7 +3630,7 @@ function handleGuestAction(seat, m) {
         case 'he-defense-skip':
             if (state.phase !== 'HE_DEFENSE') return sendStateTo(seat);
             executeDrawCards(seat, state.heStack, () => {
-                updateState({ heStack: 0 });
+                updateState({ heStack: 0, ...heResolvePatch() });
                 finishTurn(seat, state.direction, false);
             });
             break;
@@ -3822,7 +3836,7 @@ function hostReturnToLobby() {
     document.querySelectorAll('[data-game-transient="1"]').forEach(el => el.remove());
     net.seats = net.seats.map(s => s.kind === 'cpu' ? { kind: 'empty' } : s); // 自動で入ったCPU・途中で抜けた人の席は空席に戻す
     state = { ...state, gameState: 'LOBBY', round: 1, scores: zeros(), roundScores: zeros(), shield: falses(), pick: null, roundBonus: zeros(), moleculeLog: emptyLists(), yakuLog: emptyLists(), turnsTaken: zeros(),
-        deck: [], players: emptyLists(), turn: 0, direction: 1, heStack: 0, phase: 'INIT', lastPlayed: null, selectedCards: [], molqStatus: falses(),
+        deck: [], players: emptyLists(), turn: 0, direction: 1, heStack: 0, plusGain: zeros(), hePot: 0, heLast: -1, phase: 'INIT', lastPlayed: null, selectedCards: [], molqStatus: falses(),
         molqDeclaredAt: neg1s(), totalTurns: 0, roundWinner: null, isAnimating: false, showScoreModal: false, showCPUCards: false };
     netBroadcast(Object.assign(lobbyPayload(), { back: true }));
     updatePublishedRoom(true);
@@ -4316,7 +4330,7 @@ function renderSettingsDialog() {
             <h3>得点方式</h3>
             <div class="st-switch"><span>${settings.scoreMode === 'plus' ? '➕ いまは「加点方式」' : '➖ いまは「減点方式」（標準）'}</span>
                 <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button type="button" data-sa="score-minus" class="${settings.scoreMode !== 'plus' ? 'is-on' : ''}">減点方式</button><button type="button" data-sa="score-plus" class="${settings.scoreMode === 'plus' ? 'is-on' : ''}">加点方式</button></span></div>
-            <div class="st-sub" style="margin:0">減点方式：上がった人は0点、ほかの人は残った手札の原子番号ぶんマイナス。<br>加点方式：分子を作ると使った原子の枚数ぶん（特殊カードは1枚1点）、上がると+10点が入ります。残った手札の減点はなく、反応・役のボーナスは、どちらでもそのまま加点です。（加点方式は「カスタム」の扱いで、試合中の実績は記録されません）</div>
+            <div class="st-sub" style="margin:0">減点方式：上がった人は0点、ほかの人は残った手札の原子番号ぶんマイナス。<br>加点方式：出したカードの原子番号ぶん点が入ります（貴ガスは1枚5点。ヘリウム返しは、最後にHeを出した人が総取り）。上がると+30点、10点以上の難しい役は、その点がさらに2倍プラス。残った手札の減点はなく、反応・役のボーナスは、どちらでもそのまま加点です。（加点方式は「カスタム」の扱いで、試合中の実績は記録されません）</div>
         </div>
 
         <div class="st-sec">
