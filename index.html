@@ -253,7 +253,7 @@ body.is-spectator [data-action="draw-card"],body.is-spectator [data-action="pass
 .bs-badge b{display:block;font-size:13px}.bs-badge small{font-size:11px;color:#94a3b8}
 .bs-badge.is-locked{opacity:.45;filter:grayscale(1)}
 .bs-tier{margin:14px 0 6px;font-weight:900;font-size:14px;color:#fde68a}.bs-tier small{color:#94a3b8;font-weight:700}.bs-badge em{font-style:normal;color:#67e8f9;font-weight:800}
-.bs-badge.is-got{border-color:rgba(250,204,21,.6);background:#2a2410}
+.bs-badge.is-got{border-color:rgba(250,204,21,.6);background:#2a2410}.bs-badge.is-hidden{border-style:dashed;opacity:.6}
 </style>
 <style id="bunshi-rooms-style">
 .ol-check{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:13px;font-weight:700;color:#cbd5e1;cursor:pointer}
@@ -4813,7 +4813,7 @@ function statsDialogHTML() {
             <div class="bs-sync">${sync}</div>
             <div class="bs-grid">${cells.map(([k, v]) => `<div class="bs-stat"><b>${esc(String(v))}</b><small>${esc(k)}</small></div>`).join('')}</div>
             <div class="bs-sec">実績バッジ（${got}/${BADGES.length}）</div>
-            ${[1, 2, 3, 4, 5].map(t => { const list = BADGES.filter(b => badgeTier(b) === t); if (!list.length) return ''; return `<div class="bs-tier">${TIER_LABEL[t]}　<small>${list.filter(b => b.ok(s)).length}/${list.length}</small></div><div class="bs-badges">${list.map(b => { const ok = b.ok(s); let pr = ''; if (!ok && b.p) { try { const q = b.p(s); pr = ` <em>${q[0]}/${q[1]}</em>`; } catch (er) {} } return `<div class="bs-badge ${ok ? 'is-got' : 'is-locked'}"><i>${ok ? b.icon : '🔒'}</i><div><b>${esc(b.name)}</b><small>${esc(b.text)}${pr}</small></div></div>`; }).join('')}</div>`; }).join('')}
+            ${[1, 2, 3, 4, 5].map(t => { const list = BADGES.filter(b => badgeTier(b) === t); if (!list.length) return ''; return `<div class="bs-tier">${TIER_LABEL[t]}　<small>${list.filter(b => b.ok(s)).length}/${list.length}</small></div><div class="bs-badges">${list.map(b => { const ok = b.ok(s); let pr = ''; if (!ok && b.p) { try { const q = b.p(s); pr = ` <em>${q[0]}/${q[1]}</em>`; } catch (er) {} } if (b.hidden && !ok) return `<div class="bs-badge is-locked is-hidden"><i>❓</i><div><b>？？？</b><small>ひみつの実績（見つけてみよう）</small></div></div>`; return `<div class="bs-badge ${ok ? 'is-got' : 'is-locked'}"><i>${ok ? b.icon : '🔒'}</i><div><b>${esc(b.name)}</b><small>${b.hidden ? '🤫 ' : ''}${esc(b.text)}${pr}</small></div></div>`; }).join('')}</div>`; }).join('')}
         </div></div>`;
 }
 function openStatsDialog() {
@@ -5616,6 +5616,24 @@ initAuth();
         { id: 'a_hardChamp', t: 4, icon: '🌶️', name: '激辛マスター', text: '上級で、総合優勝する', ok: s => !!s.ach.hardChamp },
     ];
     ADD2.forEach(b => { if (!BADGES.some(x => x.id === b.id)) BADGES.push(b); });
+    // ---- ひみつの実績（取るまで「？？？」と表示される） ----
+    const ADD3 = [
+        { id: 'a_hLogo', t: 2, hidden: true, icon: '🥚', name: '119番元素', text: 'タイトルのロゴを、すばやく10回つつく', ok: s => !!s.ach.hLogo },
+        { id: 'a_hKonami', t: 4, hidden: true, icon: '🕹️', name: '伝説のコマンド', text: 'タイトル画面で、あの有名なコマンドを入力する（↑↑↓↓←→←→BA）', ok: s => !!s.ach.hKonami },
+        { id: 'a_hIdle', t: 2, hidden: true, icon: '☕', name: 'のんびり研究員', text: 'タイトル画面で、60秒ぼんやりする', ok: s => !!s.ach.hIdle },
+        { id: 'a_hName', t: 2, hidden: true, icon: '🎓', name: '偉人にあやかる', text: '名前を、化学の偉人（アボガドロ・メンデレーエフ・キュリー・ラボアジエ・ドルトン・ボーア・モル）にする', ok: s => !!s.ach.hName },
+        { id: 'a_hAllNoble', t: 4, hidden: true, icon: '🌌', name: '貴ガス全員集合', text: '手札に、He・Ne・Ar・Kr・Xe・Rn が全部そろう', ok: s => !!s.ach.hAllNoble },
+        { id: 'a_hChnops', t: 4, hidden: true, icon: '🌱', name: '生命の元素 CHNOPS', text: '手札に、C・H・N・O・P・S が全部そろう', ok: s => !!s.ach.hChnops },
+        { id: 'a_hIndecisive', t: 3, hidden: true, icon: '🤔', name: '優柔不断', text: '1ラウンドで、宣言→取消→宣言をする', ok: s => !!s.ach.hIndecisive },
+        { id: 'a_hOg118', t: 5, hidden: true, icon: '🧿', name: '第118番元素', text: '1ラウンドの得点が、ちょうど -118 点になる', ok: s => !!s.ach.hOg118 },
+        { id: 'a_hZero', t: 4, hidden: true, icon: '⚖️', name: 'プラスマイナスゼロ', text: 'ゲーム終了時の合計が、ちょうど 0 点', ok: s => !!s.ach.hZero },
+        { id: 'a_hOmisoka', t: 2, hidden: true, icon: '🔔', name: '除夜の実験', text: '12月31日に、1ラウンド遊びきる', ok: s => !!s.ach.hOmisoka },
+        { id: 'a_hLeap', t: 3, hidden: true, icon: '🐸', name: '4年に1度の実験', text: '2月29日に、1ラウンド遊びきる', ok: s => !!s.ach.hLeap },
+        { id: 'a_hGhost', t: 2, hidden: true, icon: '👻', name: '丑三つ時の実験室', text: '夜中の2時台に、1ラウンド遊びきる', ok: s => !!s.ach.hGhost },
+        { id: 'a_hJokers', t: 3, hidden: true, icon: '🃏', name: 'ジョーカー2枚出し', text: '元素大富豪で、ジョーカー2枚を同時に出す', ok: s => !!s.ach.hJokers },
+        { id: 'a_hAll', t: 5, hidden: true, icon: '🗝️', name: 'ひみつの番人', text: 'ひみつの実績を、ぜんぶ見つける', ok: s => BADGES.filter(b => b.hidden && b.id !== 'a_hAll').every(b => b.ok(s)) },
+    ];
+    ADD3.forEach(b => { if (!BADGES.some(x => x.id === b.id)) BADGES.push(b); });
     const badgeEv = ['evall']; // 'evall' は下で自動に付ける
 
     function unlock(k) {
@@ -5638,7 +5656,7 @@ initAuth();
     function pumpToast() {
         if (showing || !queue.length) return; showing = true;
         const b = queue.shift(); const el = document.createElement('div'); el.className = 'ach-toast';
-        el.innerHTML = `<i>${b.icon}</i><div><small>🏆 実績を解除！　${'★'.repeat(badgeTier(b))}</small><b>${esc(b.name)}</b><span>${esc(b.text)}</span></div>`;
+        el.innerHTML = `<i>${b.icon}</i><div><small>${b.hidden ? '🤫 ひみつの実績を発見！' : '🏆 実績を解除！'}　${'★'.repeat(badgeTier(b))}</small><b>${esc(b.name)}</b><span>${esc(b.text)}</span></div>`;
         document.body.appendChild(el);
         setTimeout(() => el.classList.add('out'), 3800);
         setTimeout(() => { try { el.remove(); } catch (e) {} showing = false; pumpToast(); }, 4400);
@@ -5657,7 +5675,7 @@ initAuth();
 
     // ---- ゲーム中の出来事を見張る（ホスト・ゲスト・一人用で共通） ----
     const HAND9 = ['H', 'He', 'C', 'N', 'O', 'Ne', 'Ar', 'S', 'Cl'];
-    let ctx = null, lastSig = '', endDone = '', gameWins = 0, lastGame = '', r1Last = false;
+    let ctx = null, lastSig = '', endDone = '', gameWins = 0, lastGame = '', r1Last = false, titleSince = 0;
     const fresh = () => ({ maxHand: 0, heOwn: false, lastMol: null, streak: 0, plays: 0, draw2n: 0, spN: 0, lastSp: false, t0: Date.now(), swaps: 0, passes: 0, spTypes: [], dealt: false });
     function exactlyOnce(hand, list) {
         if (hand.length !== list.length) return false;
@@ -5667,6 +5685,9 @@ initAuth();
     function tick() {
         try {
             if (typeof state === 'undefined') return;
+            // ひみつ：タイトルでぼんやり／偉人の名前（標準かどうかに関係なく）
+            if (state.gameState === 'TITLE') { if (!titleSince) titleSince = Date.now(); else if (Date.now() - titleSince >= 60000) unlock('hIdle'); } else titleSince = 0;
+            try { const nm = getMyName(); if (nm && ['アボガドロ', 'メンデレーエフ', 'キュリー', 'ラボアジエ', 'ドルトン', 'ボーア', 'モル'].some(x => nm.indexOf(x) >= 0)) unlock('hName'); } catch (er) {}
             if (isSpectator() && state.gameState === 'PLAYING') { unlock('spec'); return; }
             if (state.gameState !== 'PLAYING') { ctx = null; lastSig = ''; return; }
             if (!isStandardNow()) { ctx = null; return; } // 試合中の実績は「標準」の設定のときだけ
@@ -5689,6 +5710,8 @@ initAuth();
                 if (new Set(els).size >= 10) unlock('distinct10');
                 if (Math.max(0, ...Object.values(cnt)) >= 8) unlock('dupes8');
                 if (spHand >= 4) unlock('nobleHand');
+                if (['He', 'Ne', 'Ar', 'Kr', 'Xe', 'Rn'].every(e => cnt[e] > 0)) unlock('hAllNoble');
+                if (['C', 'H', 'N', 'O', 'P', 'S'].every(e => cnt[e] > 0)) unlock('hChnops');
                 if (hand.length === 1 && state.totalTurns > 0) unlock('last1');
                 if (state.totalTurns > 0 && state.deck && state.deck.length === 0) unlock('deck0');
                 if (exactlyOnce(hand, HAND9)) unlock('master9');
@@ -5757,6 +5780,10 @@ initAuth();
                         if (((state.roundScores || [])[0] || 0) <= -60) unlock('bigDamage');
                         if (((state.roundBonus || [])[0] || 0) >= 40) unlock('bonusRich');
                         if (md === 1 && dd === 14) unlock('valentine');
+                        if (md === 11 && dd === 31) unlock('hOmisoka');
+                        if (md === 1 && dd === 29) unlock('hLeap');
+                        if (hr === 2) unlock('hGhost');
+                        if (((state.roundScores || [])[0]) === -118) unlock('hOg118');
                         if (md === 9 && dd === 31) unlock('halloween');
                         if (md === 6 && dd === 7) unlock('tanabata');
                         if (md === 2 && dd === 14) unlock('piday');
@@ -5772,6 +5799,7 @@ initAuth();
                             if (champ && srt.length > 1 && srt[0] - srt[1] <= 3) unlock('closeGame');
                             if (sc[0] === mn && sc.filter(x => x === mn).length === 1) unlock('lastPlace');
                             if (gameWins === 0) unlock('allLose');
+                            if (sc[0] === 0) unlock('hZero');
                         }
                     }
                 }
@@ -5788,13 +5816,42 @@ initAuth();
             if (!isStandardNow() || typeof state === 'undefined' || state.gameState !== 'PLAYING' || isSpectator()) return;
             const b = ev.target.closest && ev.target.closest('[data-action]'); if (!b || b.disabled) return;
             const a = b.getAttribute('data-action'); if (!ctx) ctx = fresh();
-            if (a === 'declare-molq' && state.turn === 0) { const was = !!state.molqStatus[0]; setTimeout(() => { const now = !!state.molqStatus[0]; if (!was && now) unlock('decl'); if (was && !now) unlock('cancel'); }, 150); }
+            if (a === 'declare-molq' && state.turn === 0) { const was = !!state.molqStatus[0]; setTimeout(() => { const now = !!state.molqStatus[0]; if (!was && now) { unlock('decl'); if (ctx) { ctx.decls = (ctx.decls || 0) + 1; if (ctx.decls >= 2 && ctx.cancels >= 1) unlock('hIndecisive'); } } if (was && !now) { unlock('cancel'); if (ctx) ctx.cancels = (ctx.cancels || 0) + 1; } }, 150); }
             else if (a === 'pass') { ctx.passes = (ctx.passes || 0) + 1; if (ctx.passes >= 3) unlock('pass3'); }
             else if (a === 'play-cards' || a === 'draw-card') ctx.passes = 0;
             else if (a === 'he-defense-use') unlock('heUse');
             else if (a === 'he-defense-skip' && state.heStack >= 4) unlock('heTake');
         } catch (e) {}
     }, true);
+    // ひみつ：ロゴをつつく・コナミコマンド（タイトル画面）
+    (function () {
+        let st = null; try { st = document.createElement('style'); st.textContent = '@keyframes rbFall{0%{transform:translateY(-12vh) rotate(0);opacity:0}10%{opacity:1}100%{transform:translateY(112vh) rotate(540deg);opacity:.9}}@keyframes rbSpin{to{transform:rotate(360deg) scale(1.15)}}.rb-rain{position:fixed;inset:0;pointer-events:none;z-index:99998;overflow:hidden}.rb-rain span{position:absolute;top:0;animation:rbFall linear forwards;font-size:26px}.rb-spin{animation:rbSpin .9s ease-in-out}'; document.head.appendChild(st); } catch (e) {}
+        function rain(list, n) {
+            try {
+                const d = document.createElement('div'); d.className = 'rb-rain';
+                for (let i = 0; i < n; i++) { const s = document.createElement('span'); s.textContent = list[i % list.length]; s.style.left = (Math.random() * 96) + '%'; s.style.animationDuration = (2.6 + Math.random() * 2.6) + 's'; s.style.animationDelay = (Math.random() * 1.4) + 's'; s.style.fontSize = (18 + Math.random() * 20) + 'px'; d.appendChild(s); }
+                document.body.appendChild(d); setTimeout(() => { try { d.remove(); } catch (e) {} }, 6500);
+            } catch (e) {}
+        }
+        window.__achRain = rain;
+        let taps = 0, lastTap = 0;
+        document.addEventListener('click', (ev) => {
+            try {
+                const lg = ev.target.closest && ev.target.closest('.title-logo'); if (!lg || typeof state === 'undefined' || state.gameState !== 'TITLE') return;
+                const now = Date.now(); taps = (now - lastTap <= 1500) ? taps + 1 : 1; lastTap = now;
+                if (taps >= 10) { taps = 0; lg.classList.remove('rb-spin'); void lg.offsetWidth; lg.classList.add('rb-spin'); rain(['⚛️', '🥚', '✨'], 24); unlock('hLogo'); }
+            } catch (e) {}
+        });
+        const KON = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a']; let buf = [];
+        document.addEventListener('keydown', (ev) => {
+            try {
+                if (typeof state === 'undefined' || state.gameState !== 'TITLE') { buf = []; return; }
+                const tg = ev.target && ev.target.tagName; if (tg === 'INPUT' || tg === 'TEXTAREA') return;
+                buf.push(ev.key.length === 1 ? ev.key.toLowerCase() : ev.key); if (buf.length > KON.length) buf.shift();
+                if (buf.length === KON.length && KON.every((k, i) => buf[i] === k)) { buf = []; rain(['🧪', '⚗️', '🔬', '⚛️', '💎', '🌈'], 48); unlock('hKonami'); }
+            } catch (e) {}
+        });
+    })();
     // スタンプ・イベント
     window.__achStamp = () => unlock('stamp');
     window.__achEvent = (id) => { unlock('ev1'); unlock('evp_' + id); };
@@ -6494,6 +6551,7 @@ initAuth();
         G.lastBy = seat; G.passed = G.seats.map(() => false);
         addLog(`${s.name}が ${label(p)} を出した（${cards.slice().sort(cardSort).map(c => c.j ? '🧪' : EL[c.r - 1]).join(' ')}）`);
         if (p.rev && seat === 0) ach('dfgRev');
+        if (seat === 0 && cards.filter(c => c.j).length >= 2) ach('hJokers');
         if (p.rev) { G.rev = !G.rev; fx(-1, '🔥 革命！', erev() ? '強さが逆になった' : '強さがもとにもどった', 'm'); addLog('🔥 革命！'); }
         if (p.jb && !p.eight) { G.back = !G.back; fx(-1, '↩️ Jバック！', erev() ? '場が流れるまで強さが逆' : '強さがもとにもどった', 'm'); addLog('↩️ Jバック！'); }
         if (!s.hand.length) {
