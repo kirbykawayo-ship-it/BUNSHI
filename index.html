@@ -5487,7 +5487,20 @@ initAuth();
         { id: 'a_night', t: 1, icon: '🌙', name: '夜ふかし研究員', text: '夜中の0時〜4時に、1ラウンド遊びきる', ok: s => !!s.ach.night },
         { id: 'a_newyear', t: 1, icon: '🎍', name: 'あけおめ実験', text: '1月1日に、1ラウンド遊びきる', ok: s => !!s.ach.newyear },
         { id: 'a_xmas', t: 1, icon: '🎄', name: '聖夜のフラスコ', text: '12月25日に、1ラウンド遊びきる', ok: s => !!s.ach.xmas },
+        { id: 'a_h2o2', t: 1, icon: '🧴', name: 'オキシドール', text: '過酸化水素水（H₂O₂）を作る', ok: s => has(s, 'H₂O₂') },
+        { id: 'a_nh3', t: 1, icon: '😷', name: 'つーんとくる', text: 'アンモニア（NH₃）を作る', ok: s => has(s, 'NH₃') },
+        { id: 'a_vinegar', t: 1, icon: '🥗', name: 'サラダにどうぞ', text: '酢酸（CH₃COOH）を作る', ok: s => has(s, 'CH₃COOH') },
+        { id: 'a_ch4', t: 1, icon: '🐄', name: 'げっぷの主成分', text: 'メタン（CH₄）を作る', ok: s => has(s, 'CH₄') },
+        { id: 'a_soda', t: 1, icon: '🥞', name: 'ふくらむ！', text: '炭酸水素Na（NaHCO₃・重曹）を作る', ok: s => has(s, 'NaHCO₃') },
+        { id: 'a_etoh', t: 1, icon: '🍺', name: '大人の味', text: 'エタノール（C₂H₅OH）を作る', ok: s => has(s, 'C₂H₅OH') },
         // ★★ ふつう
+        { id: 'a_meoh', t: 2, icon: '☠️', name: '飲んじゃダメ！', text: 'メタノール（CH₃OH）を作る', ok: s => has(s, 'CH₃OH') },
+        { id: 'a_alc2', t: 2, icon: '🥴', name: 'どっちが安全？', text: 'エタノールとメタノールの両方を作る', ok: s => has(s, 'C₂H₅OH') && has(s, 'CH₃OH') },
+        { id: 'a_h2s', t: 2, icon: '🥚', name: '温泉のにおい', text: '硫化水素（H₂S）を作る', ok: s => has(s, 'H₂S') },
+        { id: 'a_urea', t: 2, icon: '🚽', name: '生き物の外で生まれた', text: '尿素（CH₄N₂O）を作る', ok: s => has(s, 'CH₄N₂O') },
+        { id: 'a_c3h8', t: 2, icon: '⛺', name: 'キャンプの夜', text: 'プロパン（C₃H₈）を作る', ok: s => has(s, 'C₃H₈') },
+        { id: 'a_co', t: 2, icon: '💨', name: 'くれぐれも換気を', text: '一酸化炭素（CO）を作る', ok: s => has(s, 'CO') },
+        { id: 'a_o3', t: 2, icon: '🕶️', name: 'オゾン層をまもれ', text: 'オゾン（O₃）を作る', ok: s => has(s, 'O₃') },
         { id: 'a_water10', t: 2, icon: '🚰', name: '水道局', text: '水（H₂O）を10回作る', ok: s => (s.mol['H₂O'] || 0) >= 10, p: s => [Math.min(s.mol['H₂O'] || 0, 10), 10] },
         { id: 'a_co2_10', t: 2, icon: '🏭', name: '息をするだけで', text: '二酸化炭素（CO₂）を10回作る', ok: s => (s.mol['CO₂'] || 0) >= 10, p: s => [Math.min(s.mol['CO₂'] || 0, 10), 10] },
         { id: 'a_nacl', t: 2, icon: '🧂', name: 'しお対応', text: '食塩（NaCl）を作る', ok: s => has(s, 'NaCl') },
@@ -5517,6 +5530,12 @@ initAuth();
         { id: 'a_champ10', t: 3, icon: '🏆', name: '王者の風格', text: '総合優勝を10回', ok: s => s.wins >= 10, p: prog('wins', 10) },
         { id: 'a_react3', t: 3, icon: '🔗', name: '連鎖反応', text: '「連鎖反応」の役を達成する', ok: s => yk(s, '連鎖反応') },
         { id: 'a_noble5', t: 3, icon: '🌌', name: '貴ガス・フルセット', text: 'He・Ne・Ar・Kr・Xe をすべて出したことがある', ok: s => ['He', 'Ne', 'Ar', 'Kr', 'Xe'].every(f => has(s, f)) },
+        { id: 'a_acids', t: 3, icon: '🍋', name: '酸っぱい三兄弟', text: '塩酸・硫酸・硝酸（HCl・H₂SO₄・HNO₃）をすべて作る', ok: s => ['HCl', 'H₂SO₄', 'HNO₃'].every(f => has(s, f)) },
+        { id: 'a_water50', t: 3, icon: '🌊', name: 'ダムの管理人', text: '水（H₂O）を50回作る', ok: s => (s.mol['H₂O'] || 0) >= 50, p: s => [Math.min(s.mol['H₂O'] || 0, 50), 50] },
+        { id: 'a_noblefan', t: 3, icon: '🎭', name: '特殊カードの人', text: '1ラウンドで特殊カード（He〜Rn）を5回出す', ok: s => !!s.ach.noblefan },
+        { id: 'a_nobleFinish', t: 3, icon: '🎇', name: '貴ガスでフィニッシュ', text: '特殊カードを出して、ラウンドに勝つ', ok: s => !!s.ach.nobleFinish },
+        { id: 'a_rounds100', t: 3, icon: '🔁', name: 'ラウンドの鬼', text: '100ラウンド遊ぶ', ok: s => s.rounds >= 100, p: prog('rounds', 100) },
+        { id: 'a_games50', t: 3, icon: '🏠', name: 'もう家族', text: '50ゲーム遊ぶ', ok: s => s.games >= 50, p: prog('games', 50) },
         { id: 'a_dontmind', t: 3, icon: '🫠', name: 'ドンマイ！', text: '10ラウンド遊んで、一度も上がれていない', ok: s => !!s.ach.dontmind },
         { id: 'a_debt', t: 3, icon: '💸', name: '借金生活', text: '累計得点が -100 点以下になる', ok: s => !!s.ach.debt },
         { id: 'a_longRound', t: 3, icon: '🐢', name: '終わらないラウンド', text: '1ラウンドが80ターン以上かかる', ok: s => !!s.ach.longRound },
@@ -5581,7 +5600,7 @@ initAuth();
     // ---- ゲーム中の出来事を見張る（ホスト・ゲスト・一人用で共通） ----
     const HAND9 = ['H', 'He', 'C', 'N', 'O', 'Ne', 'Ar', 'S', 'Cl'];
     let ctx = null, lastSig = '', endDone = '', gameWins = 0, lastGame = '';
-    const fresh = () => ({ maxHand: 0, heOwn: false, lastMol: null, streak: 0, plays: 0, draw2n: 0 });
+    const fresh = () => ({ maxHand: 0, heOwn: false, lastMol: null, streak: 0, plays: 0, draw2n: 0, spN: 0, lastSp: false });
     function exactlyOnce(hand, list) {
         if (hand.length !== list.length) return false;
         const c = {}; hand.forEach(x => { c[x.element] = (c[x.element] || 0) + 1; });
@@ -5619,6 +5638,8 @@ initAuth();
                             ctx.streak = (ctx.lastMol === lp.name) ? ctx.streak + 1 : 1; ctx.lastMol = lp.name;
                             if (ctx.streak >= 3) unlock('stubborn'); if (ctx.streak >= 5) unlock('stubborn5');
                         } else { ctx.lastMol = null; ctx.streak = 0; }
+                        ctx.lastSp = lp.type === 'special';
+                        if (ctx.lastSp) { ctx.spN = (ctx.spN || 0) + 1; if (ctx.spN >= 5) unlock('noblefan'); }
                         const draw2 = lp.type === 'special' && (FX_OF[lp.name] === 'draw2' || (FXC_OF[lp.name] && FXC_OF[lp.name].draw));
                         if (draw2) { ctx.heOwn = true; ctx.draw2n = (ctx.draw2n || 0) + 1; if (ctx.draw2n >= 3) unlock('he3'); }
                     }
@@ -5635,6 +5656,7 @@ initAuth();
                     if (now.getMonth() === 11 && now.getDate() === 25) unlock('xmas');
                     if (state.roundWinner !== 0 && hand.length >= 10) unlock('heavyLose');
                     if (state.roundWinner === 0 && ctx.plays === 1) unlock('oneshot');
+                    if (state.roundWinner === 0 && ctx.lastSp) unlock('nobleFinish');
                     if (state.totalTurns >= 80) unlock('longRound');
                     if (statsData.rounds >= 10 && statsData.roundWins === 0) unlock('dontmind');
                     if (statsData.points <= -100) unlock('debt');
