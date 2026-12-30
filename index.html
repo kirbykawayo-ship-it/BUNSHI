@@ -2375,6 +2375,7 @@ function render() {
                     ${accountBarHTML()}
                     <div class="title-row2">
                     <button type="button" data-action="open-settings" class="title-settings-btn">⚙ ゲーム設定（使う原子・反応・役）</button>
+                    <button type="button" data-event="open" class="rg-title-btn" title="日替わり・週替わりの特別ルール（使う原子や山札が変わる）でCPUと対戦">📅 イベント戦</button>
                     <button type="button" data-dfg="open" class="rg-title-btn" title="元素カードで遊ぶ大富豪（3が弱く2が最強。革命・8切り・しばり・階段・ジョーカー、オンライン対応）">🧪 元素大富豪</button>
                     <button type="button" data-yami="open" class="rg-title-btn" title="UNOのようにカードを出して、数枚ごとに鍋を混ぜてみんなで食べる闇鍋モード（オンライン対応）">🍲 闇鍋</button>
                     <button type="button" data-rogue="open" class="rg-title-btn" title="手札の原子で分子をつくって、敵をたおしながら8階をめざすミニゲーム">⚔️ 分子ローグ</button>
@@ -3491,6 +3492,9 @@ function onHostData(m) {
         case 'state':
             applyHostState(m.v);
             break;
+        case 'stamp':
+            if (typeof window.__showStamp === 'function') window.__showStamp(cleanName(m.n) || '？', m.k | 0);
+            break;
         case 'chat':
             if (Number.isInteger(m.seat) && m.seat >= 0 && m.seat < MAX_NP) pushChat({ seat: m.seat, name: cleanName(m.name) || 'プレイヤー', text: cleanChat(m.text) });
             break;
@@ -3596,6 +3600,9 @@ function onGuestData(seat, m) {
         }
     } else if (m.t === 'act') {
         handleGuestAction(seat, m);
+    } else if (m.t === 'stamp') {
+        const nm = cleanName(net.seats[seat] && net.seats[seat].name) || ('P' + (seat + 1));
+        if (typeof window.__hostStamp === 'function') window.__hostStamp(nm, m.k, 'p' + seat);
     } else if (m.t === 'chat') {
         hostPostChat(seat, m.text);
     }
@@ -3632,7 +3639,7 @@ function onGuestConnection(conn) {
             safeSend(conn, { t: 'welcome', seat: 0, spectator: true, reason });
             safeSend(conn, lobbyPayload());
             if (state.gameState === 'PLAYING') safeSend(conn, { t: 'state', v: buildViewFor(-1) });
-            conn.on('data', () => {});
+            conn.on('data', (m) => { if (m && m.t === 'stamp' && typeof window.__hostStamp === 'function') window.__hostStamp('観戦' + sid.slice(1), m.k, sid); });
             broadcastLobby();
             if (state.gameState === 'PLAYING') updateState({}); else render();
             return;
@@ -5264,6 +5271,144 @@ initAuth();
 @keyframes ynToast{0%{opacity:0}12%{opacity:1}80%{opacity:1}100%{opacity:0}}
 @media(max-width:560px){.yn-pop.big b{font-size:32px}.yn-pop.small{top:70px;font-size:12px}}
 </style>
+<style id="bunshi-extras-style">
+.st2-fab{position:fixed;right:12px;bottom:96px;z-index:9400;width:46px;height:46px;border-radius:50%;border:2px solid rgba(34,211,238,.6);background:rgba(8,47,73,.92);color:#fff;font-size:22px;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.45);display:none;touch-action:manipulation}
+.st2-fab.on{display:block}
+.st2-pal{position:fixed;right:12px;bottom:150px;z-index:9401;display:none;grid-template-columns:repeat(2,1fr);gap:6px;padding:8px;border-radius:16px;background:rgba(2,6,23,.95);border:1px solid rgba(34,211,238,.45);box-shadow:0 10px 28px rgba(0,0,0,.5);max-width:260px}
+.st2-pal.on{display:grid}
+.st2-pal button{padding:8px 6px;border-radius:12px;border:1px solid rgba(148,163,184,.35);background:rgba(15,30,52,.9);color:#e2e8f0;font-size:13px;font-weight:800;cursor:pointer;touch-action:manipulation}
+.st2-pal button:active{transform:scale(.96)}
+.st2-pal .mute{grid-column:1/-1;font-size:11px;color:#94a3b8}
+#st2-pops{position:fixed;left:10px;bottom:150px;z-index:9402;display:flex;flex-direction:column-reverse;gap:6px;pointer-events:none;max-width:70vw}
+.st2-pop{padding:6px 12px;border-radius:999px;background:rgba(2,6,23,.88);border:1px solid rgba(250,204,21,.5);color:#fff;font-weight:900;font-size:14px;animation:st2in .25s ease-out;box-shadow:0 6px 16px rgba(0,0,0,.4)}
+.st2-pop small{color:#94a3b8;font-weight:700;margin-right:6px}
+.st2-pop.out{opacity:0;transform:translateY(-10px);transition:all .4s}
+@keyframes st2in{from{opacity:0;transform:translateY(14px) scale(.9)}to{opacity:1;transform:none}}
+.ev-ov{position:fixed;inset:0;z-index:9500;background:rgba(2,6,23,.85);display:none;align-items:center;justify-content:center;padding:12px;backdrop-filter:blur(4px)}
+.ev-ov.on{display:flex}
+.ev-panel{width:100%;max-width:620px;max-height:92vh;overflow:auto;background:#0f172a;border:2px solid rgba(250,204,21,.55);border-radius:22px;padding:16px;color:#e2e8f0;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.ev-head{display:flex;align-items:center;gap:8px;font-weight:900;font-size:20px;color:#fde68a;margin-bottom:6px}.ev-head .sp{flex:1}
+.ev-x{padding:6px 12px;border-radius:10px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;font-weight:800;cursor:pointer}
+.ev-note{font-size:12px;color:#94a3b8;margin:4px 0 10px;line-height:1.6}
+.ev-diff{display:flex;gap:6px;align-items:center;margin:6px 0 10px;font-size:12px;font-weight:800}
+.ev-diff button{padding:6px 12px;border-radius:10px;border:1px solid #475569;background:#1e293b;color:#cbd5e1;font-weight:800;cursor:pointer}.ev-diff button.on{border-color:#4ade80;background:rgba(22,101,52,.5);color:#fff}
+.ev-card{padding:12px;margin:8px 0;border-radius:16px;border:1px solid rgba(148,163,184,.3);background:rgba(15,30,52,.8)}
+.ev-card.today{border-color:#facc15;box-shadow:0 0 16px rgba(250,204,21,.25)}.ev-card.week{border-color:#22d3ee}
+.ev-card h3{font-size:16px;font-weight:900;color:#fff;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ev-tag{font-size:10px;font-weight:900;padding:2px 8px;border-radius:999px;color:#06202b;background:#facc15}.ev-tag.w{background:#22d3ee}
+.ev-card p{font-size:12.5px;line-height:1.6;color:#cbd5e1;margin:4px 0}
+.ev-atoms{display:flex;flex-wrap:wrap;gap:3px;margin:4px 0 8px}.ev-atoms i{font-style:normal;font-size:11px;font-weight:800;padding:1px 6px;border-radius:6px;background:#1e293b;border:1px solid #475569;color:#e2e8f0}
+.ev-atoms i.big{border-color:#facc15;color:#fde68a}
+.ev-go{padding:9px 16px;border-radius:12px;border:0;background:linear-gradient(#15803d,#166534);color:#fff;font-weight:900;cursor:pointer}
+.ev-banner{position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:9300;padding:4px 14px;border-radius:999px;background:rgba(113,63,18,.9);border:1px solid #facc15;color:#fde68a;font-weight:900;font-size:12px;display:none;pointer-events:none}
+.ev-banner.on{display:block}
+</style>
+<script id="bunshi-extras">
+(function () {
+    'use strict';
+    const $ = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h) e.innerHTML = h; return e; };
+    // ================= スタンプ（対戦者・観戦者どちらも送れる） =================
+    const STAMPS = ['👏 すごい！', '😲 おおっ！', '🔥 熱い！', '😂 ワロタ', '😭 惜しい！', '🧪 反応した！', '🎉 おめでとう', '🤔 うーん…', '💪 がんばれ', '👀 見てるよ'];
+    let mute = false; try { mute = localStorage.getItem('bunshi-stamp-mute') === '1'; } catch (e) {}
+    const lastSend = {}; let myLast = 0;
+    function popStamp(name, k) {
+        if (mute || !(k >= 0 && k < STAMPS.length)) return;
+        let box = document.getElementById('st2-pops'); if (!box) { box = $('div'); box.id = 'st2-pops'; document.body.appendChild(box); }
+        const el = $('div', 'st2-pop'); el.innerHTML = `<small>${esc(String(name).slice(0, 10))}</small>${STAMPS[k]}`;
+        box.appendChild(el); while (box.children.length > 5) box.firstChild.remove();
+        setTimeout(() => el.classList.add('out'), 2600); setTimeout(() => { try { el.remove(); } catch (e) {} }, 3100);
+    }
+    window.__showStamp = popStamp;
+    window.__hostStamp = function (label, k, key) { // ホストが受け取って全員へ配る
+        k = k | 0; if (!isHost() || !(k >= 0 && k < STAMPS.length)) return;
+        const now = Date.now(); if (now - (lastSend[key] || 0) < 1200) return; lastSend[key] = now;
+        label = cleanName(label) || '？'; popStamp(label, k); netBroadcast({ t: 'stamp', n: label, k });
+    };
+    function sendStamp(k) {
+        const now = Date.now(); if (now - myLast < 1200) return; myLast = now;
+        if (isHost()) window.__hostStamp(seatName(0), k, 'host');
+        else if (isGuest()) safeSend(net.hostConn, { t: 'stamp', k });
+    }
+    const fab = $('button', 'st2-fab', '💬'); fab.type = 'button'; fab.setAttribute('aria-label', 'スタンプ');
+    const pal = $('div', 'st2-pal');
+    pal.innerHTML = STAMPS.map((s, i) => `<button type="button" data-st="${i}">${s}</button>`).join('') + '<button type="button" class="mute" data-mute="1"></button>';
+    const muteLabel = () => { pal.querySelector('[data-mute]').textContent = mute ? '🔕 スタンプを表示しない（オンにする）' : '🔔 スタンプを表示中（タップで消す）'; };
+    muteLabel();
+    document.addEventListener('DOMContentLoaded', () => { document.body.appendChild(fab); document.body.appendChild(pal); });
+    if (document.body) { document.body.appendChild(fab); document.body.appendChild(pal); }
+    fab.addEventListener('click', () => pal.classList.toggle('on'));
+    pal.addEventListener('click', (e) => {
+        const b = e.target.closest('button'); if (!b) return;
+        if (b.hasAttribute('data-mute')) { mute = !mute; try { localStorage.setItem('bunshi-stamp-mute', mute ? '1' : '0'); } catch (er) {} muteLabel(); return; }
+        sendStamp(parseInt(b.getAttribute('data-st'), 10)); pal.classList.remove('on');
+    });
+    setInterval(() => { let on = false; try { on = isOnline() && state.gameState === 'PLAYING'; } catch (e) {} fab.classList.toggle('on', on); if (!on) pal.classList.remove('on'); }, 600);
+
+    // ================= イベント戦（日替わり・週替わりの特別ルール） =================
+    const ON = (...l) => ({ on: l });
+    const EVENTS = [
+        { id: 'metal', icon: '🔩', name: '金属の日', desc: '金属（Na・Mg・K・Ca・Fe）が増量。塩や酸化物をたくさん作ろう。', on: ['H', 'O', 'Cl', 'S', 'C', 'Na', 'Mg', 'K', 'Ca', 'Fe'], deck: { Na: 14, Mg: 10, K: 8, Ca: 10, Fe: 10 } },
+        { id: 'gas', icon: '🌬', name: '気体の日', desc: '常温で気体になる原子だけ（H・O・N・C・F・Cl と貴ガス）。', on: ['H', 'O', 'N', 'C', 'F', 'Cl', 'He', 'Ne', 'Ar', 'Kr', 'Xe'] },
+        { id: 'salt', icon: '🧂', name: '塩の日', desc: 'ナトリウム・カリウム・カルシウム・マグネシウムとハロゲンで塩づくり。Cl 多め。', on: ['H', 'O', 'S', 'Na', 'K', 'Mg', 'Ca', 'Cl', 'F'], deck: { Cl: 20, Na: 14, K: 8 } },
+        { id: 'water', icon: '💧', name: '水素・酸素パーティ', desc: 'H と O がたっぷり。反応も役も出しやすいスピード戦。', on: ['H', 'O', 'C', 'N', 'Na', 'Cl', 'S', 'He', 'Ne'], deck: { H: 45, O: 40 } },
+        { id: 'heavy', icon: '🏋', name: '重量級の日', desc: 'C・Fe・Ca・P・K・S が山盛り。手札が重くなるので、♻交換が頼り。', off: ['He', 'Ne'], deck: { H: 20, O: 15, C: 25, Fe: 12, Ca: 10, P: 8, K: 8, S: 10 } },
+        { id: 'noble', icon: '🔮', name: '貴ガス大騒ぎ', desc: '特殊カード（He〜Rn）が倍以上。何が起きるかわからない！', off: [], deck: { He: 16, Ne: 12, Ar: 12, Kr: 8, Xe: 8, Rn: 4 } },
+        { id: 'stoic', icon: '🥋', name: 'ストイック', desc: '反応ボーナスも役もなし、♻交換もなし。純粋に分子を作って上がる実力勝負。', off: [], flags: { useReaction: false, useYaku: false, useSwap: false } },
+        { id: 'organic', icon: '🌿', name: '有機の日', desc: 'C・H・O・N・S・P の「生き物の元素」だけで勝負。', on: ['H', 'O', 'C', 'N', 'S', 'P'] }
+    ];
+    const dayIdx = () => { const d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000); };
+    const todayEv = () => EVENTS[dayIdx() % EVENTS.length];
+    const weekEv = () => EVENTS[(Math.floor((dayIdx() + 3) / 7) * 3 + 1) % EVENTS.length];
+    function evSettings(e) {
+        const base = defaultSettings();
+        base.atoms = Object.fromEntries(ALL_ELEMENTS.map(x => [x, e.on ? e.on.includes(x) : !(e.off || []).includes(x)]));
+        base.deckCounts = Object.assign({}, e.deck || {});
+        Object.assign(base, e.flags || {});
+        return sanitizeSettings(base);
+    }
+    let backup = null, curEv = null, diff = 'normal';
+    const ov = $('div', 'ev-ov'); const banner = $('div', 'ev-banner');
+    document.addEventListener('DOMContentLoaded', () => { document.body.appendChild(ov); document.body.appendChild(banner); });
+    if (document.body) { document.body.appendChild(ov); document.body.appendChild(banner); }
+    function atomChips(e) {
+        const s = evSettings(e);
+        return ALL_ELEMENTS.filter(x => atomOn(s, x)).map(x => `<i class="${(s.deckCounts[x] || 0) > BASE_DECK_COUNTS[x] ? 'big' : ''}">${x}${(s.deckCounts[x] || 0) > BASE_DECK_COUNTS[x] ? '↑' : ''}</i>`).join('');
+    }
+    function drawEv() {
+        const t = todayEv(), w = weekEv();
+        const order = [t].concat(w !== t ? [w] : []).concat(EVENTS.filter(e => e !== t && e !== w));
+        ov.innerHTML = `<div class="ev-panel"><div class="ev-head">📅 イベント戦<span class="sp"></span><button class="ev-x" data-ev="close">とじる</button></div>
+        <div class="ev-note">日替わり・週替わりの特別ルールで、CPUと対戦します（遊び終わると、いつもの設定にもどります）。好きなイベントはいつでも選べます。</div>
+        <div class="ev-diff"><span>難易度</span>${[['easy', '初級'], ['normal', '中級'], ['hard', '上級']].map(d => `<button data-ev="diff" data-d="${d[0]}" class="${diff === d[0] ? 'on' : ''}">${d[1]}</button>`).join('')}</div>
+        ${order.map(e => `<div class="ev-card ${e === t ? 'today' : e === w ? 'week' : ''}"><h3>${e.icon} ${esc(e.name)}${e === t ? '<span class="ev-tag">今日</span>' : ''}${e === w ? '<span class="ev-tag w">今週</span>' : ''}</h3>
+          <p>${esc(e.desc)}</p><div class="ev-atoms">${atomChips(e)}</div><button class="ev-go" data-ev="go" data-id="${e.id}">▶ このイベントで遊ぶ</button></div>`).join('')}</div>`;
+    }
+    function restore() {
+        if (!backup) return;
+        const b = backup; backup = null; curEv = null; settings = sanitizeSettings(b); banner.classList.remove('on');
+    }
+    ov.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-ev]'); if (e.target === ov) { ov.classList.remove('on'); return; } if (!b) return;
+        const a = b.getAttribute('data-ev');
+        if (a === 'close') ov.classList.remove('on');
+        else if (a === 'diff') { diff = b.getAttribute('data-d'); drawEv(); }
+        else if (a === 'go') {
+            const ev = EVENTS.find(x => x.id === b.getAttribute('data-id')); if (!ev) return;
+            if (!backup) backup = JSON.parse(JSON.stringify(settings));
+            curEv = ev; settings = evSettings(ev); ov.classList.remove('on');
+            try { bunshiEnterFullscreen(); } catch (er) {}
+            const sb = document.querySelector(`[data-action="start-game"][data-difficulty="${diff}"]`);
+            if (sb) sb.click(); else restore();
+            if (curEv) { banner.textContent = `📅 イベント戦：${curEv.icon} ${curEv.name}`; banner.classList.add('on'); }
+        }
+    });
+    document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-event="open"]'); if (b) { if (state.gameState !== 'TITLE') return; restore(); drawEv(); ov.classList.add('on'); } });
+    // タイトルにもどったら、設定をもとにもどす
+    const baseRender = render;
+    render = function () { if (backup && state.gameState === 'TITLE') restore(); const r = baseRender.apply(this, arguments); banner.classList.toggle('on', !!(curEv && state.gameState !== 'TITLE')); return r; };
+    window.__events = { EVENTS, evSettings, todayEv, weekEv, get backup() { return backup; }, get curEv() { return curEv; }, restore };
+})();
+</script>
 <script id="bunshi-yami">
 (function () {
     'use strict';
