@@ -702,10 +702,12 @@ const heResolvePatch = () => {
     return { plusGain: g, hePot: 0, heLast: -1 };
 };
 const declareOn = () => (typeof isGuest === 'function' && isGuest()) ? state.useDeclare !== false : settings.useDeclare !== false;
-// 「標準」＝初期設定のまま（全原子・初期の枚数・反応/役/宣言/交換オン・自作なし）。試合中の実績は標準のときだけ記録される
+// 「標準」＝初期設定のまま（F・Mg・P・K・Ca・Fe・Kr・Xe・Rnを抜く・初期の枚数・反応/役/宣言/交換オン・自作なし）。試合中の実績は標準のときだけ記録される
+// 「標準」で使わない原子（標準＝これらを抜いたもの）
+const STANDARD_OFF = ['F', 'Mg', 'P', 'K', 'Ca', 'Fe', 'Kr', 'Xe', 'Rn'];
 function settingsAreStandard(c) {
     try {
-        return ALL_ELEMENTS.every(e => c.atoms[e] !== false) && !Object.keys(c.deckCounts || {}).length
+        return ALL_ELEMENTS.every(e => (c.atoms[e] !== false) === !STANDARD_OFF.includes(e)) && !Object.keys(c.deckCounts || {}).length
             && c.useReaction !== false && c.useYaku !== false && c.useDeclare !== false && c.useSwap !== false && c.scoreMode !== 'plus'
             && !(c.offYaku || []).length && !(c.customYaku || []).length && !(c.customMolecules || []).length && !(c.customAtoms || []).length;
     } catch (e) { return false; }
@@ -713,7 +715,7 @@ function settingsAreStandard(c) {
 const isStandardNow = () => { try { return (typeof isGuest === 'function' && isGuest()) ? state.std === true : settingsAreStandard(settings); } catch (e) { return false; } };
 const CUSTOM_BACKUP_KEY = 'bunshi-settings-custom-v1';
 function defaultSettings() {
-    return { atoms: Object.fromEntries(ALL_ELEMENTS.map(e => [e, true])), useReaction: true, useYaku: true, offYaku: [], customYaku: [], customMolecules: [], customAtoms: [], deckCounts: {}, useDeclare: true, useSwap: true, scoreMode: 'minus' };
+    return { atoms: Object.fromEntries(ALL_ELEMENTS.map(e => [e, !STANDARD_OFF.includes(e)])), useReaction: true, useYaku: true, offYaku: [], customYaku: [], customMolecules: [], customAtoms: [], deckCounts: {}, useDeclare: true, useSwap: true, scoreMode: 'minus' };
 }
 function allFormulas() { return MOLECULES.map(m => getMoleculeFormula(m.name)).concat(SPECIAL_ELEMENTS); }
 function sanitizeSettings(raw) {
@@ -721,7 +723,7 @@ function sanitizeSettings(raw) {
     if (!raw || typeof raw !== 'object') { applyCustomContent([], []); return d; }
     d.customAtoms = applyCustomContent(raw.customAtoms, raw.customMolecules); // 役の対象チェックより先に、自作の原子・分子を有効にしておく
     d.customMolecules = sanitizeMolList(raw.customMolecules);
-    ALL_ELEMENTS.forEach(e => { if (raw.atoms && raw.atoms[e] === false) d.atoms[e] = false; });
+    ALL_ELEMENTS.forEach(e => { if (raw.atoms && typeof raw.atoms[e] === 'boolean') d.atoms[e] = raw.atoms[e]; });
     d.deckCounts = {};
     if (raw.deckCounts && typeof raw.deckCounts === 'object') {
         ALL_ELEMENTS.forEach(e => {
@@ -4277,7 +4279,7 @@ function renderSettingsDialog() {
             <h3>プリセット</h3>
             <div class="st-switch"><span>${settingsAreStandard(settings) ? '✅ いまは「標準」です<small style="display:block;font-weight:600;color:#94a3b8">試合中の実績・成績が記録されます</small>' : '🛠 いまは「カスタム」です<small style="display:block;font-weight:600;color:#fbbf24">この設定では、試合中の実績・成績は記録されません</small>'}</span>
                 <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button type="button" data-sa="preset-std" class="${settingsAreStandard(settings) ? 'is-on' : ''}">標準にする</button><button type="button" data-sa="preset-custom">カスタムにもどす</button></span></div>
-            <div class="st-sub" style="margin:0">「標準にする」と、全原子・初期の枚数・反応/役/宣言/交換オンの初期設定になります。いまの設定はとっておくので、「カスタムにもどす」でいつでも戻せます（自作の原子・分子・役もそのままです）。</div>
+            <div class="st-sub" style="margin:0">「標準にする」と、F・Mg・P・K・Ca・Fe・Kr・Xe・Rn を使わない、初期の枚数・反応/役/宣言/交換オンの設定（標準）になります。いまの設定はとっておくので、「カスタムにもどす」でいつでも戻せます（自作の原子・分子・役もそのままです）。</div>
         </div>
 
         <div class="st-sec">
