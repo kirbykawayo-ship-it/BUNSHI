@@ -539,7 +539,14 @@ const YAKU_LIST = [
     { id: 'tenhou', label: '天和', pts: 30, cond: 'tenhou', set: [], text: 'P1（最初の番の人）が、自分の最初の番で上がる' },
     { id: 'chiihou', label: '地和', pts: 20, cond: 'chiihou', set: [], text: 'P1以外の人が、自分の最初の番で上がる' },
     { id: 'noble6', label: 'ノーブルマスター', pts: 20, set: ['He', 'Ne', 'Ar', 'Kr', 'Xe', 'Rn'], text: '希ガス6種（Rn含む）をすべて出す' },
-    { id: 'noble5', label: '希ガス・フルセット', pts: 15, set: ['He', 'Ne', 'Ar', 'Kr', 'Xe'], text: 'He・Ne・Ar・Kr・Xe を全部出す' }
+    { id: 'noble5', label: '希ガス・フルセット', pts: 15, set: ['He', 'Ne', 'Ar', 'Kr', 'Xe'], text: 'He・Ne・Ar・Kr・Xe を全部出す' },
+    // ---- 作るだけでもらえる「活躍ボーナス」（条件がゆるい・点は小さめ）----
+    { id: 'first', label: '一番乗り', pts: 2, cond: 'first', set: [], text: 'そのラウンドで、最初に分子を作る' },
+    { id: 'kinds3', label: '実験スタート', pts: 2, cond: 'kinds', n: 3, set: [], text: '1ラウンドで3種類のカードを出す' },
+    { id: 'big', label: '大物づくり', pts: 3, cond: 'big', set: [], text: '7原子以上の大きな分子を作る（硫酸・エタノール・ブドウ糖など）' },
+    { id: 'kinds5', label: '分子コレクター', pts: 4, cond: 'kinds', n: 5, set: [], text: '1ラウンドで5種類のカードを出す' },
+    { id: 'react3', label: '連鎖反応', pts: 4, cond: 'react', n: 3, set: [], text: '1ラウンドで反応ボーナスを3回起こす' },
+    { id: 'kinds7', label: '分子博士', pts: 8, cond: 'kinds', n: 7, set: [], text: '1ラウンドで7種類のカードを出す' }
 ];
 // プレイヤー（席）の数。一人用は 1人+CPU、オンラインはホストが 2〜6 に設定する。
 let NP = 4;
@@ -565,9 +572,16 @@ function evaluatePlayBonuses(playerIdx, moleculeName, isSpecial, specialElement,
         const r = findReaction(lp.name, moleculeName);
         if (r) gained.push({ kind: '反応', label: r.label, pts: r.pts });
     }
+    const firstOfRound = !isSpecial && (state.moleculeLog || emptyLists()).every(a => !a.some(f => !SPECIAL_ELEMENTS.includes(f)));
+    const mol = !isSpecial && moleculeName ? MOLECULES.find(m => m.name === moleculeName) : null;
+    const molAtoms = mol ? Object.values(mol.req).reduce((a, b) => a + b, 0) : 0;
     if (!log[playerIdx].includes(key)) log[playerIdx].push(key);
     activeYakuList().forEach(y => {
         if (yaku[playerIdx].some(e => e.id === y.id)) return;
+        if (y.cond === 'first') { if (firstOfRound) gained.push({ kind: '役', id: y.id, label: y.label, pts: y.pts }); return; }
+        if (y.cond === 'kinds') { if (log[playerIdx].length >= y.n) gained.push({ kind: '役', id: y.id, label: y.label, pts: y.pts }); return; }
+        if (y.cond === 'big') { if (molAtoms >= 7) gained.push({ kind: '役', id: y.id, label: y.label, pts: y.pts }); return; }
+        if (y.cond === 'react') { if (yaku[playerIdx].filter(e => e.kind === '反応').length + gained.filter(g => g.kind === '反応').length >= y.n) gained.push({ kind: '役', id: y.id, label: y.label, pts: y.pts }); return; }
         if (y.cond) {
             // 天和・地和：自分の最初の番で上がったとき（P1=親が天和、ほかの人が地和）
             const first = ((state.turnsTaken || [])[playerIdx] | 0) === 0;
@@ -3329,7 +3343,7 @@ function buildViewFor(seat) {
         mols: settings.customMolecules,
         atoms: settings.customAtoms,
         sc: specCount(),
-        gcfg: { r: !!settings.useReaction, y: activeYakuList().map(y => ({ id: y.id, label: y.label, pts: y.pts, set: y.set, count: y.count || y.set.length, text: y.text, custom: !!y.custom })) },
+        gcfg: { r: !!settings.useReaction, y: activeYakuList().map(y => ({ id: y.id, label: y.label, pts: y.pts, set: y.set, count: y.count || y.set.length, cond: y.cond || '', n: y.n || 0, text: y.text, custom: !!y.custom })) },
         yakuLog: rot(state.yakuLog || emptyLists()),
         moleculeLog: rot(state.moleculeLog || emptyLists()),
         deckCount: state.deck.length,
@@ -3367,8 +3381,9 @@ function sanitizeGameCfg(g) {
     if (Array.isArray(g.y)) g.y.slice(0, 40).forEach(y => {
         if (!y || typeof y.label !== 'string' || !Array.isArray(y.set)) return;
         const set = y.set.filter(x => typeof x === 'string').slice(0, 40).map(x => x.slice(0, 20));
-        if (!set.length) return;
-        out.y.push({ id: String(y.id).slice(0, 40), label: y.label.slice(0, 12), pts: Math.max(0, Math.min(99, parseInt(y.pts, 10) || 0)),
+        const cond = ['first', 'kinds', 'big', 'react', 'tenhou', 'chiihou'].includes(y.cond) ? y.cond : '';
+        if (!set.length && !cond) return;
+        out.y.push({ cond, n: Math.max(0, Math.min(20, parseInt(y.n, 10) || 0)), id: String(y.id).slice(0, 40), label: y.label.slice(0, 12), pts: Math.max(0, Math.min(99, parseInt(y.pts, 10) || 0)),
             set, count: Math.max(1, Math.min(set.length, parseInt(y.count, 10) || set.length)), text: String(y.text || '').slice(0, 80), custom: !!y.custom });
     });
     return out;
@@ -3376,7 +3391,7 @@ function sanitizeGameCfg(g) {
 // いま遊んでいる部屋の「役・反応」設定（ゲストはホストの設定を受け取って使う）
 function currentGameCfg() {
     if (isGuest() && net.gameCfg) return net.gameCfg;
-    return { r: !!settings.useReaction, y: activeYakuList().map(y => ({ id: y.id, label: y.label, pts: y.pts, set: y.set, count: y.count || y.set.length, text: y.text, custom: !!y.custom })) };
+    return { r: !!settings.useReaction, y: activeYakuList().map(y => ({ id: y.id, label: y.label, pts: y.pts, set: y.set, count: y.count || y.set.length, cond: y.cond || '', n: y.n || 0, text: y.text, custom: !!y.custom })) };
 }
 function applyHostState(v) {
     if (!v || !Array.isArray(v.players) || v.players.length < MIN_NP || v.players.length > MAX_NP) return;
@@ -4135,11 +4150,12 @@ function renderYakuPanel() {
     const myLog = (state.moleculeLog && state.moleculeLog[0]) || [];
     const myDone = ((state.yakuLog && state.yakuLog[0]) || []).filter(e => e.kind === '役').map(e => e.id);
     const yakuRows = cfg.y.length ? cfg.y.map(y => {
-        const have = y.set.filter(f => myLog.includes(f)).length;
-        const need = y.count;
+        const myReact = ((state.yakuLog && state.yakuLog[0]) || []).filter(e => e.kind === '反応').length;
+        const prog = y.cond === 'kinds' ? [myLog.length, y.n] : y.cond === 'react' ? [myReact, y.n] : y.cond ? null : [y.set.filter(f => myLog.includes(f)).length, y.count];
+        const have = prog ? prog[0] : 0, need = prog ? prog[1] : 0;
         const done = myDone.includes(y.id);
         return `<div class="yk-row is-yaku" style="flex-wrap:wrap">
-            <b>${done ? '✅' : '👑'} ${esc(y.label)}${y.custom ? ' <small>(自作)</small>' : ''}<span class="yk-prog ${done ? 'yk-done' : ''}">${done ? '達成！' : Math.min(have, need) + '/' + need}</span></b>
+            <b>${done ? '✅' : '👑'} ${esc(y.label)}${y.custom ? ' <small>(自作)</small>' : ''}<span class="yk-prog ${done ? 'yk-done' : ''}">${done ? '達成！' : (prog ? Math.min(have, need) + '/' + need : '')}</span></b>
             <em>+${y.pts}</em>
             <div class="st-chips" style="width:100%">${y.set.map(f => `<span class="st-chip sm ${myLog.includes(f) ? 'is-on' : ''}" style="cursor:default;min-height:26px">${esc(f)}</span>`).join('')}</div>
             <i style="width:100%;text-align:left">${esc(y.text)}</i>
