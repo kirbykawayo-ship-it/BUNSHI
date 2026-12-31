@@ -96,6 +96,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 .yk-row i{font-style:normal;font-size:12px;color:#cbd5e1;flex:1;text-align:right}
 .yk-row em{font-style:normal;font-weight:900;color:#6ee7b7;white-space:nowrap}
 .yk-note{margin:6px 0 0;font-size:13px;color:#cbd5e1}
+.recipe-bar{position:absolute;top:6px;right:10px;z-index:6;display:flex;flex-direction:column;align-items:flex-end;gap:4px;max-width:62%}.recipe-chip{padding:3px 10px;border-radius:999px;background:rgba(88,28,135,.55);border:1px solid rgba(192,132,252,.65);color:#f3e8ff;font-size:11px;font-weight:700;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}.recipe-chip b{color:#fff}.recipe-chip em{font-style:normal;color:#fde68a;font-weight:900}.recipe-chip small{color:#c4b5fd}.recipe-chip.is-ready{border-color:#facc15;box-shadow:0 0 12px rgba(250,204,21,.6)}
 .yk-det{display:block;font-size:12px;font-weight:400;color:#fcd34d;margin-top:3px;padding-left:34px}.yk-det summary{cursor:pointer;list-style:none;opacity:.95}.yk-det summary::-webkit-details-marker{display:none}.yk-det summary::after{content:' ▾';opacity:.6}.yk-det[open] summary::after{content:' ▴'}.yk-det div{margin-top:4px;line-height:1.55;padding:6px 8px;border-radius:8px;background:rgba(2,6,23,.55)}
 .yk-sum{display:block;font-size:12px;font-weight:400;color:#fcd34d;line-height:1.4;margin-top:4px;padding-left:34px}
 .st-overlay{position:fixed;inset:0;z-index:200;display:none;align-items:center;justify-content:center;padding:10px;background:rgba(2,6,23,.78);backdrop-filter:blur(4px)}
@@ -691,6 +692,32 @@ const deckCountOf = (cfg, e) => (cfg.deckCounts && Number.isFinite(cfg.deckCount
 const atomOn = (cfg, e) => cfg.atoms[e] !== false && deckCountOf(cfg, e) > 0;
 // 「アトム！宣言」を使うか。ゲストはホストの設定（state.useDeclare）に従う
 // 🧲 くっつけ：ひとつ前の人が出した分子に、手札のカードをくっつけて別の分子にできる（例：H₂O に O → H₂O₂）。初期設定はオフ
+// 📜 レシピ戦：場に「お題の分子」が2つ出る。先に作った人が、その分子の大きさに応じたボーナスをもらう（初期設定はオフ）
+const recipeOn = () => (typeof isGuest === 'function' && isGuest()) ? state.useRecipe === true : settings.useRecipe === true;
+const RECIPE_EXPIRE = 14; // 誰も作れないまま14ターンたつと、お題がかわる
+const recipeAtoms = (m) => Object.values(m.req).reduce((a, b) => a + b, 0);
+const recipePts = (m) => Math.min(9, 3 + recipeAtoms(m));
+function makeRecipes(prev, claimedName, turns) {
+    let r = (prev || []).filter(x => x.name !== claimedName && turns - x.since < RECIPE_EXPIRE);
+    const avoid = r.map(x => x.name).concat(claimedName ? [claimedName] : []);
+    while (r.length < 2) {
+        const pool = possibleMoleculesFor(settings).filter(m => !avoid.includes(m.name) && recipeAtoms(m) <= 6);
+        if (!pool.length) break;
+        const m = pool[Math.floor(Math.random() * pool.length)];
+        avoid.push(m.name); r.push({ name: m.name, pts: recipePts(m), since: turns });
+    }
+    return r;
+}
+function recipeBarHTML() {
+    const rs = state.recipes || [];
+    if (!recipeOn() || !rs.length) return '';
+    const hand = (state.players && state.players[0]) || [];
+    return `<div class="recipe-bar">${rs.map(r => {
+        const M = MOLECULES.find(m => m.name === r.name); let have = 0, total = 0;
+        if (M) Object.keys(M.req).forEach(e => { total += M.req[e]; have += Math.min(M.req[e], hand.filter(c => c && c.element === e).length); });
+        return `<div class="recipe-chip ${total && have >= total ? 'is-ready' : ''}"><span>📜 お題</span> <b>${esc(r.name)}</b> <em>+${r.pts}</em> <small>${have}/${total}</small></div>`;
+    }).join('')}</div>`;
+}
 const attachOn = () => (typeof isGuest === 'function' && isGuest()) ? state.useAttach === true : settings.useAttach === true;
 const ATTACH_PTS = 2;
 const attachDiff = (M, N) => { // N から M を引いた差（できなければ null）
@@ -754,7 +781,7 @@ const STANDARD_OFF = ['F', 'Mg', 'P', 'K', 'Ca', 'Fe', 'Kr', 'Xe', 'Rn'];
 function settingsAreStandard(c) {
     try {
         return ALL_ELEMENTS.every(e => (c.atoms[e] !== false) === !STANDARD_OFF.includes(e)) && !Object.keys(c.deckCounts || {}).length
-            && c.useReaction !== false && c.useYaku !== false && c.useDeclare !== false && c.useSwap !== false && c.useAttach !== true && c.scoreMode !== 'plus'
+            && c.useReaction !== false && c.useYaku !== false && c.useDeclare !== false && c.useSwap !== false && c.useAttach !== true && c.useRecipe !== true && c.scoreMode !== 'plus'
             && !(c.offYaku || []).length && !(c.customYaku || []).length && !(c.customMolecules || []).length && !(c.customAtoms || []).length;
     } catch (e) { return false; }
 }
@@ -781,6 +808,7 @@ function sanitizeSettings(raw) {
     d.useDeclare = raw.useDeclare !== false;
     d.useSwap = raw.useSwap !== false;
     d.useAttach = raw.useAttach === true;
+    d.useRecipe = raw.useRecipe === true;
     d.scoreMode = raw.scoreMode === 'plus' ? 'plus' : 'minus';
     d.useYaku = raw.useYaku !== false;
     d.offYaku = Array.isArray(raw.offYaku) ? raw.offYaku.filter(x => typeof x === 'string').slice(0, 60) : [];
@@ -821,14 +849,14 @@ function enabledAtoms() {
 }
 function settingsSummary() {
     return { off: ALL_ELEMENTS.filter(e => !atomOn(settings, e)), r: !!settings.useReaction, y: !!settings.useYaku,
-        names: activeYakuList().map(y => y.label).slice(0, 40), mols: settings.customMolecules, atoms: settings.customAtoms, at: settings.useAttach === true, sm: settings.scoreMode === 'plus' ? 'plus' : 'minus' };
+        names: activeYakuList().map(y => y.label).slice(0, 40), mols: settings.customMolecules, atoms: settings.customAtoms, at: settings.useAttach === true, rc: settings.useRecipe === true, sm: settings.scoreMode === 'plus' ? 'plus' : 'minus' };
 }
 function cfgSummaryHTML(c) {
     if (!c) return '';
     const off = Array.isArray(c.off) ? c.off.filter(e => ALL_ELEMENTS.includes(e)) : [];
     const names = Array.isArray(c.names) ? c.names.map(n => String(n).slice(0, 12)) : [];
     const mols = sanitizeMolList(c.mols);
-    return `${c.at ? '🧲くっつけ ／ ' : ''}🧮得点: ${c.sm === 'plus' ? '加点方式' : '減点方式'} ／ ⚡反応ボーナス: ${c.r ? 'あり' : 'なし'} ／ 👑役: ${c.y ? 'あり（' + names.length + '種類）' : 'なし'} ／ 使わない原子: ${off.length ? off.join('・') : 'なし'}` +
+    return `${c.at ? '🧲くっつけ ／ ' : ''}${c.rc ? '📜レシピ戦 ／ ' : ''}🧮得点: ${c.sm === 'plus' ? '加点方式' : '減点方式'} ／ ⚡反応ボーナス: ${c.r ? 'あり' : 'なし'} ／ 👑役: ${c.y ? 'あり（' + names.length + '種類）' : 'なし'} ／ 使わない原子: ${off.length ? off.join('・') : 'なし'}` +
         (mols.length ? ` ／ ✏️自作分子: ${mols.map(m => m.label + '(' + customMolFormula(m) + ')').join('・')}` : '');
 }
 function yakuSummaryHTML(i) {
@@ -1050,7 +1078,7 @@ let state = {
     players: emptyLists(),
     turn: 0,
     direction: 1,
-    heStack: 0, plusGain: zeros(), plusLive: zeros(), hePot: 0, heLast: -1,
+    heStack: 0, plusGain: zeros(), plusLive: zeros(), hePot: 0, heLast: -1, recipes: [],
     phase: 'INIT',
     selectedCards: [],
     lastPlayed: null,
@@ -1160,7 +1188,7 @@ function returnToTitleNow(notice) {
         players: emptyLists(),
         turn: 0,
         direction: 1,
-        heStack: 0, plusGain: zeros(), plusLive: zeros(), hePot: 0, heLast: -1,
+        heStack: 0, plusGain: zeros(), plusLive: zeros(), hePot: 0, heLast: -1, recipes: recipeOn() ? makeRecipes([], null, 0) : [],
         phase: 'INIT',
         selectedCards: [],
         lastPlayed: null,
@@ -1320,7 +1348,7 @@ function startRound(difficulty = null) {
         players: initialPlayers,
         turn: 0,
         direction: 1,
-        heStack: 0, plusGain: zeros(), plusLive: zeros(), hePot: 0, heLast: -1,
+        heStack: 0, plusGain: zeros(), plusLive: zeros(), hePot: 0, heLast: -1, recipes: recipeOn() ? makeRecipes([], null, 0) : [],
         phase: 'INIT',
         lastPlayed: null,
         selectedCards: [],
@@ -1858,6 +1886,18 @@ function executePlayCards(playerIdx, cardsToPlay, moleculeName = null, isSpecial
                 bonusResult.gained.push(ent);
                 bonusResult.yakuLog = bonusResult.yakuLog.map((a, i) => i === playerIdx ? a.concat([ent]) : a);
             }
+            let recipePatch = {};
+            if (recipeOn() && moleculeName && !isSpecial) { // 📜 お題
+                const hit = (state.recipes || []).find(r => r.name === moleculeName);
+                const turnsNow = state.totalTurns || 0;
+                if (hit) {
+                    const ent = { kind: '反応', id: 'recipe', label: `お題 ${getMoleculeFormula(moleculeName)}`, pts: hit.pts };
+                    bonusResult.gained.push(ent);
+                    bonusResult.yakuLog = bonusResult.yakuLog.map((a, i) => i === playerIdx ? a.concat([ent]) : a);
+                    showPopup(`📜 お題達成！<br>${(playerIdx === 0 && !isOnline()) ? '' : 'P' + pNum(playerIdx) + ' '}${getMoleculeFormula(moleculeName)} +${hit.pts}`, 'yaku', 2200);
+                }
+                recipePatch = { recipes: makeRecipes(state.recipes, hit ? moleculeName : null, turnsNow) };
+            }
             let plusPatch = {};
             if (plusOn()) {
                 const pg = (state.plusGain || zeros()).slice(); plusPatch = { plusGain: pg };
@@ -1874,7 +1914,7 @@ function executePlayCards(playerIdx, cardsToPlay, moleculeName = null, isSpecial
                 }
             }
             state = { ...state, deck: xeDeck, molqStatus: xeMolq, players: newPlayers, lastPlayed: newLastPlayed, direction: nextDir, heStack: newHeStack, shield: newShield,
-                moleculeLog: bonusResult.moleculeLog, yakuLog: bonusResult.yakuLog, ...plusPatch };
+                moleculeLog: bonusResult.moleculeLog, yakuLog: bonusResult.yakuLog, ...plusPatch, ...recipePatch };
             bonusResult.gained.forEach((g, i) => {
                 scheduleGameTimeout(() => {
                     const who = (playerIdx === 0 && !isOnline()) ? '' : `P${playerIdx + 1} `;
@@ -2119,6 +2159,12 @@ function processCPUTurn() {
                 if(a.isSpecial && a.element === 'Rn') scoreA += 3;
                 if(b.isSpecial && b.element === 'Xe') scoreB += 6;
                 if(b.isSpecial && b.element === 'Rn') scoreB += 3;
+                if (recipeOn() && state.difficulty !== 'easy') {
+                    const rA = !a.isSpecial && (state.recipes || []).find(r => r.name === a.molecule.name);
+                    const rB = !b.isSpecial && (state.recipes || []).find(r => r.name === b.molecule.name);
+                    if (rA) scoreA += rA.pts * 5;
+                    if (rB) scoreB += rB.pts * 5;
+                }
                 const lpm = state.lastPlayed && state.lastPlayed.type === 'molecule' ? state.lastPlayed.name : null;
                 if (lpm && settings.useReaction && state.difficulty !== 'easy') {
                     const ra = !a.isSpecial && findReaction(lpm, a.molecule.name);
@@ -2461,6 +2507,7 @@ function render() {
                         </section>
                         <section class="bg-slate-900/80 p-5 rounded-xl border-l-4 border-yellow-500 shadow-md">
                             <h3 class="text-xl font-black text-amber-300 mb-3">03　アトム！宣言 <span class="text-xs bg-amber-300 text-slate-950 px-2 py-1 rounded-full ml-2 align-middle">重要</span></h3>
+                            ${recipeOn() ? `<p class="mb-3 leading-relaxed"><b class="text-purple-300">📜 レシピ戦</b>：場の右上に「お題の分子」が2つ出ています。そのお題を<b>先に作った人</b>が、分子の大きさに応じたボーナス（+4〜+9点）をもらい、お題は新しくなります。手札で何枚そろっているか（例 2/3）も見えます。誰も作れないまま14ターンたつと、お題はかわります。くっつけで作った分子も対象です。</p>` : ''}
                             ${attachOn() ? `<p class="mb-3 leading-relaxed"><b class="text-amber-300">🧲 くっつけ</b>：ひとつ前の人が出した分子に、手札のカードを足して別の分子にできます（例：場が H₂O のとき、O を選んで H₂O₂ に）。選んだカードが差分になっていると、パスのボタンが「🧲 くっつけ」に変わります。出すのは足すカードだけで、<b>くっつけボーナス +${ATTACH_PTS}点</b>が入ります。</p>` : ''}
                             ${swapOn() ? `<p class="mb-3 leading-relaxed"><b class="text-cyan-300">♻ 交換</b>：出せないカード（C や金属が溜まったときなど）を1〜3枚選ぶと、パスのボタンが「交換」に変わります。選んだカードを山札の底に戻し、同じ枚数を引いて、そのターンが終わります。</p>` : '<p class="mb-3 text-emerald-300 font-bold">※ この設定では「♻ 交換」は使えません。</p>'}
                             ${declareOn() ? '' : '<p class="mb-3 text-emerald-300 font-bold">※ この設定では「アトム！宣言」は使いません。リーチになっても宣言は不要で、そのまま上がれます。</p>'}
@@ -2797,6 +2844,7 @@ function render() {
                         </svg>
                         <div id="field-area" class="overflow-hidden bg-slate-950/65 rounded-3xl border border-cyan-300/20 flex flex-col items-center justify-center p-4 relative backdrop-blur-xl shadow-[inset_0_0_24px_rgba(0,0,0,0.45),0_12px_40px_rgba(0,0,0,0.25)] z-10">
                             <span class="absolute top-3 left-4 text-[10px] font-black tracking-widest text-cyan-200/55">FIELD</span>
+                            ${recipeBarHTML()}
                             ${state.lastPlayed && state.lastPlayed.cards ? `
                                 <div class="field-content flex flex-col items-center w-full h-full min-h-0">
                                     <div class="field-card-grid" style="--field-cols:${Math.max(1,fieldCardCount > 12 ? Math.ceil(fieldCardCount / 2) : fieldCardCount)};--field-rows:${fieldCardCount > 12 ? 2 : 1}">${fieldCardsHTML}</div>
@@ -3476,6 +3524,8 @@ function buildViewFor(seat) {
         useDeclare: settings.useDeclare !== false,
         useSwap: settings.useSwap !== false,
         useAttach: settings.useAttach === true,
+        useRecipe: settings.useRecipe === true,
+        recipes: (state.recipes || []).map(r => ({ name: r.name, pts: r.pts, since: r.since })),
         scoreMode: settings.scoreMode === 'plus' ? 'plus' : 'minus',
         roundMol: rot(state.roundMol || zeros()),
         roundHard: rot(state.roundHard || zeros()),
@@ -3551,6 +3601,8 @@ function applyHostState(v) {
         useDeclare: v.useDeclare !== false,
         useSwap: v.useSwap !== false,
         useAttach: v.useAttach === true,
+        useRecipe: v.useRecipe === true,
+        recipes: Array.isArray(v.recipes) ? v.recipes.slice(0, 3).map(r => ({ name: String(r.name || '').slice(0, 60), pts: Math.max(0, Math.min(20, parseInt(r.pts, 10) || 0)), since: parseInt(r.since, 10) || 0 })) : [],
         scoreMode: v.scoreMode === 'plus' ? 'plus' : 'minus',
         roundMol: Array.isArray(v.roundMol) ? v.roundMol.map(n => Number.isFinite(n) ? n : 0) : zeros(),
         roundHard: Array.isArray(v.roundHard) ? v.roundHard.map(n => Number.isFinite(n) ? n : 0) : zeros(),
@@ -3929,7 +3981,7 @@ function hostReturnToLobby() {
     document.querySelectorAll('[data-game-transient="1"]').forEach(el => el.remove());
     net.seats = net.seats.map(s => s.kind === 'cpu' ? { kind: 'empty' } : s); // 自動で入ったCPU・途中で抜けた人の席は空席に戻す
     state = { ...state, gameState: 'LOBBY', round: 1, scores: zeros(), roundScores: zeros(), shield: falses(), pick: null, roundBonus: zeros(), moleculeLog: emptyLists(), yakuLog: emptyLists(), turnsTaken: zeros(),
-        deck: [], players: emptyLists(), turn: 0, direction: 1, heStack: 0, plusGain: zeros(), plusLive: zeros(), hePot: 0, heLast: -1, phase: 'INIT', lastPlayed: null, selectedCards: [], molqStatus: falses(),
+        deck: [], players: emptyLists(), turn: 0, direction: 1, heStack: 0, plusGain: zeros(), plusLive: zeros(), hePot: 0, heLast: -1, recipes: [], phase: 'INIT', lastPlayed: null, selectedCards: [], molqStatus: falses(),
         molqDeclaredAt: neg1s(), totalTurns: 0, roundWinner: null, isAnimating: false, showScoreModal: false, showCPUCards: false };
     netBroadcast(Object.assign(lobbyPayload(), { back: true }));
     updatePublishedRoom(true);
@@ -4428,6 +4480,7 @@ function renderSettingsDialog() {
 
         <div class="st-sec">
             <h3>ボーナス</h3>
+            <div class="st-switch"><span>📜 レシピ戦（オンにすると、場に「お題の分子」が2つ出ます。先に作った人がボーナス。作れないまま14ターンたつとお題がかわります）</span><button type="button" data-sa="use-recipe" class="${settings.useRecipe ? 'is-on' : ''}">${settings.useRecipe ? 'オン' : 'オフ'}</button></div>
             <div class="st-switch"><span>🧲 くっつけ（オンにすると、ひとつ前の人が出した分子に、手札のカードをくっつけて別の分子にできます。例：H₂O に O → H₂O₂）</span><button type="button" data-sa="use-attach" class="${settings.useAttach ? 'is-on' : ''}">${settings.useAttach ? 'オン' : 'オフ'}</button></div>
             <div class="st-switch"><span>♻ 交換（オフにすると、出せないカードの交換ができません）</span><button type="button" data-sa="use-swap" class="${settings.useSwap ? 'is-on' : ''}">${settings.useSwap ? 'オン' : 'オフ'}</button></div>
             <div class="st-switch"><span>📣 アトム！宣言（オフにすると、宣言なしでそのまま上がれます）</span><button type="button" data-sa="use-declare" class="${settings.useDeclare ? 'is-on' : ''}">${settings.useDeclare ? 'オン' : 'オフ'}</button></div>
@@ -4509,6 +4562,7 @@ function onSettingsClick(e) {
     } else if (a === 'use-declare') settings.useDeclare = !settings.useDeclare;
     else if (a === 'use-swap') settings.useSwap = !settings.useSwap;
     else if (a === 'use-attach') settings.useAttach = !settings.useAttach;
+    else if (a === 'use-recipe') settings.useRecipe = !settings.useRecipe;
     else if (a === 'score-plus') settings.scoreMode = 'plus';
     else if (a === 'score-minus') settings.scoreMode = 'minus';
     else if (a === 'use-reaction') settings.useReaction = !settings.useReaction;
