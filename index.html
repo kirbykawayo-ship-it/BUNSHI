@@ -781,7 +781,7 @@ const STANDARD_OFF = ['F', 'Mg', 'P', 'K', 'Ca', 'Fe', 'Kr', 'Xe', 'Rn'];
 function settingsAreStandard(c) {
     try {
         return ALL_ELEMENTS.every(e => (c.atoms[e] !== false) === !STANDARD_OFF.includes(e)) && !Object.keys(c.deckCounts || {}).length
-            && c.useReaction !== false && c.useYaku !== false && c.useDeclare !== false && c.useSwap !== false && c.useAttach !== true && c.useRecipe !== true && c.scoreMode !== 'plus'
+            && c.useReaction !== false && c.useYaku !== false && c.useDeclare !== false && c.useSwap !== false && c.useAttach !== true && c.useRecipe !== true && c.useMyDeck !== true && c.scoreMode !== 'plus'
             && !(c.offYaku || []).length && !(c.customYaku || []).length && !(c.customMolecules || []).length && !(c.customAtoms || []).length;
     } catch (e) { return false; }
 }
@@ -809,6 +809,7 @@ function sanitizeSettings(raw) {
     d.useSwap = raw.useSwap !== false;
     d.useAttach = raw.useAttach === true;
     d.useRecipe = raw.useRecipe === true;
+    d.useMyDeck = raw.useMyDeck === true;
     d.scoreMode = raw.scoreMode === 'plus' ? 'plus' : 'minus';
     d.useYaku = raw.useYaku !== false;
     d.offYaku = Array.isArray(raw.offYaku) ? raw.offYaku.filter(x => typeof x === 'string').slice(0, 60) : [];
@@ -849,14 +850,14 @@ function enabledAtoms() {
 }
 function settingsSummary() {
     return { off: ALL_ELEMENTS.filter(e => !atomOn(settings, e)), r: !!settings.useReaction, y: !!settings.useYaku,
-        names: activeYakuList().map(y => y.label).slice(0, 40), mols: settings.customMolecules, atoms: settings.customAtoms, at: settings.useAttach === true, rc: settings.useRecipe === true, sm: settings.scoreMode === 'plus' ? 'plus' : 'minus' };
+        names: activeYakuList().map(y => y.label).slice(0, 40), mols: settings.customMolecules, atoms: settings.customAtoms, at: settings.useAttach === true, rc: settings.useRecipe === true, md: settings.useMyDeck === true, sm: settings.scoreMode === 'plus' ? 'plus' : 'minus' };
 }
 function cfgSummaryHTML(c) {
     if (!c) return '';
     const off = Array.isArray(c.off) ? c.off.filter(e => ALL_ELEMENTS.includes(e)) : [];
     const names = Array.isArray(c.names) ? c.names.map(n => String(n).slice(0, 12)) : [];
     const mols = sanitizeMolList(c.mols);
-    return `${c.at ? '🧲くっつけ ／ ' : ''}${c.rc ? '📜レシピ戦 ／ ' : ''}🧮得点: ${c.sm === 'plus' ? '加点方式' : '減点方式'} ／ ⚡反応ボーナス: ${c.r ? 'あり' : 'なし'} ／ 👑役: ${c.y ? 'あり（' + names.length + '種類）' : 'なし'} ／ 使わない原子: ${off.length ? off.join('・') : 'なし'}` +
+    return `${c.at ? '🧲くっつけ ／ ' : ''}${c.rc ? '📜レシピ戦 ／ ' : ''}${c.md ? '🎴持ち込みデッキ ／ ' : ''}🧮得点: ${c.sm === 'plus' ? '加点方式' : '減点方式'} ／ ⚡反応ボーナス: ${c.r ? 'あり' : 'なし'} ／ 👑役: ${c.y ? 'あり（' + names.length + '種類）' : 'なし'} ／ 使わない原子: ${off.length ? off.join('・') : 'なし'}` +
         (mols.length ? ` ／ ✏️自作分子: ${mols.map(m => m.label + '(' + customMolFormula(m) + ')').join('・')}` : '');
 }
 function yakuSummaryHTML(i) {
@@ -1010,7 +1011,122 @@ const ICONS = {
 // --- ヘルパー関数 ---
 const generateId = () => Math.random().toString(36).substr(2, 9);
 
+// ---- 🎴 持ち込みデッキ（各自が30枚のデッキを組んで持ち込む）----
+const MYDECK_SIZE = 30;
+const MYDECK_MAX = { H: 12, O: 10, C: 8, N: 6, Na: 5, Cl: 5, S: 4, F: 3, Mg: 3, P: 3, K: 3, Ca: 3, Fe: 3, He: 4, Ne: 3, Ar: 3, Kr: 2, Xe: 2, Rn: 1 };
+const MYDECK_PRESETS = [
+    { name: '⚖ バランス', d: { H: 8, O: 6, C: 4, N: 3, Na: 2, Cl: 2, S: 1, He: 2, Ne: 1, Ar: 1 } },
+    { name: '💧 水・酸素', d: { H: 12, O: 10, C: 2, N: 2, He: 2, Ne: 1, Ar: 1 } },
+    { name: '🧂 塩・金属', d: { Na: 5, Cl: 5, Mg: 3, F: 3, Ca: 3, K: 3, Fe: 3, H: 3, O: 2 } },
+    { name: '🏭 有機', d: { C: 8, H: 10, O: 6, N: 4, P: 1, S: 1 } },
+    { name: '🧊 貴ガス', d: { He: 4, Ne: 3, Ar: 3, Kr: 2, Xe: 2, H: 6, O: 5, C: 3, N: 2 } }
+];
+const MYDECK_KEY = 'bunshi-mydeck-v1';
+const myDeckOn = () => (typeof isGuest === 'function' && isGuest()) ? state.useMyDeck === true : settings.useMyDeck === true;
+// 受け取ったデッキを、ルールに合う30枚の形に整える（外した原子は入れない／1種類の上限を守る／足りない分は補う）
+function sanitizeMyDeck(raw, cfg) {
+    const useCfg = cfg && cfg.atoms;
+    let allowed = ALL_ELEMENTS.filter(e => !useCfg || cfg.atoms[e] !== false);
+    if (!allowed.length) allowed = ALL_ELEMENTS.slice();
+    const d = {};
+    allowed.forEach(e => {
+        const n = raw && typeof raw === 'object' ? Math.round(Number(raw[e])) : 0;
+        if (Number.isFinite(n) && n > 0) d[e] = Math.min(n, MYDECK_MAX[e]);
+    });
+    let tot = Object.values(d).reduce((a, b) => a + b, 0);
+    while (tot > MYDECK_SIZE) { // 多すぎるときは、いちばん多い原子から減らす
+        const k = Object.keys(d).sort((a, b) => d[b] - d[a])[0];
+        d[k]--; tot--; if (d[k] <= 0) delete d[k];
+    }
+    for (let guard = 0; tot < MYDECK_SIZE && guard < 500; guard++) { // 足りないときは、上限まで H, O, C … の順に補う
+        const k = allowed.find(e => (d[e] || 0) < MYDECK_MAX[e]);
+        if (!k) break;
+        d[k] = (d[k] || 0) + 1; tot++;
+    }
+    return d;
+}
+function loadMyDeck() {
+    try { const raw = JSON.parse(localStorage.getItem(MYDECK_KEY) || 'null'); if (raw && typeof raw === 'object') return sanitizeMyDeck(raw, null); } catch (err) {}
+    return sanitizeMyDeck(MYDECK_PRESETS[0].d, null);
+}
+function saveMyDeck(d) {
+    try { localStorage.setItem(MYDECK_KEY, JSON.stringify(sanitizeMyDeck(d, null))); } catch (err) {}
+    if (typeof isGuest === 'function' && isGuest() && net.hostConn) safeSend(net.hostConn, { t: 'mydeck', d: loadMyDeck() });
+}
+function myDeckCards(counts) {
+    const out = [];
+    Object.keys(counts).forEach(e => { for (let i = 0; i < counts[e]; i++) out.push({ id: generateId(), element: e }); });
+    return out;
+}
+function shuffleInPlace(a) {
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+}
+// 座席ごとのデッキ（自分／オンラインの人間は持ち込み、CPUはランダムな型）
+function seatMyDeck(p) {
+    let raw = null;
+    if (p === 0) raw = loadMyDeck();
+    else if (net.seats && net.seats[p] && net.seats[p].kind === 'human' && net.decks && net.decks[p]) raw = net.decks[p];
+    else raw = MYDECK_PRESETS[Math.floor(Math.random() * MYDECK_PRESETS.length)].d;
+    return shuffleInPlace(myDeckCards(sanitizeMyDeck(raw, settings)));
+}
+
+
+// デッキ編集画面
+let mdDraft = null;
+function openMyDeckEditor() {
+    mdDraft = Object.assign({}, loadMyDeck());
+    let ov = document.getElementById('md-overlay');
+    if (!ov) {
+        ov = document.createElement('div'); ov.id = 'md-overlay'; document.body.appendChild(ov);
+        ov.addEventListener('click', (e) => {
+            const b = e.target.closest('[data-md]'); if (!b) { if (e.target === ov) closeMyDeckEditor(); return; }
+            const a = b.getAttribute('data-md'), el = b.getAttribute('data-el');
+            const tot = () => Object.values(mdDraft).reduce((x, y) => x + y, 0);
+            if (a === 'inc' && tot() < MYDECK_SIZE && (mdDraft[el] || 0) < MYDECK_MAX[el]) mdDraft[el] = (mdDraft[el] || 0) + 1;
+            else if (a === 'dec' && (mdDraft[el] || 0) > 0) { mdDraft[el]--; if (!mdDraft[el]) delete mdDraft[el]; }
+            else if (a === 'preset') mdDraft = Object.assign({}, MYDECK_PRESETS[+b.getAttribute('data-i')].d);
+            else if (a === 'clear') mdDraft = {};
+            else if (a === 'fill') mdDraft = sanitizeMyDeck(mdDraft, null);
+            else if (a === 'save') { if (tot() === MYDECK_SIZE) { saveMyDeck(mdDraft); closeMyDeckEditor(); } return; }
+            else if (a === 'close') { closeMyDeckEditor(); return; }
+            drawMyDeckEditor();
+        });
+    }
+    ov.style.display = 'flex';
+    drawMyDeckEditor();
+}
+// ルールで使えない原子（ホストなら設定、ゲストならホストの設定の要約から）
+function mdOffAtoms() {
+    if (typeof isGuest === 'function' && isGuest()) return (net.cfg && Array.isArray(net.cfg.off)) ? net.cfg.off.filter(e => ALL_ELEMENTS.includes(e)) : [];
+    return ALL_ELEMENTS.filter(e => settings.atoms[e] === false);
+}
+function closeMyDeckEditor() { const ov = document.getElementById('md-overlay'); if (ov) ov.style.display = 'none'; }
+function drawMyDeckEditor() {
+    const ov = document.getElementById('md-overlay'); if (!ov || !mdDraft) return;
+    const tot = Object.values(mdDraft).reduce((x, y) => x + y, 0);
+    const offs = mdOffAtoms(), offUsed = offs.filter(e => (mdDraft[e] || 0) > 0);
+    const rows = ALL_ELEMENTS.map(e => {
+        const n = mdDraft[e] || 0, off = offs.includes(e);
+        return `<div class="md-row${off ? ' md-off' : ''}"><span class="md-el"><i class="mc-${esc(e)}">${esc(e)}</i><small>${off ? '⛔ この部屋では使えません' : '上限' + MYDECK_MAX[e] + (SPECIAL_ELEMENTS.includes(e) ? '・特殊' : '')}</small></span><span class="md-ctl"><button type="button" data-md="dec" data-el="${esc(e)}" ${n <= 0 ? 'disabled' : ''}>−</button><b>${n}</b><button type="button" data-md="inc" data-el="${esc(e)}" ${(off || tot >= MYDECK_SIZE || n >= MYDECK_MAX[e]) ? 'disabled' : ''}>＋</button></span></div>`;
+    }).join('');
+    ov.innerHTML = `<div class="md-panel">
+        <div class="md-head">🎴 持ち込みデッキ</div>
+        <div class="md-sub">ぴったり <b>${MYDECK_SIZE}枚</b>で組みます。最初の手札7枚はこのデッキから引き、残りの${MYDECK_SIZE - 7}枚は、みんなのデッキと混ざって共有の山札になります。（保存すると、次からも使われます）</div>
+        <div class="md-tot ${tot === MYDECK_SIZE ? 'ok' : ''}">${tot} / ${MYDECK_SIZE} 枚${tot === MYDECK_SIZE ? ' ✔' : tot > MYDECK_SIZE ? '（多すぎます）' : `（あと${MYDECK_SIZE - tot}枚）`}</div>
+        ${offUsed.length ? `<div class="md-warn">⛔ ${offUsed.map(esc).join('・')} は、この部屋のルールで使えません。始まるときに、ほかの原子で自動的に補われます。</div>` : ''}
+        <div class="md-presets">${MYDECK_PRESETS.map((q, i) => `<button type="button" data-md="preset" data-i="${i}">${esc(q.name)}</button>`).join('')}<button type="button" data-md="clear">🗑 空にする</button><button type="button" data-md="fill">✨ 自動で埋める</button></div>
+        <div class="md-list">${rows}</div>
+        <div class="md-acts"><button type="button" data-md="close">閉じる</button><button type="button" class="md-save" data-md="save" ${tot === MYDECK_SIZE ? '' : 'disabled'}>保存する</button></div>
+    </div>`;
+}
+
 const generateDeck = () => {
+    if (myDeckOn()) { // みんなの持ち込みデッキを混ぜたものが山札
+        const all = [];
+        for (let p = 0; p < NP; p++) all.push(...seatMyDeck(p));
+        return shuffleInPlace(all);
+    }
     const deck = [];
     const addCards = (element, count) => {
         for (let i = 0; i < count; i++) deck.push({ id: generateId(), element });
@@ -1329,12 +1445,18 @@ function startRound(difficulty = null) {
     if (actionWatchdog) { clearTimeout(actionWatchdog); actionWatchdog = null; }
     isProcessingAction = false;
 
-    const newDeck = generateDeck();
+    let newDeck;
     const initialPlayers = emptyLists();
-    
-    for (let i = 0; i < 7; i++) {
-        for (let p = 0; p < NP; p++) {
-            initialPlayers[p].push(newDeck.pop());
+    if (myDeckOn()) { // 🎴 手札7枚は自分のデッキから。残りは全員分を混ぜた山札
+        const rest = [];
+        for (let p = 0; p < NP; p++) { const dk = seatMyDeck(p); initialPlayers[p] = dk.splice(0, 7); rest.push(...dk); }
+        newDeck = shuffleInPlace(rest);
+    } else {
+        newDeck = generateDeck();
+        for (let i = 0; i < 7; i++) {
+            for (let p = 0; p < NP; p++) {
+                initialPlayers[p].push(newDeck.pop());
+            }
         }
     }
 
@@ -2508,7 +2630,7 @@ function render() {
                         <section class="bg-slate-900/80 p-5 rounded-xl border-l-4 border-yellow-500 shadow-md">
                             <h3 class="text-xl font-black text-amber-300 mb-3">03　アトム！宣言 <span class="text-xs bg-amber-300 text-slate-950 px-2 py-1 rounded-full ml-2 align-middle">重要</span></h3>
                             ${recipeOn() ? `<p class="mb-3 leading-relaxed"><b class="text-purple-300">📜 レシピ戦</b>：場の右上に「お題の分子」が2つ出ています。そのお題を<b>先に作った人</b>が、分子の大きさに応じたボーナス（+4〜+9点）をもらい、お題は新しくなります。手札で何枚そろっているか（例 2/3）も見えます。誰も作れないまま14ターンたつと、お題はかわります。くっつけで作った分子も対象です。</p>` : ''}
-                            ${attachOn() ? `<p class="mb-3 leading-relaxed"><b class="text-amber-300">🧲 くっつけ</b>：ひとつ前の人が出した分子に、手札のカードを足して別の分子にできます（例：場が H₂O のとき、O を選んで H₂O₂ に）。選んだカードが差分になっていると、パスのボタンが「🧲 くっつけ」に変わります。出すのは足すカードだけで、<b>くっつけボーナス +${ATTACH_PTS}点</b>が入ります。</p>` : ''}
+                            ${myDeckOn() ? `<p class="mb-3 leading-relaxed"><b class="text-amber-300">🎴 持ち込みデッキ</b>：みんなが自分で組んだ30枚のデッキで戦います。最初の手札7枚は自分のデッキから、残りは全員分を混ぜた山札です。</p>` : ''}${attachOn() ? `<p class="mb-3 leading-relaxed"><b class="text-amber-300">🧲 くっつけ</b>：ひとつ前の人が出した分子に、手札のカードを足して別の分子にできます（例：場が H₂O のとき、O を選んで H₂O₂ に）。選んだカードが差分になっていると、パスのボタンが「🧲 くっつけ」に変わります。出すのは足すカードだけで、<b>くっつけボーナス +${ATTACH_PTS}点</b>が入ります。</p>` : ''}
                             ${swapOn() ? `<p class="mb-3 leading-relaxed"><b class="text-cyan-300">♻ 交換</b>：出せないカード（C や金属が溜まったときなど）を1〜3枚選ぶと、パスのボタンが「交換」に変わります。選んだカードを山札の底に戻し、同じ枚数を引いて、そのターンが終わります。</p>` : '<p class="mb-3 text-emerald-300 font-bold">※ この設定では「♻ 交換」は使えません。</p>'}
                             ${declareOn() ? '' : '<p class="mb-3 text-emerald-300 font-bold">※ この設定では「アトム！宣言」は使いません。リーチになっても宣言は不要で、そのまま上がれます。</p>'}
                             <p class="mb-3 leading-relaxed">手札があと1回のプレイで上がれる状態（リーチ）になったら、<strong class="text-white text-lg border-b-2 border-yellow-500 bg-yellow-500/10 px-1">上がるターンの「一手前」までに必ず「アトム！宣言」</strong>をしなければなりません。</p>
@@ -3087,6 +3209,7 @@ document.addEventListener('click', (e) => {
         startRound(difficulty);
         return;
     }
+    if (action === 'edit-mydeck') { openMyDeckEditor(); return; }
     if (action === 'set-cpu-count') {
         const n = parseInt(btn.getAttribute('data-n'), 10);
         if (n >= 1 && n <= MAX_NP - 1) { cpuCount = n; try { localStorage.setItem('bunshi-cpu-count', String(n)); } catch (err) {} render(); }
@@ -3525,6 +3648,7 @@ function buildViewFor(seat) {
         useSwap: settings.useSwap !== false,
         useAttach: settings.useAttach === true,
         useRecipe: settings.useRecipe === true,
+        useMyDeck: settings.useMyDeck === true,
         recipes: (state.recipes || []).map(r => ({ name: r.name, pts: r.pts, since: r.since })),
         scoreMode: settings.scoreMode === 'plus' ? 'plus' : 'minus',
         roundMol: rot(state.roundMol || zeros()),
@@ -3602,6 +3726,7 @@ function applyHostState(v) {
         useSwap: v.useSwap !== false,
         useAttach: v.useAttach === true,
         useRecipe: v.useRecipe === true,
+        useMyDeck: v.useMyDeck === true,
         recipes: Array.isArray(v.recipes) ? v.recipes.slice(0, 3).map(r => ({ name: String(r.name || '').slice(0, 60), pts: Math.max(0, Math.min(20, parseInt(r.pts, 10) || 0)), since: parseInt(r.since, 10) || 0 })) : [],
         scoreMode: v.scoreMode === 'plus' ? 'plus' : 'minus',
         roundMol: Array.isArray(v.roundMol) ? v.roundMol.map(n => Number.isFinite(n) ? n : 0) : zeros(),
@@ -3814,6 +3939,8 @@ function onGuestData(seat, m) {
     } else if (m.t === 'stamp') {
         const nm = cleanName(net.seats[seat] && net.seats[seat].name) || ('P' + (seat + 1));
         if (typeof window.__hostStamp === 'function') window.__hostStamp(nm, m.k, 'p' + seat);
+    } else if (m.t === 'mydeck') {
+        if (m.d && typeof m.d === 'object') { net.decks = net.decks || {}; net.decks[seat] = sanitizeMyDeck(m.d, null); }
     } else if (m.t === 'chat') {
         hostPostChat(seat, m.text);
     }
@@ -4145,6 +4272,7 @@ async function guestJoin(name, code, spectate = false) {
             conn.on('close', onHostGone);
             conn.on('error', onHostGone);
             safeSend(conn, { t: 'hello', name, spectate: !!spectate });
+            if (!spectate) safeSend(conn, { t: 'mydeck', d: loadMyDeck() });
             state = { ...state, gameState: 'LOBBY' };
             render();
             resolve();
@@ -4243,7 +4371,7 @@ function renderLobbyHTML() {
             ${npRowHTML}
             <div class="ol-diff-row">${diffHTML}</div>
             ${specCount() > 0 || isSpectator() ? `<div class="ol-cfg">👀 観戦者: ${specCount()}人${isSpectator() ? '（あなたは観戦で参加中）' : ''}</div>` : ''}
-            <div class="ol-cfg">${esc(cfgSummaryHTML(host ? settingsSummary() : net.cfg)) || 'ゲーム設定: ホストの設定に従います'}${host ? '<div style="margin-top:6px"><button type="button" class="ol-btn" data-action="open-settings">⚙ ゲーム設定を変更</button></div>' : ''}</div>
+            <div class="ol-cfg">${esc(cfgSummaryHTML(host ? settingsSummary() : net.cfg)) || 'ゲーム設定: ホストの設定に従います'}${host ? '<div style="margin-top:6px"><button type="button" class="ol-btn" data-action="open-settings">⚙ ゲーム設定を変更</button></div>' : ''}${((host ? settings.useMyDeck === true : (net.cfg && net.cfg.md)) && !net.spectator) ? '<div style="margin-top:6px"><button type="button" class="ol-btn" data-action="edit-mydeck">🎴 自分のデッキを編集</button></div>' : ''}</div>
             <div class="ol-status ${host ? '' : 'is-wait'}">${host
                 ? `${humans}人が参加中。空席はCPUが入ります（CPU ${Math.max(0, NP - humans)}人）。`
                 : 'ホストがゲームを始めるのを待っています'}</div>
@@ -4480,6 +4608,7 @@ function renderSettingsDialog() {
 
         <div class="st-sec">
             <h3>ボーナス</h3>
+            <div class="st-switch"><span>🎴 持ち込みデッキ（オンにすると、みんなが自分で組んだ30枚のデッキで戦います。最初の手札7枚は自分のデッキから、残りは全員分を混ぜた山札になります。オンライン対戦では、ゲストのデッキも使われます）<br><button type="button" class="st-btn" data-sa="mydeck-edit" style="margin-top:6px">🎴 デッキを編集する</button></span><button type="button" data-sa="use-mydeck" class="${settings.useMyDeck ? 'is-on' : ''}">${settings.useMyDeck ? 'オン' : 'オフ'}</button></div>
             <div class="st-switch"><span>📜 レシピ戦（オンにすると、場に「お題の分子」が2つ出ます。先に作った人がボーナス。作れないまま14ターンたつとお題がかわります）</span><button type="button" data-sa="use-recipe" class="${settings.useRecipe ? 'is-on' : ''}">${settings.useRecipe ? 'オン' : 'オフ'}</button></div>
             <div class="st-switch"><span>🧲 くっつけ（オンにすると、ひとつ前の人が出した分子に、手札のカードをくっつけて別の分子にできます。例：H₂O に O → H₂O₂）</span><button type="button" data-sa="use-attach" class="${settings.useAttach ? 'is-on' : ''}">${settings.useAttach ? 'オン' : 'オフ'}</button></div>
             <div class="st-switch"><span>♻ 交換（オフにすると、出せないカードの交換ができません）</span><button type="button" data-sa="use-swap" class="${settings.useSwap ? 'is-on' : ''}">${settings.useSwap ? 'オン' : 'オフ'}</button></div>
@@ -4563,6 +4692,8 @@ function onSettingsClick(e) {
     else if (a === 'use-swap') settings.useSwap = !settings.useSwap;
     else if (a === 'use-attach') settings.useAttach = !settings.useAttach;
     else if (a === 'use-recipe') settings.useRecipe = !settings.useRecipe;
+    else if (a === 'use-mydeck') settings.useMyDeck = !settings.useMyDeck;
+    else if (a === 'mydeck-edit') { openMyDeckEditor(); return; }
     else if (a === 'score-plus') settings.scoreMode = 'plus';
     else if (a === 'score-minus') settings.scoreMode = 'minus';
     else if (a === 'use-reaction') settings.useReaction = !settings.useReaction;
@@ -5555,6 +5686,29 @@ initAuth();
 .ev-go{padding:9px 16px;border-radius:12px;border:0;background:linear-gradient(#15803d,#166534);color:#fff;font-weight:900;cursor:pointer}
 .ev-banner{position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:9300;padding:4px 14px;border-radius:999px;background:rgba(113,63,18,.9);border:1px solid #facc15;color:#fde68a;font-weight:900;font-size:12px;display:none;pointer-events:none}
 .ev-banner.on{display:block}
+</style>
+<style id="mydeck-style">
+#md-overlay{position:fixed;inset:0;z-index:300;display:none;align-items:center;justify-content:center;padding:10px;background:rgba(2,6,23,.82)}
+.md-panel{width:min(520px,100%);max-height:94vh;overflow-y:auto;background:#0f172a;border:2px solid #f59e0b;border-radius:20px;padding:16px 18px;color:#e2e8f0}
+.md-head{font-size:22px;font-weight:900;color:#fff}
+.md-sub{font-size:12px;color:#94a3b8;margin:4px 0 8px;line-height:1.6}
+.md-tot{font-size:20px;font-weight:900;color:#fbbf24;text-align:center;margin:6px 0}
+.md-tot.ok{color:#34d399}
+.md-presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.md-presets button{min-height:38px;padding:4px 10px;border-radius:999px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;font-weight:800;font-size:13px;cursor:pointer}
+.md-row{display:flex;align-items:center;justify-content:space-between;padding:4px 8px;border-bottom:1px solid rgba(255,255,255,.07)}
+.md-el{display:flex;align-items:center;gap:8px}
+.md-el i{display:inline-block;min-width:44px;text-align:center;border-width:2px;border-style:solid;border-radius:6px;padding:1px 6px;font-weight:900;font-size:16px;font-style:normal}
+.md-el small{color:#94a3b8;font-size:11px}
+.md-ctl{display:inline-flex;align-items:center;gap:10px}
+.md-ctl b{min-width:26px;text-align:center;font-size:18px}
+.md-ctl button{width:40px;height:40px;border-radius:10px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:20px;font-weight:900;cursor:pointer}
+.md-ctl button:disabled,.md-acts button:disabled{opacity:.35;cursor:default}
+.md-acts{display:flex;gap:10px;justify-content:flex-end;margin-top:12px}
+.md-acts button{min-height:44px;padding:6px 18px;border-radius:12px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;font-weight:900;cursor:pointer}
+.md-acts .md-save{background:#f59e0b;border-color:#f59e0b;color:#0f172a}
+.md-off{opacity:.5}
+.md-warn{font-size:12px;color:#fca5a5;margin-bottom:8px;line-height:1.5}
 </style>
 <script id="bunshi-extras">
 (function () {
