@@ -482,7 +482,7 @@ const BASE_MOLECULES = [
 // 自作の分子を足した、実際に使う分子リスト（設定の読み込み・変更・オンラインの同期で入れ替わる）
 let MOLECULES = BASE_MOLECULES.slice();
 
-const MAX_ROUNDS = 3;
+let MAX_ROUNDS = 3; // 短期決戦のときは1（render の先頭で合わせる）
 const ATOM_DECLARATION_PENALTY = 5;
 
 // --- 反応ボーナス・役 ---------------------------------------------------
@@ -693,6 +693,10 @@ const atomOn = (cfg, e) => cfg.atoms[e] !== false && deckCountOf(cfg, e) > 0;
 // 「アトム！宣言」を使うか。ゲストはホストの設定（state.useDeclare）に従う
 // 🧲 くっつけ：ひとつ前の人が出した分子に、手札のカードをくっつけて別の分子にできる（例：H₂O に O → H₂O₂）。初期設定はオフ
 // 📜 レシピ戦：場に「お題の分子」が2つ出る。先に作った人が、その分子の大きさに応じたボーナスをもらう（初期設定はオフ）
+const quickOn = () => (typeof isGuest === 'function' && isGuest()) ? state.useQuick === true : settings.useQuick === true;
+const blitzOn = () => (typeof isGuest === 'function' && isGuest()) ? state.useBlitz === true : settings.useBlitz === true;
+const startHandN = () => quickOn() ? 5 : 7;
+const BLITZ_SEC = 12;
 const recipeOn = () => (typeof isGuest === 'function' && isGuest()) ? state.useRecipe === true : settings.useRecipe === true;
 const RECIPE_EXPIRE = 14; // 誰も作れないまま14ターンたつと、お題がかわる
 const recipeAtoms = (m) => Object.values(m.req).reduce((a, b) => a + b, 0);
@@ -781,7 +785,7 @@ const STANDARD_OFF = ['F', 'Mg', 'P', 'K', 'Ca', 'Fe', 'Kr', 'Xe', 'Rn'];
 function settingsAreStandard(c) {
     try {
         return ALL_ELEMENTS.every(e => (c.atoms[e] !== false) === !STANDARD_OFF.includes(e)) && !Object.keys(c.deckCounts || {}).length
-            && c.useReaction !== false && c.useYaku !== false && c.useDeclare !== false && c.useSwap !== false && c.useAttach !== true && c.useRecipe !== true && c.useMyDeck !== true && c.scoreMode !== 'plus'
+            && c.useReaction !== false && c.useYaku !== false && c.useDeclare !== false && c.useSwap !== false && c.useAttach !== true && c.useRecipe !== true && c.useMyDeck !== true && c.useQuick !== true && c.useBlitz !== true && c.scoreMode !== 'plus'
             && !(c.offYaku || []).length && !(c.customYaku || []).length && !(c.customMolecules || []).length && !(c.customAtoms || []).length;
     } catch (e) { return false; }
 }
@@ -810,6 +814,8 @@ function sanitizeSettings(raw) {
     d.useAttach = raw.useAttach === true;
     d.useRecipe = raw.useRecipe === true;
     d.useMyDeck = raw.useMyDeck === true;
+    d.useQuick = raw.useQuick === true;
+    d.useBlitz = raw.useBlitz === true;
     d.scoreMode = raw.scoreMode === 'plus' ? 'plus' : 'minus';
     d.useYaku = raw.useYaku !== false;
     d.offYaku = Array.isArray(raw.offYaku) ? raw.offYaku.filter(x => typeof x === 'string').slice(0, 60) : [];
@@ -850,14 +856,14 @@ function enabledAtoms() {
 }
 function settingsSummary() {
     return { off: ALL_ELEMENTS.filter(e => !atomOn(settings, e)), r: !!settings.useReaction, y: !!settings.useYaku,
-        names: activeYakuList().map(y => y.label).slice(0, 40), mols: settings.customMolecules, atoms: settings.customAtoms, at: settings.useAttach === true, rc: settings.useRecipe === true, md: settings.useMyDeck === true, sm: settings.scoreMode === 'plus' ? 'plus' : 'minus' };
+        names: activeYakuList().map(y => y.label).slice(0, 40), mols: settings.customMolecules, atoms: settings.customAtoms, at: settings.useAttach === true, rc: settings.useRecipe === true, md: settings.useMyDeck === true, qk: settings.useQuick === true, bz: settings.useBlitz === true, sm: settings.scoreMode === 'plus' ? 'plus' : 'minus' };
 }
 function cfgSummaryHTML(c) {
     if (!c) return '';
     const off = Array.isArray(c.off) ? c.off.filter(e => ALL_ELEMENTS.includes(e)) : [];
     const names = Array.isArray(c.names) ? c.names.map(n => String(n).slice(0, 12)) : [];
     const mols = sanitizeMolList(c.mols);
-    return `${c.at ? '🧲くっつけ ／ ' : ''}${c.rc ? '📜レシピ戦 ／ ' : ''}${c.md ? '🎴持ち込みデッキ ／ ' : ''}🧮得点: ${c.sm === 'plus' ? '加点方式' : '減点方式'} ／ ⚡反応ボーナス: ${c.r ? 'あり' : 'なし'} ／ 👑役: ${c.y ? 'あり（' + names.length + '種類）' : 'なし'} ／ 使わない原子: ${off.length ? off.join('・') : 'なし'}` +
+    return `${c.at ? '🧲くっつけ ／ ' : ''}${c.rc ? '📜レシピ戦 ／ ' : ''}${c.md ? '🎴持ち込みデッキ ／ ' : ''}${c.qk ? '⚡短期決戦 ／ ' : ''}${c.bz ? '⏱ブリッツ戦 ／ ' : ''}🧮得点: ${c.sm === 'plus' ? '加点方式' : '減点方式'} ／ ⚡反応ボーナス: ${c.r ? 'あり' : 'なし'} ／ 👑役: ${c.y ? 'あり（' + names.length + '種類）' : 'なし'} ／ 使わない原子: ${off.length ? off.join('・') : 'なし'}` +
         (mols.length ? ` ／ ✏️自作分子: ${mols.map(m => m.label + '(' + customMolFormula(m) + ')').join('・')}` : '');
 }
 function yakuSummaryHTML(i) {
@@ -1112,7 +1118,7 @@ function drawMyDeckEditor() {
     }).join('');
     ov.innerHTML = `<div class="md-panel">
         <div class="md-head">🎴 持ち込みデッキ</div>
-        <div class="md-sub">ぴったり <b>${MYDECK_SIZE}枚</b>で組みます。最初の手札7枚はこのデッキから引き、残りの${MYDECK_SIZE - 7}枚は、みんなのデッキと混ざって共有の山札になります。（保存すると、次からも使われます）</div>
+        <div class="md-sub">ぴったり <b>${MYDECK_SIZE}枚</b>で組みます。最初の手札（${startHandN()}枚）はこのデッキから引き、残りの${MYDECK_SIZE - startHandN()}枚は、みんなのデッキと混ざって共有の山札になります。（保存すると、次からも使われます）</div>
         <div class="md-tot ${tot === MYDECK_SIZE ? 'ok' : ''}">${tot} / ${MYDECK_SIZE} 枚${tot === MYDECK_SIZE ? ' ✔' : tot > MYDECK_SIZE ? '（多すぎます）' : `（あと${MYDECK_SIZE - tot}枚）`}</div>
         ${offUsed.length ? `<div class="md-warn">⛔ ${offUsed.map(esc).join('・')} は、この部屋のルールで使えません。始まるときに、ほかの原子で自動的に補われます。</div>` : ''}
         <div class="md-presets">${MYDECK_PRESETS.map((q, i) => `<button type="button" data-md="preset" data-i="${i}">${esc(q.name)}</button>`).join('')}<button type="button" data-md="clear">🗑 空にする</button><button type="button" data-md="fill">✨ 自動で埋める</button></div>
@@ -1449,11 +1455,11 @@ function startRound(difficulty = null) {
     const initialPlayers = emptyLists();
     if (myDeckOn()) { // 🎴 手札7枚は自分のデッキから。残りは全員分を混ぜた山札
         const rest = [];
-        for (let p = 0; p < NP; p++) { const dk = seatMyDeck(p); initialPlayers[p] = dk.splice(0, 7); rest.push(...dk); }
+        for (let p = 0; p < NP; p++) { const dk = seatMyDeck(p); initialPlayers[p] = dk.splice(0, startHandN()); rest.push(...dk); }
         newDeck = shuffleInPlace(rest);
     } else {
         newDeck = generateDeck();
-        for (let i = 0; i < 7; i++) {
+        for (let i = 0; i < startHandN(); i++) {
             for (let p = 0; p < NP; p++) {
                 initialPlayers[p].push(newDeck.pop());
             }
@@ -2565,6 +2571,7 @@ function updateSpectatorUI() {
     if (b) { b.style.display = on ? '' : 'none'; if (on) b.textContent = '👀 観戦中（手札は見えません）'; }
 }
 function render() {
+    MAX_ROUNDS = quickOn() ? 1 : 3;
     updateSpectatorUI();
     const app = document.getElementById('app');
     
@@ -2630,7 +2637,7 @@ function render() {
                         <section class="bg-slate-900/80 p-5 rounded-xl border-l-4 border-yellow-500 shadow-md">
                             <h3 class="text-xl font-black text-amber-300 mb-3">03　アトム！宣言 <span class="text-xs bg-amber-300 text-slate-950 px-2 py-1 rounded-full ml-2 align-middle">重要</span></h3>
                             ${recipeOn() ? `<p class="mb-3 leading-relaxed"><b class="text-purple-300">📜 レシピ戦</b>：場の右上に「お題の分子」が2つ出ています。そのお題を<b>先に作った人</b>が、分子の大きさに応じたボーナス（+4〜+9点）をもらい、お題は新しくなります。手札で何枚そろっているか（例 2/3）も見えます。誰も作れないまま14ターンたつと、お題はかわります。くっつけで作った分子も対象です。</p>` : ''}
-                            ${myDeckOn() ? `<p class="mb-3 leading-relaxed"><b class="text-amber-300">🎴 持ち込みデッキ</b>：みんなが自分で組んだ30枚のデッキで戦います。最初の手札7枚は自分のデッキから、残りは全員分を混ぜた山札です。</p>` : ''}${attachOn() ? `<p class="mb-3 leading-relaxed"><b class="text-amber-300">🧲 くっつけ</b>：ひとつ前の人が出した分子に、手札のカードを足して別の分子にできます（例：場が H₂O のとき、O を選んで H₂O₂ に）。選んだカードが差分になっていると、パスのボタンが「🧲 くっつけ」に変わります。出すのは足すカードだけで、<b>くっつけボーナス +${ATTACH_PTS}点</b>が入ります。</p>` : ''}
+                            ${quickOn() ? `<p class="mb-3 leading-relaxed"><b class="text-amber-300">⚡ 短期決戦</b>：1ラウンドだけの1本勝負です。最初の手札は5枚です。</p>` : ''}${blitzOn() ? `<p class="mb-3 leading-relaxed"><b class="text-amber-300">⏱ ブリッツ戦</b>：自分の番は${BLITZ_SEC}秒まで。時間切れは自動で「引く→パス」になります。</p>` : ''}${myDeckOn() ? `<p class="mb-3 leading-relaxed"><b class="text-amber-300">🎴 持ち込みデッキ</b>：みんなが自分で組んだ30枚のデッキで戦います。最初の手札7枚は自分のデッキから、残りは全員分を混ぜた山札です。</p>` : ''}${attachOn() ? `<p class="mb-3 leading-relaxed"><b class="text-amber-300">🧲 くっつけ</b>：ひとつ前の人が出した分子に、手札のカードを足して別の分子にできます（例：場が H₂O のとき、O を選んで H₂O₂ に）。選んだカードが差分になっていると、パスのボタンが「🧲 くっつけ」に変わります。出すのは足すカードだけで、<b>くっつけボーナス +${ATTACH_PTS}点</b>が入ります。</p>` : ''}
                             ${swapOn() ? `<p class="mb-3 leading-relaxed"><b class="text-cyan-300">♻ 交換</b>：出せないカード（C や金属が溜まったときなど）を1〜3枚選ぶと、パスのボタンが「交換」に変わります。選んだカードを山札の底に戻し、同じ枚数を引いて、そのターンが終わります。</p>` : '<p class="mb-3 text-emerald-300 font-bold">※ この設定では「♻ 交換」は使えません。</p>'}
                             ${declareOn() ? '' : '<p class="mb-3 text-emerald-300 font-bold">※ この設定では「アトム！宣言」は使いません。リーチになっても宣言は不要で、そのまま上がれます。</p>'}
                             <p class="mb-3 leading-relaxed">手札があと1回のプレイで上がれる状態（リーチ）になったら、<strong class="text-white text-lg border-b-2 border-yellow-500 bg-yellow-500/10 px-1">上がるターンの「一手前」までに必ず「アトム！宣言」</strong>をしなければなりません。</p>
@@ -3649,6 +3656,8 @@ function buildViewFor(seat) {
         useAttach: settings.useAttach === true,
         useRecipe: settings.useRecipe === true,
         useMyDeck: settings.useMyDeck === true,
+        useQuick: settings.useQuick === true,
+        useBlitz: settings.useBlitz === true,
         recipes: (state.recipes || []).map(r => ({ name: r.name, pts: r.pts, since: r.since })),
         scoreMode: settings.scoreMode === 'plus' ? 'plus' : 'minus',
         roundMol: rot(state.roundMol || zeros()),
@@ -3727,6 +3736,8 @@ function applyHostState(v) {
         useAttach: v.useAttach === true,
         useRecipe: v.useRecipe === true,
         useMyDeck: v.useMyDeck === true,
+        useQuick: v.useQuick === true,
+        useBlitz: v.useBlitz === true,
         recipes: Array.isArray(v.recipes) ? v.recipes.slice(0, 3).map(r => ({ name: String(r.name || '').slice(0, 60), pts: Math.max(0, Math.min(20, parseInt(r.pts, 10) || 0)), since: parseInt(r.since, 10) || 0 })) : [],
         scoreMode: v.scoreMode === 'plus' ? 'plus' : 'minus',
         roundMol: Array.isArray(v.roundMol) ? v.roundMol.map(n => Number.isFinite(n) ? n : 0) : zeros(),
@@ -4608,6 +4619,8 @@ function renderSettingsDialog() {
 
         <div class="st-sec">
             <h3>ボーナス</h3>
+            <div class="st-switch"><span>⚡ 短期決戦（オンにすると、1ラウンドだけの1本勝負。最初の手札も5枚で、さくっと終わります）</span><button type="button" data-sa="use-quick" class="${settings.useQuick ? 'is-on' : ''}">${settings.useQuick ? 'オン' : 'オフ'}</button></div>
+            <div class="st-switch"><span>⏱ ブリッツ戦（オンにすると、自分の番は${BLITZ_SEC}秒まで。時間切れは自動で、カードを引く→パスになります。ヘリウム返しの場面は、受けて引きます）</span><button type="button" data-sa="use-blitz" class="${settings.useBlitz ? 'is-on' : ''}">${settings.useBlitz ? 'オン' : 'オフ'}</button></div>
             <div class="st-switch"><span>🎴 持ち込みデッキ（オンにすると、みんなが自分で組んだ30枚のデッキで戦います。最初の手札7枚は自分のデッキから、残りは全員分を混ぜた山札になります。オンライン対戦では、ゲストのデッキも使われます）<br><button type="button" class="st-btn" data-sa="mydeck-edit" style="margin-top:6px">🎴 デッキを編集する</button></span><button type="button" data-sa="use-mydeck" class="${settings.useMyDeck ? 'is-on' : ''}">${settings.useMyDeck ? 'オン' : 'オフ'}</button></div>
             <div class="st-switch"><span>📜 レシピ戦（オンにすると、場に「お題の分子」が2つ出ます。先に作った人がボーナス。作れないまま14ターンたつとお題がかわります）</span><button type="button" data-sa="use-recipe" class="${settings.useRecipe ? 'is-on' : ''}">${settings.useRecipe ? 'オン' : 'オフ'}</button></div>
             <div class="st-switch"><span>🧲 くっつけ（オンにすると、ひとつ前の人が出した分子に、手札のカードをくっつけて別の分子にできます。例：H₂O に O → H₂O₂）</span><button type="button" data-sa="use-attach" class="${settings.useAttach ? 'is-on' : ''}">${settings.useAttach ? 'オン' : 'オフ'}</button></div>
@@ -4693,6 +4706,8 @@ function onSettingsClick(e) {
     else if (a === 'use-attach') settings.useAttach = !settings.useAttach;
     else if (a === 'use-recipe') settings.useRecipe = !settings.useRecipe;
     else if (a === 'use-mydeck') settings.useMyDeck = !settings.useMyDeck;
+    else if (a === 'use-quick') settings.useQuick = !settings.useQuick;
+    else if (a === 'use-blitz') settings.useBlitz = !settings.useBlitz;
     else if (a === 'mydeck-edit') { openMyDeckEditor(); return; }
     else if (a === 'score-plus') settings.scoreMode = 'plus';
     else if (a === 'score-minus') settings.scoreMode = 'minus';
@@ -5687,6 +5702,38 @@ initAuth();
 .ev-banner{position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:9300;padding:4px 14px;border-radius:999px;background:rgba(113,63,18,.9);border:1px solid #facc15;color:#fde68a;font-weight:900;font-size:12px;display:none;pointer-events:none}
 .ev-banner.on{display:block}
 </style>
+<style id="blitz-style">
+#blitz-bar{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:90;display:none;min-width:150px;padding:4px 14px;border-radius:999px;background:rgba(15,23,42,.92);border:2px solid #f59e0b;color:#fde68a;font-weight:900;font-size:18px;text-align:center;pointer-events:none}
+#blitz-bar.low{border-color:#ef4444;color:#fca5a5;animation:bunshiDrawPulse .5s infinite}
+#blitz-bar i{display:block;height:4px;margin-top:3px;border-radius:2px;background:#f59e0b;transform-origin:left}
+#blitz-bar.low i{background:#ef4444}
+</style>
+<script id="bunshi-blitz">
+(function () {
+    let sig = '', deadline = 0, lastAct = 0;
+    const bar = document.createElement('div'); bar.id = 'blitz-bar'; document.body.appendChild(bar);
+    function mine() { return state.gameState === 'PLAYING' && state.turn === 0 && !state.isAnimating && !state.showScoreModal && typeof isSpectator === 'function' && !isSpectator() && (state.phase === 'DRAW' || state.phase === 'PLAY' || state.phase === 'HE_DEFENSE'); }
+    function act() {
+        let el = null;
+        if (state.phase === 'DRAW') el = document.querySelector('#deck-area[data-action="draw-card"]');
+        else if (state.phase === 'PLAY') el = document.querySelector('[data-action="pass"]');
+        else if (state.phase === 'HE_DEFENSE') el = document.querySelector('[data-action="he-defense-skip"]');
+        if (el) el.click();
+    }
+    setInterval(() => {
+        try {
+            if (!blitzOn() || !mine()) { bar.style.display = 'none'; sig = ''; return; }
+            const now = Date.now(), s = [state.round, state.totalTurns, state.turn].join(':');
+            if (s !== sig) { sig = s; deadline = now + BLITZ_SEC * 1000; }
+            const left = deadline - now;
+            bar.style.display = 'block';
+            bar.className = left < 4000 ? 'low' : '';
+            bar.innerHTML = `⏱ ${Math.max(0, Math.ceil(left / 1000))}秒<i style="transform:scaleX(${Math.max(0, Math.min(1, left / (BLITZ_SEC * 1000)))})"></i>`;
+            if (left <= 0 && now - lastAct > 1200) { lastAct = now; deadline = now + 3500; act(); }
+        } catch (err) {}
+    }, 250);
+})();
+</script>
 <style id="mydeck-style">
 #md-overlay{position:fixed;inset:0;z-index:300;display:none;align-items:center;justify-content:center;padding:10px;background:rgba(2,6,23,.82)}
 .md-panel{width:min(520px,100%);max-height:94vh;overflow-y:auto;background:#0f172a;border:2px solid #f59e0b;border-radius:20px;padding:16px 18px;color:#e2e8f0}
