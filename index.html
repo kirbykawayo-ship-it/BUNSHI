@@ -690,6 +690,45 @@ const MAX_DECK_COUNT = 60;
 const deckCountOf = (cfg, e) => (cfg.deckCounts && Number.isFinite(cfg.deckCounts[e])) ? cfg.deckCounts[e] : BASE_DECK_COUNTS[e];
 const atomOn = (cfg, e) => cfg.atoms[e] !== false && deckCountOf(cfg, e) > 0;
 // 「アトム！宣言」を使うか。ゲストはホストの設定（state.useDeclare）に従う
+// 🧲 くっつけ：ひとつ前の人が出した分子に、手札のカードをくっつけて別の分子にできる（例：H₂O に O → H₂O₂）。初期設定はオフ
+const attachOn = () => (typeof isGuest === 'function' && isGuest()) ? state.useAttach === true : settings.useAttach === true;
+const ATTACH_PTS = 2;
+const attachDiff = (M, N) => { // N から M を引いた差（できなければ null）
+    if (!M || !N || M.name === N.name) return null;
+    const d = {}; let n = 0;
+    for (const k of Object.keys(M.req)) if (!(k in N.req) || N.req[k] < M.req[k]) return null;
+    for (const k of Object.keys(N.req)) { const x = N.req[k] - (M.req[k] || 0); if (x > 0) { d[k] = x; n += x; } }
+    return n > 0 ? d : null;
+};
+const attachBase = (me) => { // くっつけ先の分子（直前に他の人が出した分子）
+    const lp = state.lastPlayed;
+    if (!attachOn() || !lp || lp.type !== 'molecule' || lp.by == null || lp.by < 0 || lp.by === me) return null;
+    return MOLECULES.find(m => m.name === lp.name) || null;
+};
+function getAttachPlayFor(hand, ids, me) { // 選んだカードが、ちょうどくっつけの差分になっているか
+    const M = attachBase(me); if (!M || !ids || !ids.length) return null;
+    const uniq = [...new Set(ids)];
+    const cards = uniq.map(id => hand.find(c => c && c.id === id)).filter(Boolean);
+    if (cards.length !== uniq.length) return null;
+    const cnt = {}; cards.forEach(c => { cnt[c.element] = (cnt[c.element] || 0) + 1; });
+    for (const N of MOLECULES) {
+        const d = attachDiff(M, N); if (!d) continue;
+        const ks = Object.keys(d); if (ks.length !== Object.keys(cnt).length) continue;
+        if (ks.every(k => cnt[k] === d[k])) return { molecule: N, cards, from: M.name };
+    }
+    return null;
+}
+function bestAttachFor(hand, me) { // CPU用：手札から作れるくっつけのうち、いちばん多く減らせるもの
+    const M = attachBase(me); if (!M) return null;
+    let best = null;
+    for (const N of MOLECULES) {
+        const d = attachDiff(M, N); if (!d) continue;
+        const cards = []; let ok = true;
+        for (const k of Object.keys(d)) { const have = hand.filter(c => c && c.element === k); if (have.length < d[k]) { ok = false; break; } cards.push(...have.slice(0, d[k])); }
+        if (ok && (!best || cards.length > best.cards.length)) best = { molecule: N, cards, from: M.name };
+    }
+    return best;
+}
 const swapOn = () => (typeof isGuest === 'function' && isGuest()) ? state.useSwap !== false : settings.useSwap !== false;
 // ➕加点方式：出したカードの原子番号ぶん点が入る。貴ガスは1枚5点。ヘリウム返し（Heの積み重ね）は、最後にHeを出した人が総取り。
 // 難しい役（10点以上）は、その点がさらに2倍プラスされる。あがりボーナス+30点。残った手札の減点はなし
@@ -715,7 +754,7 @@ const STANDARD_OFF = ['F', 'Mg', 'P', 'K', 'Ca', 'Fe', 'Kr', 'Xe', 'Rn'];
 function settingsAreStandard(c) {
     try {
         return ALL_ELEMENTS.every(e => (c.atoms[e] !== false) === !STANDARD_OFF.includes(e)) && !Object.keys(c.deckCounts || {}).length
-            && c.useReaction !== false && c.useYaku !== false && c.useDeclare !== false && c.useSwap !== false && c.scoreMode !== 'plus'
+            && c.useReaction !== false && c.useYaku !== false && c.useDeclare !== false && c.useSwap !== false && c.useAttach !== true && c.scoreMode !== 'plus'
             && !(c.offYaku || []).length && !(c.customYaku || []).length && !(c.customMolecules || []).length && !(c.customAtoms || []).length;
     } catch (e) { return false; }
 }
@@ -741,6 +780,7 @@ function sanitizeSettings(raw) {
     d.useReaction = raw.useReaction !== false;
     d.useDeclare = raw.useDeclare !== false;
     d.useSwap = raw.useSwap !== false;
+    d.useAttach = raw.useAttach === true;
     d.scoreMode = raw.scoreMode === 'plus' ? 'plus' : 'minus';
     d.useYaku = raw.useYaku !== false;
     d.offYaku = Array.isArray(raw.offYaku) ? raw.offYaku.filter(x => typeof x === 'string').slice(0, 60) : [];
@@ -781,14 +821,14 @@ function enabledAtoms() {
 }
 function settingsSummary() {
     return { off: ALL_ELEMENTS.filter(e => !atomOn(settings, e)), r: !!settings.useReaction, y: !!settings.useYaku,
-        names: activeYakuList().map(y => y.label).slice(0, 40), mols: settings.customMolecules, atoms: settings.customAtoms, sm: settings.scoreMode === 'plus' ? 'plus' : 'minus' };
+        names: activeYakuList().map(y => y.label).slice(0, 40), mols: settings.customMolecules, atoms: settings.customAtoms, at: settings.useAttach === true, sm: settings.scoreMode === 'plus' ? 'plus' : 'minus' };
 }
 function cfgSummaryHTML(c) {
     if (!c) return '';
     const off = Array.isArray(c.off) ? c.off.filter(e => ALL_ELEMENTS.includes(e)) : [];
     const names = Array.isArray(c.names) ? c.names.map(n => String(n).slice(0, 12)) : [];
     const mols = sanitizeMolList(c.mols);
-    return `🧮得点: ${c.sm === 'plus' ? '加点方式' : '減点方式'} ／ ⚡反応ボーナス: ${c.r ? 'あり' : 'なし'} ／ 👑役: ${c.y ? 'あり（' + names.length + '種類）' : 'なし'} ／ 使わない原子: ${off.length ? off.join('・') : 'なし'}` +
+    return `${c.at ? '🧲くっつけ ／ ' : ''}🧮得点: ${c.sm === 'plus' ? '加点方式' : '減点方式'} ／ ⚡反応ボーナス: ${c.r ? 'あり' : 'なし'} ／ 👑役: ${c.y ? 'あり（' + names.length + '種類）' : 'なし'} ／ 使わない原子: ${off.length ? off.join('・') : 'なし'}` +
         (mols.length ? ` ／ ✏️自作分子: ${mols.map(m => m.label + '(' + customMolFormula(m) + ')').join('・')}` : '');
 }
 function yakuSummaryHTML(i) {
@@ -1653,12 +1693,12 @@ function pickModalHTML() {
     </div></div>`;
 }
 
-function executePlayCards(playerIdx, cardsToPlay, moleculeName = null, isSpecial = false, specialElement = null) {
+function executePlayCards(playerIdx, cardsToPlay, moleculeName = null, isSpecial = false, specialElement = null, attachFrom = null) {
     if (state.gameState !== 'PLAYING') return;
     if (isProcessingAction) return; 
     if (!cardsToPlay || cardsToPlay.length === 0) return;
     // 人間・CPU共通の処理。選択順ではなく化学式順で移動・中央表示する。
-    if (moleculeName && !isSpecial) cardsToPlay = orderCardsByFormula(cardsToPlay, moleculeName);
+    if (moleculeName && !isSpecial && !attachFrom) cardsToPlay = orderCardsByFormula(cardsToPlay, moleculeName);
 
     setProcessingAction(true);
     updateState({ isAnimating: true });
@@ -1679,7 +1719,8 @@ function executePlayCards(playerIdx, cardsToPlay, moleculeName = null, isSpecial
             }
             let newLastPlayed = state.lastPlayed;
             if (moleculeName) {
-                newLastPlayed = { type: 'molecule', name: moleculeName, cards: cardsToPlay, by: playerIdx };
+                const prevCards = attachFrom && state.lastPlayed ? (state.lastPlayed.cards || []).filter(Boolean) : [];
+                newLastPlayed = { type: 'molecule', name: moleculeName, cards: prevCards.concat(cardsToPlay), by: playerIdx };
             }
 
             let nextDir = state.direction;
@@ -1812,6 +1853,11 @@ function executePlayCards(playerIdx, cardsToPlay, moleculeName = null, isSpecial
                 }
             }
             const bonusResult = evaluatePlayBonuses(playerIdx, moleculeName, isSpecial, specialElement, willWin);
+            if (attachFrom) { // 🧲 くっつけボーナス
+                const ent = { kind: '反応', id: 'attach', label: `くっつけ ${getMoleculeFormula(attachFrom)}→${getMoleculeFormula(moleculeName)}`, pts: ATTACH_PTS };
+                bonusResult.gained.push(ent);
+                bonusResult.yakuLog = bonusResult.yakuLog.map((a, i) => i === playerIdx ? a.concat([ent]) : a);
+            }
             let plusPatch = {};
             if (plusOn()) {
                 const pg = (state.plusGain || zeros()).slice(); plusPatch = { plusGain: pg };
@@ -2093,6 +2139,10 @@ function processCPUTurn() {
             }
         }
 
+        if (attachOn() && state.difficulty !== 'easy') { // 🧲 CPUもくっつけを使う
+            const at = bestAttachFor(hand, currentTurn);
+            if (at && (!bestPlay || Math.random() < 0.6)) bestPlay = { molecule: at.molecule, cards: at.cards, attachFrom: at.from, isSpecial: false };
+        }
         let nextHand = hand;
         if (bestPlay) {
             nextHand = hand.filter(c => c && !bestPlay.cards.some(pc => pc?.id === c.id));
@@ -2110,7 +2160,7 @@ function processCPUTurn() {
 
         const doAction = () => {
             if (bestPlay) {
-                executePlayCards(currentTurn, bestPlay.cards, bestPlay.molecule?.name, bestPlay.isSpecial, bestPlay.element);
+                executePlayCards(currentTurn, bestPlay.cards, bestPlay.molecule?.name, bestPlay.isSpecial, bestPlay.element, bestPlay.attachFrom || null);
             } else {
                 showPopup(`P${currentTurn + 1} PASS`, 'pass');
                 finishTurn(currentTurn, state.direction, false);
@@ -2411,6 +2461,7 @@ function render() {
                         </section>
                         <section class="bg-slate-900/80 p-5 rounded-xl border-l-4 border-yellow-500 shadow-md">
                             <h3 class="text-xl font-black text-amber-300 mb-3">03　アトム！宣言 <span class="text-xs bg-amber-300 text-slate-950 px-2 py-1 rounded-full ml-2 align-middle">重要</span></h3>
+                            ${attachOn() ? `<p class="mb-3 leading-relaxed"><b class="text-amber-300">🧲 くっつけ</b>：ひとつ前の人が出した分子に、手札のカードを足して別の分子にできます（例：場が H₂O のとき、O を選んで H₂O₂ に）。選んだカードが差分になっていると、パスのボタンが「🧲 くっつけ」に変わります。出すのは足すカードだけで、<b>くっつけボーナス +${ATTACH_PTS}点</b>が入ります。</p>` : ''}
                             ${swapOn() ? `<p class="mb-3 leading-relaxed"><b class="text-cyan-300">♻ 交換</b>：出せないカード（C や金属が溜まったときなど）を1〜3枚選ぶと、パスのボタンが「交換」に変わります。選んだカードを山札の底に戻し、同じ枚数を引いて、そのターンが終わります。</p>` : '<p class="mb-3 text-emerald-300 font-bold">※ この設定では「♻ 交換」は使えません。</p>'}
                             ${declareOn() ? '' : '<p class="mb-3 text-emerald-300 font-bold">※ この設定では「アトム！宣言」は使いません。リーチになっても宣言は不要で、そのまま上がれます。</p>'}
                             <p class="mb-3 leading-relaxed">手札があと1回のプレイで上がれる状態（リーチ）になったら、<strong class="text-white text-lg border-b-2 border-yellow-500 bg-yellow-500/10 px-1">上がるターンの「一手前」までに必ず「アトム！宣言」</strong>をしなければなりません。</p>
@@ -2531,7 +2582,11 @@ function render() {
             subActionText = 'パス';
             subActionType = 'pass';
             subActionDisabled = state.isAnimating;
-            if (swapOn() && !validPlay && state.selectedCards.length >= 1 && state.selectedCards.length <= 3) {
+            const attachPlay = getAttachPlayFor(state.players[0] || [], state.selectedCards, 0);
+            if (attachPlay) {
+                subActionText = `🧲 くっつけ ${esc(getMoleculeFormula(attachPlay.from))}→${esc(getMoleculeFormula(attachPlay.molecule.name))}`;
+                subActionType = 'attach-cards';
+            } else if (swapOn() && !validPlay && state.selectedCards.length >= 1 && state.selectedCards.length <= 3) {
                 subActionText = `♻ 交換(${state.selectedCards.length}枚)`;
                 subActionType = 'swap-cards';
             }
@@ -3007,7 +3062,7 @@ document.addEventListener('click', (e) => {
     if (btn.disabled) return;
 
     // プレイ系のアクションを実行しようとした時は重複防止フラグを即座に確認
-    if (['play-cards', 'he-defense-use', 'he-defense-skip', 'draw-card', 'swap-cards'].includes(action)) {
+    if (['play-cards', 'he-defense-use', 'he-defense-skip', 'draw-card', 'swap-cards', 'attach-cards'].includes(action)) {
         if (state.isAnimating) return;
     }
 
@@ -3075,6 +3130,9 @@ document.addEventListener('click', (e) => {
             });
         } else if (action === 'swap-cards') {
             if (state.phase === 'PLAY') executeSwapCards(0, state.selectedCards);
+        } else if (action === 'attach-cards') {
+            const ap = state.phase === 'PLAY' ? getAttachPlayFor(state.players[0] || [], state.selectedCards, 0) : null;
+            if (ap) executePlayCards(0, ap.cards, ap.molecule.name, false, null, ap.from);
         } else if (action === 'pass') {
             showPopup(isOnline() ? 'P1 PASS' : 'PASS', 'pass');
             updateState({ selectedCards: [] });
@@ -3345,7 +3403,7 @@ const SIGNAL_TIMEOUT_MS = 12000;
 const CONNECT_TIMEOUT_MS = 15000;
 const NET_PING_MS = 3000;   // 生存確認の間隔
 const NET_IDLE_MS = 20000;  // これだけ何も届かなければ切断とみなす
-const GUEST_ACTIONS = ['draw-card', 'he-defense-use', 'he-defense-skip', 'pass', 'play-cards', 'declare-molq', 'swap-cards'];
+const GUEST_ACTIONS = ['draw-card', 'he-defense-use', 'he-defense-skip', 'pass', 'play-cards', 'declare-molq', 'swap-cards', 'attach-cards'];
 const HOST_ONLY_ACTIONS = ['next-round', 'restart-game', 'toggle-cpu-cards', 'return-lobby'];
 
 function genCode() {
@@ -3417,6 +3475,7 @@ function buildViewFor(seat) {
         heStack: state.heStack,
         useDeclare: settings.useDeclare !== false,
         useSwap: settings.useSwap !== false,
+        useAttach: settings.useAttach === true,
         scoreMode: settings.scoreMode === 'plus' ? 'plus' : 'minus',
         roundMol: rot(state.roundMol || zeros()),
         roundHard: rot(state.roundHard || zeros()),
@@ -3491,6 +3550,7 @@ function applyHostState(v) {
         heStack: v.heStack,
         useDeclare: v.useDeclare !== false,
         useSwap: v.useSwap !== false,
+        useAttach: v.useAttach === true,
         scoreMode: v.scoreMode === 'plus' ? 'plus' : 'minus',
         roundMol: Array.isArray(v.roundMol) ? v.roundMol.map(n => Number.isFinite(n) ? n : 0) : zeros(),
         roundHard: Array.isArray(v.roundHard) ? v.roundHard.map(n => Number.isFinite(n) ? n : 0) : zeros(),
@@ -3530,6 +3590,11 @@ function guestSend(action) {
         const vp = getSelectedValidPlay();
         if (!vp) return;
         msg.ids = vp.cards.map(c => c.id);
+    }
+    if (action === 'attach-cards') {
+        const ap = state.phase === 'PLAY' ? getAttachPlayFor(state.players[0] || [], state.selectedCards, 0) : null;
+        if (!ap) return;
+        msg.ids = ap.cards.map(c => c.id);
     }
     if (action === 'swap-cards') {
         if (state.phase !== 'PLAY' || state.selectedCards.length < 1 || state.selectedCards.length > 3) return;
@@ -3660,6 +3725,13 @@ function handleGuestAction(seat, m) {
             showPopup(`P${seat + 1} PASS`, 'pass');
             finishTurn(seat, state.direction, false);
             break;
+        case 'attach-cards': {
+            if (state.phase !== 'PLAY' || !Array.isArray(m.ids)) return sendStateTo(seat);
+            const ap = getAttachPlayFor(hand, m.ids.slice(0, 8).map(String), seat);
+            if (!ap) return sendStateTo(seat);
+            executePlayCards(seat, ap.cards, ap.molecule.name, false, null, ap.from);
+            break;
+        }
         case 'swap-cards':
             if (state.phase !== 'PLAY' || !Array.isArray(m.ids) || !executeSwapCards(seat, m.ids.slice(0, 4))) return sendStateTo(seat);
             break;
@@ -4356,6 +4428,7 @@ function renderSettingsDialog() {
 
         <div class="st-sec">
             <h3>ボーナス</h3>
+            <div class="st-switch"><span>🧲 くっつけ（オンにすると、ひとつ前の人が出した分子に、手札のカードをくっつけて別の分子にできます。例：H₂O に O → H₂O₂）</span><button type="button" data-sa="use-attach" class="${settings.useAttach ? 'is-on' : ''}">${settings.useAttach ? 'オン' : 'オフ'}</button></div>
             <div class="st-switch"><span>♻ 交換（オフにすると、出せないカードの交換ができません）</span><button type="button" data-sa="use-swap" class="${settings.useSwap ? 'is-on' : ''}">${settings.useSwap ? 'オン' : 'オフ'}</button></div>
             <div class="st-switch"><span>📣 アトム！宣言（オフにすると、宣言なしでそのまま上がれます）</span><button type="button" data-sa="use-declare" class="${settings.useDeclare ? 'is-on' : ''}">${settings.useDeclare ? 'オン' : 'オフ'}</button></div>
             <div class="st-switch"><span>⚡ 反応ボーナス（直前の分子からの化学反応）</span><button type="button" data-sa="use-reaction" class="${settings.useReaction ? 'is-on' : ''}">${settings.useReaction ? 'オン' : 'オフ'}</button></div>
@@ -4435,6 +4508,7 @@ function onSettingsClick(e) {
         }
     } else if (a === 'use-declare') settings.useDeclare = !settings.useDeclare;
     else if (a === 'use-swap') settings.useSwap = !settings.useSwap;
+    else if (a === 'use-attach') settings.useAttach = !settings.useAttach;
     else if (a === 'score-plus') settings.scoreMode = 'plus';
     else if (a === 'score-minus') settings.scoreMode = 'minus';
     else if (a === 'use-reaction') settings.useReaction = !settings.useReaction;
