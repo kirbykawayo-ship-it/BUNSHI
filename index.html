@@ -2903,7 +2903,7 @@ function render() {
         ? state.lastPlayed.cards.filter(Boolean).map(c => renderFieldCardHTML(c.element, fieldDensity)).join('')
         : '';
         
-    const difficultyLabel = (isOnline() ? '🌐オンライン ' : '') + (state.difficulty === 'easy' ? '🔰初級' : state.difficulty === 'hard' ? '🔥上級' : '⚔️中級');
+    const difficultyLabel = (isOnline() ? '🌐オンライン ' : '') + (state.difficulty === 'easy' ? '🔰初級' : state.difficulty === 'hard' ? '🔥上級' : '⚔️中級') + (blitzOn() ? ' ⏱ブリッツ' : '') + (quickOn() ? ' ⚡短期' : '');
 
     const molTableHTML = state.showMolTable ? renderMolTableHTML() : '';
     app.innerHTML = `
