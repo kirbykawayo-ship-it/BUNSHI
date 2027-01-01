@@ -696,7 +696,7 @@ const atomOn = (cfg, e) => cfg.atoms[e] !== false && deckCountOf(cfg, e) > 0;
 const quickOn = () => (typeof isGuest === 'function' && isGuest()) ? state.useQuick === true : settings.useQuick === true;
 const blitzOn = () => (typeof isGuest === 'function' && isGuest()) ? state.useBlitz === true : settings.useBlitz === true;
 const startHandN = () => quickOn() ? 5 : 7;
-const BLITZ_SEC = 12;
+const BLITZ_SEC = 8;
 const recipeOn = () => (typeof isGuest === 'function' && isGuest()) ? state.useRecipe === true : settings.useRecipe === true;
 const RECIPE_EXPIRE = 14; // 誰も作れないまま14ターンたつと、お題がかわる
 const recipeAtoms = (m) => Object.values(m.req).reduce((a, b) => a + b, 0);
@@ -5727,7 +5727,7 @@ initAuth();
             if (s !== sig) { sig = s; deadline = now + BLITZ_SEC * 1000; }
             const left = deadline - now;
             bar.style.display = 'block';
-            bar.className = left < 4000 ? 'low' : '';
+            bar.className = left < 3000 ? 'low' : '';
             bar.innerHTML = `⏱ ${Math.max(0, Math.ceil(left / 1000))}秒<i style="transform:scaleX(${Math.max(0, Math.min(1, left / (BLITZ_SEC * 1000)))})"></i>`;
             if (left <= 0 && now - lastAct > 1200) { lastAct = now; deadline = now + 3500; act(); }
         } catch (err) {}
