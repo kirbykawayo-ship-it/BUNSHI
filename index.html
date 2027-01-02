@@ -6297,17 +6297,28 @@ initAuth();
 .sl-pt{position:absolute;left:50%;top:50%;font-weight:900;font-size:22px;opacity:0;animation:slFly 1.5s ease-out forwards}
 @keyframes slFly{0%{opacity:1;transform:translate(0,0) scale(.5)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.4) rotate(var(--rot))}}
 .sl-mute{min-width:44px;min-height:40px;border-radius:10px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:900;cursor:pointer;margin-right:6px}
+.sl-st{font-size:11px;color:#94a3b8;text-align:center;margin-bottom:2px}
+.sl-diff{font-size:16px!important;min-width:110px!important}
+.sl-diff.plus{color:#4ade80!important;border-color:#16a34a!important}
+.sl-diff.minus{color:#f87171!important;border-color:#b91c1c!important}
+.sl-help summary{cursor:pointer;color:#fde68a;font-weight:900;font-size:13px}
 .sl-refill{display:none;margin-top:8px;width:100%;min-height:44px;border-radius:12px;border:2px solid #34d399;background:#064e3b;color:#fff;font-weight:900;cursor:pointer}
 </style>
 <script id="bunshi-slot">
 (function () {
     'use strict';
     // ===== 🎰 元素スロット（コインはゲーム内のポイントだけ。お金とは関係ありません） =====
+    // 仕組み：通常時 → 🔥BIGチャンス（15G）に成功 → BIG / 🌈BIGチャンスボーナス（SBIG）→ ⚡1G連・🔄引き戻し100Gで連チャン → 🌸エンディング → 🌟奇跡モード
     const KEY = 'bunshi-slot-v1';
     const COLOR = { H: '#0ea5e9', O: '#ef4444', C: '#64748b', N: '#8b5cf6', Na: '#f59e0b', Cl: '#22c55e', He: '#d946ef', Xe: '#06b6d4', Rn: '#ea580c' };
     const PAY = { H2O: 4, CO2: 5, CHERRY: 2, HE: 40 };
     const ROLE_NAME = { BIG: '🌟 BIG ボーナス！！', REG: '✨ REG ボーナス！', HE: '💎 貴ガスそろい！！', REPLAY: '🔁 リプレイ', H2O: '💧 水（H₂O）', CO2: '☁️ 二酸化炭素（CO₂）', CHERRY: '🍒 ナトリウム（Na）' };
-    const BIG_GAMES = 15, REG_GAMES = 6, CHANCE_BIG_GAMES = 25, CHANCE_GAMES = 10, CEIL = 250;
+    const TYPE_NAME = { BIG: '🌟 BIGボーナス', SBIG: '🌈 BIGチャンスボーナス', REG: '✨ REGボーナス' };
+    const LEN = { BIG: 30, SBIG: 54, REG: 8 };
+    const CZ_GAMES = 15, RETAKE = 100, MIRACLE = 32, CEIL = 400, END_CHAIN = 7, END_TOTAL = 2500;
+    const CFG = { loop1G: .2, loopMiracle: .5, bonusMul: .85, czMin: 100, czMax: 180, czCntMin: 4, czCntMax: 8 }; // 調整用
+    const SBIG_RATE = { normal: .15, chance: .4, retake: .5, loop: .5, miracle: 1 };
+    const MILESTONES = [500, 1000, 2000, 3000, 5000, 8000];
     // 1周20コマ。H は4コマ以内、O は5コマ以内に必ずあるので、水(H₂O)は必ず狙ってそろえられます
     const A = []; const put = (s, arr) => arr.forEach(i => { A[i] = s; });
     put('H', [0, 4, 8, 12, 17]); put('O', [1, 6, 11, 16]); put('C', [2, 9, 15]); put('N', [5, 18]); put('Na', [3, 13]);
@@ -6315,6 +6326,7 @@ initAuth();
     const rot = (a, n) => a.slice(n).concat(a.slice(0, n));
     const STRIPS = [A, rot(A, 7), rot(A, 13)];
     const N = 20, CELL = 72;
+    const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 
     function evalCenter(s) {
         const [a, b, c] = s;
@@ -6333,20 +6345,25 @@ initAuth();
             default: return [null, null, null];
         }
     }
-    // 内部抽選（ボーナス中は当たりやすい）
-    const NORMAL = [['REPLAY', 12], ['H2O', 10], ['CO2', 4], ['CHERRY', 6], ['HE', .2], ['BIG', 1.0], ['REG', 1.4]];
-    const CHANCE = [['REPLAY', 12], ['H2O', 10], ['CO2', 4], ['CHERRY', 6], ['HE', .2], ['BIG', 7], ['REG', 4]];
-    const BONUS = [['REPLAY', 8], ['H2O', 35], ['CO2', 20], ['CHERRY', 15], ['HE', 2]];
-    function lottery(inBonus, r, chance) {
-        let x = (r === undefined ? Math.random() : r) * 100; const tbl = inBonus ? BONUS : (chance ? CHANCE : NORMAL);
+    // 内部抽選
+    const SMALL = [['REPLAY', 10.8], ['H2O', 9], ['CO2', 3.6], ['CHERRY', 5.4], ['HE', .18]];
+    const TABLE = {
+        normal: SMALL.concat([['BIG', .1], ['REG', .5]]),
+        chance: SMALL.concat([['BIG', 1.5], ['REG', 1]]),
+        retake: SMALL.concat([['BIG', .5]]),
+        miracle: SMALL.concat([['BIG', 9]]),
+        bonus: [['REPLAY', 8], ['H2O', 35], ['CO2', 20], ['CHERRY', 15], ['HE', 2]]
+    };
+    function lottery(inBonus, r, mode) {
+        let x = (r === undefined ? Math.random() : r) * 100; const tbl = inBonus ? TABLE.bonus : (TABLE[mode] || TABLE.normal);
         for (const [role, w] of tbl) { if (x < w) return role; x -= w; }
         return null;
     }
-    // 押した位置から最大4コマ先まで滑って止まる（引き込み）。狙った役をそろえ、狙っていない役は出さないように止める
+    // 押した位置から最大4コマ先まで滑って止まる（引き込み）。ボーナスは、成立したゲームなら、どこで押しても必ずそろう
     function pickStop(r, p, stopped, target) {
-        const base = Math.ceil(p - 1e-9), want = target.want[r];
+        const base = Math.ceil(p - 1e-9), want = target.want[r], span = (target.role === 'BIG' || target.role === 'REG') ? N : 5;
         let best = -1, bestS = -1e9;
-        for (let k = 0; k <= 4; k++) {
+        for (let k = 0; k < span; k++) {
             const c = ((base + k) % N + N) % N, sym = STRIPS[r][c];
             let s = 0;
             if (want && sym === want) s += 10;
@@ -6361,15 +6378,20 @@ initAuth();
         return { dist: (base - p) + best, idx: (((base + best) % N) + N) % N };
     }
 
-    const load = () => { try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && typeof o === 'object') return { coins: Math.max(0, Math.floor(+o.coins || 0)), games: +o.games || 0, big: +o.big || 0, reg: +o.reg || 0, best: +o.best || 0, since: Math.max(0, Math.floor(+o.since || 0)) }; } catch (e) {} return { coins: 100, games: 0, big: 0, reg: 0, best: 0, since: 0 }; };
+    const load = () => {
+        try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && typeof o === 'object') { const n = (v) => Math.max(0, Math.floor(+v || 0)); return { coins: n(o.coins), games: n(o.games), big: n(o.big), sbig: n(o.sbig), reg: n(o.reg), best: n(o.best), since: n(o.since), net: Math.floor(+o.net || 0), maxChain: n(o.maxChain), ends: n(o.ends) }; } } catch (e) {}
+        return { coins: 100, games: 0, big: 0, sbig: 0, reg: 0, best: 0, since: 0, net: 0, maxChain: 0, ends: 0 };
+    };
     const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
     const S = load();
-    const G = { chance: 0, omen: 0, timers: [], bet: 3, free: false, flag: null, bonus: null, busy: false, target: null, stopped: [null, null, null], reels: [], raf: 0, last: 0 };
+    const G = { bet: 3, free: false, flag: null, flagSrc: 'normal', md: 'normal', bonus: null, busy: false, target: null, stopped: [null, null, null], reels: [], raf: 0, last: 0, timers: [], omen: 0,
+        chance: 0, czCnt: 0, czAt: rnd(CFG.czCntMin, CFG.czCntMax), gameAt: rnd(CFG.czMin, CFG.czMax), retake: 0, chain: 0, loopTotal: 0, miracle: 0, ms: 0, instant: false, stat: { bet: 0, pay: 0 } };
     let ov = null;
+    const mode = () => G.miracle > 0 ? 'miracle' : G.chance > 0 ? 'chance' : G.retake > 0 ? 'retake' : 'normal';
 
     let AC = null, MUTE = false;
     function beep(f, d, type, v, delay) {
-        if (MUTE) return;
+        if (MUTE || G.instant) return;
         try {
             AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume();
             const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + (delay || 0);
@@ -6379,6 +6401,7 @@ initAuth();
     }
     const tune = (fs, d, type, gap) => fs.forEach((f, i) => beep(f, d, type, .06, i * (gap || .09)));
     function fx(text, cls, n) {
+        if (G.instant) return;
         const f = ov && ov.querySelector('#sl-fx'); if (!f) return;
         f.className = 'sl-fx ' + (cls || ''); f.innerHTML = `<span class="t">${text}</span>`;
         const keys = Object.keys(COLOR);
@@ -6387,18 +6410,18 @@ initAuth();
             e.style.cssText = `--dx:${Math.cos(a) * r}px;--dy:${Math.sin(a) * r}px;--rot:${(Math.random() - .5) * 720}deg;color:${COLOR[keys[i % keys.length]]};animation-delay:${Math.random() * .25}s`;
             e.textContent = keys[i % keys.length]; f.appendChild(e);
         }
-        setTimeout(() => { if (f.firstChild && f.className.indexOf('go') < 0) f.innerHTML = ''; }, 2000);
     }
-    function shake() { const pn = ov.querySelector('.sl-panel'); pn.classList.remove('sl-shake'); void pn.offsetWidth; pn.classList.add('sl-shake'); }
+    function shake() { if (G.instant || !ov) return; const pn = ov.querySelector('.sl-panel'); pn.classList.remove('sl-shake'); void pn.offsetWidth; pn.classList.add('sl-shake'); }
     // 予告演出の段階（0:なし 1:青 2:黄 3:虹＝ボーナス濃厚）。ボーナスが成立していなくても出ることがある（ガセ）
-    function omenLevel(role, chance) {
+    function omenLevel(role, hot) {
         const W = (role === 'BIG' || role === 'REG') ? [.08, .22, .35, .35] : role === 'HE' ? [.1, .3, .3, .3]
-            : role ? [.6, .25, .1, .05] : (chance ? [.5, .3, .15, .05] : [.78, .16, .05, .01]);
+            : role ? [.6, .25, .1, .05] : (hot ? [.5, .3, .15, .05] : [.78, .16, .05, .01]);
         let x = Math.random(); for (let i = 0; i < 4; i++) { if (x < W[i]) return i; x -= W[i]; } return 0;
     }
     const OMEN_MSG = [null, ['…ん？', '原子がざわつく…'], ['熱い！', '結合が始まる…？', '来るか！？'], ['🌈 激アツ！！', 'ボーナス濃厚！！']];
     function clearTimers() { G.timers.forEach(clearTimeout); G.timers = []; }
     function showOmen(lv) {
+        if (G.instant) return;
         G.omen = lv; const rs = ov.querySelector('.sl-reels'); rs.className = 'sl-reels' + (lv ? ' om' + lv : '');
         const m = OMEN_MSG[lv]; if (!m) return;
         m.forEach((t, i) => G.timers.push(setTimeout(() => { if (G.busy) setMsg(t); }, i * 700)));
@@ -6410,17 +6433,22 @@ initAuth();
         ov.innerHTML = `<div class="sl-panel">
             <div class="sl-fx" id="sl-fx"></div>
             <div class="sl-top"><b>🎰 元素スロット</b><span><button type="button" class="sl-mute" data-sl="mute">🔊</button><button type="button" class="sl-x" data-sl="close">✕</button></span></div>
-            <div class="sl-coins"><span id="sl-c">0</span><small style="align-self:center;color:#94a3b8" id="sl-st"></small></div>
+            <div class="sl-coins"><span id="sl-c">0</span><span id="sl-d" class="sl-diff">差枚 0</span></div>
+            <div class="sl-st" id="sl-st"></div>
             <div class="sl-mode" id="sl-mode"></div>
             <div class="sl-reels"><div class="sl-line"></div>${[0, 1, 2].map(r => `<div class="sl-reel" data-r="${r}"><div class="sl-shade"></div><div class="sl-strip"></div></div>`).join('')}</div>
             <div class="sl-stops">${[0, 1, 2].map(r => `<button type="button" data-sl="stop" data-r="${r}" disabled>STOP</button>`).join('')}</div>
             <div class="sl-msg" id="sl-msg">BETを選んで、レバーを押そう</div>
             <div class="sl-row sl-bet" id="sl-bet">${[1, 2, 3].map(b => `<button type="button" data-sl="bet" data-b="${b}">BET ${b}</button>`).join('')}<button type="button" class="sl-lever" data-sl="lever" id="sl-lever">🎰 レバー</button></div>
             <button type="button" class="sl-refill" id="sl-refill" data-sl="refill">💰 コインがなくなった！ 100枚もらう</button>
-            <div class="sl-help"><b>遊び方</b>：レバーで3つのリールが回ります。STOPで1つずつ止めて、<b>中央の赤い線</b>に原子をそろえます（押した位置から最大4コマ先まで滑ります）。<br>
-            <b>H・H・O</b>（水）＝4枚　<b>C・O・O</b>（CO₂）＝5枚　<b>左リールがNa</b> ＝2枚　<b>H・H・H</b>＝リプレイ（次のゲームが無料）　<b>He×3</b>＝40枚<br>
-            <b>Xe×3</b>＝REG（${REG_GAMES}ゲーム）　<b>🔥BIGチャンス</b>＝たまに突入（${CHANCE_GAMES}ゲーム）。その間にRnがそろうと<b>BIGチャンスボーナス</b>（${CHANCE_BIG_GAMES}ゲーム・配当2倍）　ハマり${CEIL}ゲームでBIG確定（天井）　ボーナス中はC・O・Oで+1G、He×3で+3G上乗せ　　<b>Rn×3</b>＝BIG（${BIG_GAMES}ゲーム）。ボーナス中は当たりやすく、コインも減りません。ボーナスは、成立しても揃えないと持ち越しになります（✨が光ります）。<br>
-            配当はBET枚数の倍になります。コインはゲーム内だけのポイントで、お金とは関係ありません。（PCはスペースキーで レバー→STOP）</div>
+            <details class="sl-help"><summary>📖 遊び方・仕組み（タップで開く）</summary>
+            <b>基本</b>：レバーで3つのリールが回ります。STOPで1つずつ止めて、<b>中央の赤い線</b>に原子をそろえます。配当はBET枚数の倍です。<br>
+            <b>小役</b>：H・H・O（水）＝4枚 ／ C・O・O（CO₂）＝5枚 ／ 左リールがNa（チェリー）＝2枚 ／ H×3＝リプレイ（次が無料）／ He×3＝40枚<br>
+            <b>🔥 BIGチャンス</b>：Naが何回か出るか、一定のゲーム数をまわすと突入（${CZ_GAMES}ゲーム）。その間にボーナスが成立すれば成功です。<br>
+            <b>ボーナス</b>：Rn×3＝BIG（${LEN.BIG}G）／ 🌈BIGチャンスボーナス（${LEN.SBIG}G・長くて高配当）／ Xe×3＝REG（${LEN.REG}G）。成立したゲームは、どこで押しても必ずそろいます。ボーナス中はコインが減らず、C・O・Oで+1G、He×3で+3G上乗せ。<br>
+            <b>⚡ 1G連・🔄 引き戻し</b>：BIG系が終わると、${Math.round(CFG.loop1G * 100)}%でそのまま次のボーナス（1G連）。外れても${RETAKE}ゲームの「引き戻しゾーン」でBIGを引きやすくなります。<br>
+            <b>🌸 エンディング</b>：${END_CHAIN}連、または合計${END_TOTAL}枚に届くとエンディング。その後は<b>🌟奇跡モード</b>（${MIRACLE}ゲーム）で、BIGチャンスボーナスが確定＋1G連${Math.round(CFG.loopMiracle * 100)}%。<br>
+            <b>天井</b>：ハマり${CEIL}ゲームでBIG確定。コインはゲーム内のポイントだけで、お金とは関係ありません。（PCはスペースキーでレバー→STOP）</details>
         </div>`;
         document.body.appendChild(ov);
         ov.addEventListener('click', (e) => {
@@ -6431,7 +6459,7 @@ initAuth();
             else if (a === 'lever') lever();
             else if (a === 'stop') stop(+b.getAttribute('data-r'));
             else if (a === 'mute') { MUTE = !MUTE; b.textContent = MUTE ? '🔇' : '🔊'; }
-            else if (a === 'refill') { S.coins += 100; save(); setMsg('100枚ゲット！'); refresh(); }
+            else if (a === 'refill') { S.coins += 100; S.net += 0; save(); setMsg('100枚ゲット！'); refresh(); }
         });
         document.addEventListener('keydown', (e) => {
             if (!ov || ov.style.display !== 'flex') return;
@@ -6446,17 +6474,21 @@ initAuth();
         });
         G.reels.forEach(paint);
     }
-    function paint(rl) { const q = (((rl.p - 1) % N) + N) % N; rl.strip.style.transform = `translateY(${-q * CELL}px)`; }
-    function setMsg(t) { const m = ov.querySelector('#sl-msg'); if (m) m.textContent = t; }
+    function paint(rl) { if (G.instant) return; const q = (((rl.p - 1) % N) + N) % N; rl.strip.style.transform = `translateY(${-q * CELL}px)`; }
+    function setMsg(t) { if (G.instant || !ov) return; const m = ov.querySelector('#sl-msg'); if (m) m.textContent = t; }
     function refresh() {
+        if (G.instant || !ov) return;
         ov.querySelector('#sl-c').textContent = S.coins + ' 枚';
-        ov.querySelector('#sl-st').textContent = `${S.games}G ／ BIG ${S.big} ／ REG ${S.reg} ／ ハマり ${S.since}G（天井${CEIL}）`;
-        const pn = ov.querySelector('.sl-panel'); pn.classList.toggle('chance', G.chance > 0 && !G.bonus); pn.classList.toggle('gogo', !!G.flag && !G.bonus);
+        const d = ov.querySelector('#sl-d'); d.textContent = `差枚 ${S.net >= 0 ? '+' : ''}${S.net}`; d.className = 'sl-diff ' + (S.net >= 0 ? 'plus' : 'minus');
+        ov.querySelector('#sl-st').textContent = `${S.games}G ／ BIG ${S.big} ／ BIGチャンス ${S.sbig} ／ REG ${S.reg} ／ ハマり ${S.since}G ／ 最高${S.maxChain}連`;
+        const pn = ov.querySelector('.sl-panel'); pn.classList.toggle('chance', (G.chance > 0 || G.miracle > 0) && !G.bonus); pn.classList.toggle('gogo', (!!G.flag || (G.bonus && G.chain >= 3)) && true);
         ov.querySelectorAll('[data-sl="bet"]').forEach(b => { b.classList.toggle('on', +b.getAttribute('data-b') === G.bet); b.disabled = G.busy; });
         const m = ov.querySelector('#sl-mode');
-        if (G.bonus) { m.className = 'sl-mode bonus'; m.textContent = `${G.bonus.type === 'BIG' ? (G.bonus.mult > 1 ? '🌈 BIGチャンスボーナス（配当2倍）' : '🌟 BIG') : '✨ REG'} ボーナス中！ あと${G.bonus.left}ゲーム（獲得 +${G.bonus.total}枚）`; }
-        else if (G.flag) { m.className = 'sl-mode bonus'; m.textContent = `🌈 GO!! GO!! ボーナス成立中！ ${G.flag === 'BIG' ? 'Rn' : 'Xe'} を3つそろえよう`; }
-        else if (G.chance > 0) { m.className = 'sl-mode bonus'; m.textContent = `🔥 BIGチャンス！ あと${G.chance}ゲーム（BIG確率アップ！）`; }
+        if (G.bonus) { m.className = 'sl-mode bonus'; m.textContent = `${TYPE_NAME[G.bonus.type]}中！ あと${G.bonus.left}G ／ 獲得 +${G.bonus.total}枚${G.chain > 1 ? ` ／ ⚡${G.chain}連！` : ''}`; }
+        else if (G.flag) { m.className = 'sl-mode bonus'; m.textContent = `🌈 GO!! GO!! ボーナス成立！ STOPを押そう`; }
+        else if (G.miracle > 0) { m.className = 'sl-mode bonus'; m.textContent = `🌟 奇跡モード！ あと${G.miracle}G（BIGチャンスボーナス確定）`; }
+        else if (G.chance > 0) { m.className = 'sl-mode bonus'; m.textContent = `🔥 BIGチャンス！ あと${G.chance}ゲーム`; }
+        else if (G.retake > 0) { m.className = 'sl-mode lamp'; m.textContent = `🔄 引き戻しゾーン あと${G.retake}G（${G.chain}連中）`; }
         else if (G.free) { m.className = 'sl-mode lamp'; m.textContent = '🔁 リプレイ：次のゲームは無料'; }
         else { m.className = 'sl-mode'; m.textContent = ''; }
         ov.querySelector('#sl-lever').disabled = G.busy || (S.coins < G.bet && !G.free && !G.bonus);
@@ -6476,24 +6508,29 @@ initAuth();
     }
     function lever() {
         if (G.busy) return;
+        if (!ov) build();
         const bonus = !!G.bonus, cost = (G.free || bonus) ? 0 : G.bet;
         if (S.coins < cost) return;
-        S.coins -= cost; G.free = false; S.games++;
-        let draw = lottery(bonus, undefined, G.chance > 0);
+        S.coins -= cost; S.net -= cost; G.stat.bet += cost; G.free = false; S.games++;
+        G.md = mode();
+        let draw = lottery(bonus, undefined, G.md);
         if (!bonus && !G.flag && S.since >= CEIL) draw = 'BIG'; // 天井：ハマり続けたら、BIGが必ず成立
-        if ((draw === 'BIG' || draw === 'REG') && !G.flag) G.flag = draw; else if (draw === 'BIG' || draw === 'REG') draw = null;
+        if ((draw === 'BIG' || draw === 'REG') && !G.flag) { G.flag = draw; G.flagSrc = G.md; } else if (draw === 'BIG' || draw === 'REG') draw = null;
         const role = draw || (!bonus && G.flag ? G.flag : null);
         G.target = { role, want: wantOf(role) }; G.stopped = [null, null, null]; G.busy = true; G.last = 0;
-        ov.querySelectorAll('.sl-reel').forEach(e => e.classList.remove('hit'));
         G.reels.forEach(rl => { rl.spin = true; rl.anim = null; });
+        if (G.instant) return;
+        ov.querySelectorAll('.sl-reel').forEach(e => e.classList.remove('hit'));
         clearTimers(); setMsg('STOPを押して止めよう！'); beep(200, .1, 'square'); save(); refresh();
-        showOmen(bonus ? 0 : omenLevel(role, G.chance > 0));
+        showOmen(bonus ? 0 : omenLevel(role, G.md !== 'normal'));
         if (!G.raf) G.raf = requestAnimationFrame(frame);
     }
     function stop(r) {
         const rl = G.reels[r]; if (!G.busy || !rl || !rl.spin) return;
         const res = pickStop(r, rl.p, G.stopped, G.target);
-        rl.spin = false; G.stopped[r] = res.idx; beep(130, .07, 'square', .07);
+        rl.spin = false; G.stopped[r] = res.idx;
+        if (G.instant) { rl.p = res.idx; done(); return; }
+        beep(130, .07, 'square', .07);
         rl.anim = { from: rl.p, dist: res.dist, idx: res.idx, t0: performance.now(), dur: 40 + res.dist * 45 };
         refresh();
         if (!G.raf) G.raf = requestAnimationFrame(frame);
@@ -6501,47 +6538,87 @@ initAuth();
     function done() {
         if (G.reels.some(r => r.spin || r.anim)) return;
         G.busy = false;
-        const syms = G.reels.map((rl, i) => STRIPS[i][rl.p | 0]);
-        finish(evalCenter(syms));
+        finish(evalCenter(G.reels.map((rl, i) => STRIPS[i][rl.p | 0])));
+    }
+    function startBonus(role, src) {
+        let type = role;
+        if (role === 'BIG' && Math.random() < (SBIG_RATE[src] || .15)) type = 'SBIG';
+        if (src !== 'retake' && src !== 'loop') { G.chain = 0; G.loopTotal = 0; } // 引き戻し・1G連のときだけ連チャンを引き継ぐ
+        G.bonus = { type, left: LEN[type], total: 0 }; G.ms = 0;
+        S[type === 'SBIG' ? 'sbig' : type === 'BIG' ? 'big' : 'reg']++;
+        if (type !== 'REG') { G.chain++; if (G.chain > S.maxChain) S.maxChain = G.chain; }
+        G.flag = null; G.chance = 0; G.retake = 0; G.czCnt = 0; S.since = 0; G.gameAt = rnd(CFG.czMin, CFG.czMax);
+        return type;
     }
     function finish(role) {
         let pay = 0, msg = 'ハズレ…';
-        clearTimers(); ov.querySelector('.sl-reels').className = 'sl-reels';
-        const wasBonus = !!G.bonus;
+        if (!G.instant) { clearTimers(); ov.querySelector('.sl-reels').className = 'sl-reels'; }
+        const wasBonus = !!G.bonus, md = G.md;
         if (role) {
             msg = ROLE_NAME[role];
-            ov.querySelectorAll('.sl-reel').forEach(e => e.classList.add('hit'));
-            if (PAY[role]) { pay = PAY[role] * G.bet * (G.bonus ? G.bonus.mult : 1); msg += `　+${pay}枚`; }
+            if (!G.instant) ov.querySelectorAll('.sl-reel').forEach(e => e.classList.add('hit'));
+            if (PAY[role]) { pay = Math.round(PAY[role] * G.bet * (wasBonus ? CFG.bonusMul : 1)); msg += `　+${pay}枚`; }
             if (role === 'REPLAY') G.free = true;
-            if ((role === 'BIG' || role === 'REG') && !G.bonus) {
-                const ch = role === 'BIG' && G.chance > 0;
-                G.bonus = { type: role, left: role === 'BIG' ? (ch ? CHANCE_BIG_GAMES : BIG_GAMES) : REG_GAMES, total: 0, mult: ch ? 2 : 1 }; G.flag = null; G.chance = 0; S.since = 0; S[role === 'BIG' ? 'big' : 'reg']++;
-                msg = `${ch ? '🌈 BIGチャンスボーナス！！' : ROLE_NAME[role]}　${G.bonus.left}ゲーム開始！`;
-                fx(ch ? '🌈 BIG<br>CHANCE<br>BONUS!!' : role === 'BIG' ? '🌟 BIG<br>BONUS!!' : '✨ REG<br>BONUS!', 'go ' + (ch ? 'rainbow' : ''), role === 'BIG' ? 40 : 22); shake();
+            if ((role === 'BIG' || role === 'REG') && !wasBonus) {
+                const src = G.flagSrc, keepChain = src === 'retake';
+                const type = startBonus(role, src);
+                msg = `${TYPE_NAME[type]}！！　${G.bonus.left}ゲーム開始！${keepChain ? `　🔄引き戻し成功！ ${G.chain}連！` : ''}`;
+                fx(type === 'SBIG' ? '🌈 BIG<br>CHANCE<br>BONUS!!' : type === 'BIG' ? '🌟 BIG<br>BONUS!!' : '✨ REG<br>BONUS!', 'go ' + (type === 'SBIG' ? 'rainbow' : ''), type === 'REG' ? 22 : 44); shake();
                 tune([523, 659, 784, 1047, 784, 1047, 1319], .18, 'triangle', .11);
             } else if (role === 'HE') { fx('💎 貴ガス<br>そろい！！', 'go rainbow', 26); shake(); tune([784, 988, 1175, 1568], .16, 'triangle', .1); }
             else if (pay > 0) tune([523, 659, 784].slice(0, role === 'CO2' ? 3 : 2), .1, 'triangle', .08);
         }
-        S.coins += pay;
+        S.coins += pay; S.net += pay; G.stat.pay += pay;
         if (pay > S.best) S.best = pay;
-        if (!wasBonus && !G.bonus) {
-            S.since++;
-            if (G.chance > 0) { G.chance--; if (G.chance === 0) msg += '　（BIGチャンス終了…）'; }
-            else if (!G.flag && Math.random() < .012) { G.chance = CHANCE_GAMES; msg = '🔥 BIGチャンス突入！！ ' + CHANCE_GAMES + 'ゲーム'; fx('🔥 BIG<br>CHANCE!!', 'go', 18); tune([440, 554, 659, 880], .14, 'sawtooth', .09); }
-        }
         if (wasBonus) {
-            G.bonus.total += pay;
-            if (role === 'CO2') { G.bonus.left += 1; msg += '　上乗せ +1G！'; }
-            else if (role === 'HE') { G.bonus.left += 3; msg += '　大上乗せ +3G！！'; }
-            G.bonus.left--;
-            if (G.bonus.left <= 0) { msg = `🎉 ボーナス終了！ 合計 +${G.bonus.total}枚`; fx(`🎉 +${G.bonus.total}枚`, 'go', 20); G.bonus = null; }
+            const b = G.bonus; b.total += pay;
+            if (role === 'CO2') { b.left += 1; msg += '　上乗せ +1G！'; }
+            else if (role === 'HE') { b.left += 3; msg += '　大上乗せ +3G！！'; }
+            b.left--;
+            const run = G.loopTotal + b.total;
+            while (G.ms < MILESTONES.length && run >= MILESTONES[G.ms]) { fx(`🔥 ${MILESTONES[G.ms]}枚突破！！`, 'go rainbow', 30); shake(); tune([659, 784, 988, 1319], .14, 'triangle', .08); G.ms++; }
+            if (b.left <= 0) {
+                G.loopTotal += b.total; G.bonus = null;
+                if (b.type === 'REG') { msg = `✨ REG終了 +${b.total}枚`; G.chain = 0; G.loopTotal = 0; }
+                else if (G.chain >= END_CHAIN || G.loopTotal >= END_TOTAL) {
+                    S.ends++; msg = `🌸 エンディング！！ ${G.chain}連 総獲得 +${G.loopTotal}枚　→ 🌟奇跡モード突入！`;
+                    fx('🌸 ENDING!!<br>+' + G.loopTotal + '枚', 'go rainbow', 60); shake(); tune([523, 659, 784, 1047, 1319, 1568, 2093], .2, 'triangle', .12);
+                    G.miracle = MIRACLE; G.chain = 0; G.loopTotal = 0; G.retake = 0;
+                } else if (Math.random() < (G.miracle > 0 ? CFG.loopMiracle : CFG.loop1G)) {
+                    const t2 = startBonus('BIG', 'loop'); msg = `⚡ 1G連！！ ${G.chain}連目 ${TYPE_NAME[t2]}！ +${b.total}枚`; fx(`⚡ 1G連!!<br>${G.chain}連`, 'go rainbow', 36); shake(); tune([784, 988, 1175, 1568], .14, 'sawtooth', .08);
+                } else { G.retake = RETAKE; msg = `${TYPE_NAME[b.type]}終了 +${b.total}枚　🔄引き戻しゾーン ${RETAKE}G！`; fx(`🎉 +${b.total}枚`, 'go', 20); }
+            }
+        } else if (!G.bonus) {
+            S.since++;
+            if (role === 'CHERRY' && md === 'normal') G.czCnt++;
+            if (G.miracle > 0) { G.miracle--; if (G.miracle === 0) msg += '　（奇跡モード終了）'; }
+            else if (G.chance > 0) { G.chance--; if (G.chance === 0 && !G.flag) msg += '　（BIGチャンス失敗…）'; }
+            else if (G.retake > 0) { G.retake--; if (G.retake === 0) { msg += G.chain ? `　（ループ終了 ${G.chain}連…）` : ''; G.chain = 0; G.loopTotal = 0; } }
+            if (!G.flag && G.chance === 0 && G.miracle === 0 && G.retake === 0 && (G.czCnt >= G.czAt || S.since >= G.gameAt)) {
+                G.chance = CZ_GAMES; G.czCnt = 0; G.czAt = rnd(CFG.czCntMin, CFG.czCntMax); G.gameAt = S.since + rnd(CFG.czMin, CFG.czMax);
+                msg = `🔥 BIGチャンス突入！！ ${CZ_GAMES}ゲーム`; fx('🔥 BIG<br>CHANCE!!', 'go', 18); tune([440, 554, 659, 880], .14, 'sawtooth', .09);
+            }
         }
         setMsg(msg); save(); refresh();
     }
     function open() { if (!ov) build(); ov.style.display = 'flex'; refresh(); }
     function close() { if (G.busy) return; if (ov) ov.style.display = 'none'; }
     document.addEventListener('click', (e) => { if (e.target.closest('[data-slot="open"]')) open(); });
-    window.__slot = { STRIPS, evalCenter, wantOf, lottery, pickStop, omenLevel, PAY, open, state: S, G, CEIL };
+    // 開発・テスト用：画面の動きなしで n ゲーム（押す位置はでたらめ）
+    function sim(n) {
+        if (!ov) build();
+        const keep = JSON.stringify(S); G.instant = true; const st = { bet: 0, pay: 0 }; G.stat = st; let refills = 0, gamesInBonus = 0;
+        const c0 = { big: S.big, sbig: S.sbig, reg: S.reg, ends: S.ends };
+        for (let i = 0; i < n; i++) {
+            if (S.coins < G.bet && !G.free && !G.bonus) { S.coins += 1000; refills++; }
+            if (G.bonus) gamesInBonus++;
+            lever();
+            [0, 1, 2].sort(() => Math.random() - .5).forEach(r => { G.reels[r].p = Math.random() * N; stop(r); });
+        }
+        G.instant = false;
+        return { n, rtp: +(st.pay / Math.max(1, st.bet)).toFixed(3), bet: st.bet, pay: st.pay, big: S.big - c0.big, sbig: S.sbig - c0.sbig, reg: S.reg - c0.reg, ends: S.ends - c0.ends, maxChain: S.maxChain, bonusShare: +(gamesInBonus / n).toFixed(3) };
+    }
+    window.__slot = { CFG, TABLE, STRIPS, evalCenter, wantOf, lottery, pickStop, omenLevel, PAY, open, state: S, G, sim, CEIL, mode };
 })();
 </script>
 <script id="bunshi-yami">
