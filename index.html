@@ -2682,6 +2682,7 @@ function render() {
                     <button type="button" data-event="open" class="rg-title-btn" title="日替わり・週替わりの特別ルール（使う原子や山札が変わる）でCPUと対戦">📅 イベント戦</button>
                     <button type="button" data-dfg="open" class="rg-title-btn" title="元素カードで遊ぶ大富豪（3が弱く2が最強。革命・8切り・しばり・階段・ジョーカー、オンライン対応）">🧪 元素大富豪</button>
                     <button type="button" data-yami="open" class="rg-title-btn" title="UNOのようにカードを出して、数枚ごとに鍋を混ぜてみんなで食べる闇鍋モード（オンライン対応）">🍲 闇鍋</button>
+                    <button type="button" data-slot="open" class="rg-title-btn" title="元素をそろえて遊ぶパチスロ風ゲーム（コインはゲーム内のポイントだけ）">🎰 元素スロット</button>
                     <button type="button" data-rogue="open" class="rg-title-btn" title="手札の原子で分子をつくって、敵をたおしながら8階をめざすミニゲーム">⚔️ 分子ローグ</button>
                     <div class="cc-row"><span>CPUの人数</span>${[1, 2, 3, 4, 5].map(n => `<button type="button" data-action="set-cpu-count" data-n="${n}" class="cc-btn ${n === cpuCount ? 'is-on' : ''}">${n}</button>`).join('')}</div>
                     </div>
@@ -6247,6 +6248,225 @@ initAuth();
     // スタンプ・イベント
     window.__achStamp = () => unlock('stamp');
     window.__achEvent = (id) => { unlock('ev1'); unlock('evp_' + id); };
+})();
+</script>
+<style id="bunshi-slot-style">
+#sl-ov{position:fixed;inset:0;z-index:9600;display:none;align-items:center;justify-content:center;padding:8px;background:rgba(2,6,23,.92)}
+.sl-panel{width:min(400px,100%);max-height:98vh;overflow-y:auto;border-radius:22px;padding:12px 14px 14px;background:linear-gradient(#1e1b4b,#0f172a);border:3px solid #f59e0b;box-shadow:0 0 30px rgba(245,158,11,.35);color:#e2e8f0;user-select:none;-webkit-user-select:none}
+.sl-top{display:flex;justify-content:space-between;align-items:center;font-weight:900}
+.sl-top b{font-size:18px;color:#fde68a}
+.sl-x{min-width:44px;min-height:40px;border-radius:10px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:900;cursor:pointer}
+.sl-coins{display:flex;justify-content:space-between;margin:6px 0;font-weight:900}
+.sl-coins span{background:#020617;border:1px solid #f59e0b;border-radius:8px;padding:3px 10px;color:#fbbf24;font-size:18px;min-width:120px;text-align:center}
+.sl-mode{min-height:26px;text-align:center;font-weight:900;font-size:14px;color:#fca5a5}
+.sl-mode.bonus{color:#fde047;animation:slBlink .6s infinite}
+.sl-mode.lamp{color:#fde68a}
+@keyframes slBlink{50%{opacity:.35}}
+.sl-reels{display:flex;gap:6px;justify-content:center;padding:10px;border-radius:14px;background:#020617;border:2px solid #475569;position:relative}
+.sl-reel{position:relative;width:96px;height:216px;overflow:hidden;border-radius:8px;background:linear-gradient(#e2e8f0,#fff 20%,#fff 80%,#e2e8f0)}
+.sl-strip{position:absolute;left:0;right:0;top:0;will-change:transform}
+.sl-cell{height:72px;display:flex;align-items:center;justify-content:center}
+.sl-cell i{display:flex;align-items:center;justify-content:center;width:58px;height:58px;border-radius:50%;font-style:normal;font-weight:900;font-size:26px;color:#fff;border:4px solid rgba(0,0,0,.25);text-shadow:0 2px 2px rgba(0,0,0,.4)}
+.sl-line{position:absolute;left:4px;right:4px;top:50%;height:0;border-top:3px solid #ef4444;pointer-events:none;z-index:2;opacity:.85}
+.sl-shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(rgba(0,0,0,.45),transparent 30%,transparent 70%,rgba(0,0,0,.45));z-index:1}
+.sl-reel.hit{box-shadow:0 0 0 3px #fde047,0 0 14px #fde047;animation:slBlink .4s 3}
+.sl-stops{display:flex;gap:6px;justify-content:center;margin-top:8px}
+.sl-stops button{width:96px;min-height:50px;border-radius:12px;border:2px solid #b91c1c;background:#dc2626;color:#fff;font-weight:900;font-size:16px;cursor:pointer}
+.sl-stops button:disabled{opacity:.35;cursor:default}
+.sl-msg{min-height:44px;margin:8px 0;text-align:center;font-weight:900;font-size:18px;color:#fde68a;display:flex;align-items:center;justify-content:center}
+.sl-row{display:flex;gap:8px;justify-content:center;align-items:center}
+.sl-bet button{min-width:54px;min-height:44px;border-radius:10px;border:2px solid #475569;background:#1e293b;color:#e2e8f0;font-weight:900;cursor:pointer}
+.sl-bet button.on{border-color:#f59e0b;background:#b45309;color:#fff}
+.sl-lever{flex:1;min-height:52px;border-radius:14px;border:0;background:linear-gradient(#f59e0b,#d97706);color:#1c1917;font-weight:900;font-size:18px;cursor:pointer}
+.sl-lever:disabled{opacity:.4}
+.sl-help{margin-top:10px;font-size:11px;color:#94a3b8;line-height:1.6}
+.sl-help b{color:#fde68a}
+.sl-refill{display:none;margin-top:8px;width:100%;min-height:44px;border-radius:12px;border:2px solid #34d399;background:#064e3b;color:#fff;font-weight:900;cursor:pointer}
+</style>
+<script id="bunshi-slot">
+(function () {
+    'use strict';
+    // ===== 🎰 元素スロット（コインはゲーム内のポイントだけ。お金とは関係ありません） =====
+    const KEY = 'bunshi-slot-v1';
+    const COLOR = { H: '#0ea5e9', O: '#ef4444', C: '#64748b', N: '#8b5cf6', Na: '#f59e0b', Cl: '#22c55e', He: '#d946ef', Xe: '#06b6d4', Rn: '#ea580c' };
+    const PAY = { H2O: 4, CO2: 5, CHERRY: 2, HE: 40 };
+    const ROLE_NAME = { BIG: '🌟 BIG ボーナス！！', REG: '✨ REG ボーナス！', HE: '💎 貴ガスそろい！！', REPLAY: '🔁 リプレイ', H2O: '💧 水（H₂O）', CO2: '☁️ 二酸化炭素（CO₂）', CHERRY: '🍒 ナトリウム（Na）' };
+    const BIG_GAMES = 15, REG_GAMES = 6;
+    // 1周20コマ。H は4コマ以内、O は5コマ以内に必ずあるので、水(H₂O)は必ず狙ってそろえられます
+    const A = []; const put = (s, arr) => arr.forEach(i => { A[i] = s; });
+    put('H', [0, 4, 8, 12, 17]); put('O', [1, 6, 11, 16]); put('C', [2, 9, 15]); put('N', [5, 18]); put('Na', [3, 13]);
+    put('Cl', [10]); put('He', [7]); put('Xe', [14]); put('Rn', [19]);
+    const rot = (a, n) => a.slice(n).concat(a.slice(0, n));
+    const STRIPS = [A, rot(A, 7), rot(A, 13)];
+    const N = 20, CELL = 72;
+
+    function evalCenter(s) {
+        const [a, b, c] = s;
+        if (a === b && b === c) { if (a === 'Rn') return 'BIG'; if (a === 'Xe') return 'REG'; if (a === 'He') return 'HE'; if (a === 'H') return 'REPLAY'; }
+        const k = s.slice().sort().join(',');
+        if (k === 'H,H,O') return 'H2O';
+        if (k === 'C,O,O') return 'CO2';
+        if (a === 'Na') return 'CHERRY';
+        return null;
+    }
+    const perm = (a) => { const x = a.slice(); for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; } return x; };
+    function wantOf(role) {
+        switch (role) {
+            case 'BIG': return ['Rn', 'Rn', 'Rn']; case 'REG': return ['Xe', 'Xe', 'Xe']; case 'HE': return ['He', 'He', 'He']; case 'REPLAY': return ['H', 'H', 'H'];
+            case 'H2O': return perm(['H', 'H', 'O']); case 'CO2': return perm(['C', 'O', 'O']); case 'CHERRY': return ['Na', null, null];
+            default: return [null, null, null];
+        }
+    }
+    // 内部抽選（ボーナス中は当たりやすい）
+    const NORMAL = [['REPLAY', 12], ['H2O', 10], ['CO2', 4], ['CHERRY', 6], ['HE', .2], ['BIG', 1.4], ['REG', 1.8]];
+    const BONUS = [['REPLAY', 8], ['H2O', 35], ['CO2', 20], ['CHERRY', 15], ['HE', 2]];
+    function lottery(inBonus, r) {
+        let x = (r === undefined ? Math.random() : r) * 100; const tbl = inBonus ? BONUS : NORMAL;
+        for (const [role, w] of tbl) { if (x < w) return role; x -= w; }
+        return null;
+    }
+    // 押した位置から最大4コマ先まで滑って止まる（引き込み）。狙った役をそろえ、狙っていない役は出さないように止める
+    function pickStop(r, p, stopped, target) {
+        const base = Math.ceil(p - 1e-9), want = target.want[r];
+        let best = -1, bestS = -1e9;
+        for (let k = 0; k <= 4; k++) {
+            const c = ((base + k) % N + N) % N, sym = STRIPS[r][c];
+            let s = 0;
+            if (want && sym === want) s += 10;
+            if (r === 0 && sym === 'Na' && target.role !== 'CHERRY') s -= 100;
+            const idx = stopped.slice(); idx[r] = c;
+            if (idx.every(v => v != null)) {
+                const role = evalCenter(idx.map((i, rr) => STRIPS[rr][i]));
+                if (role === target.role) s += 50; else if (role) s -= 100; else s -= 20;
+            }
+            if (s > bestS) { bestS = s; best = k; }
+        }
+        return { dist: (base - p) + best, idx: (((base + best) % N) + N) % N };
+    }
+
+    const load = () => { try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && typeof o === 'object') return { coins: Math.max(0, Math.floor(+o.coins || 0)), games: +o.games || 0, big: +o.big || 0, reg: +o.reg || 0, best: +o.best || 0 }; } catch (e) {} return { coins: 100, games: 0, big: 0, reg: 0, best: 0 }; };
+    const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+    const S = load();
+    const G = { bet: 3, free: false, flag: null, bonus: null, busy: false, target: null, stopped: [null, null, null], reels: [], raf: 0, last: 0 };
+    let ov = null;
+
+    function build() {
+        ov = document.createElement('div'); ov.id = 'sl-ov';
+        ov.innerHTML = `<div class="sl-panel">
+            <div class="sl-top"><b>🎰 元素スロット</b><button type="button" class="sl-x" data-sl="close">✕</button></div>
+            <div class="sl-coins"><span id="sl-c">0</span><small style="align-self:center;color:#94a3b8" id="sl-st"></small></div>
+            <div class="sl-mode" id="sl-mode"></div>
+            <div class="sl-reels"><div class="sl-line"></div>${[0, 1, 2].map(r => `<div class="sl-reel" data-r="${r}"><div class="sl-shade"></div><div class="sl-strip"></div></div>`).join('')}</div>
+            <div class="sl-stops">${[0, 1, 2].map(r => `<button type="button" data-sl="stop" data-r="${r}" disabled>STOP</button>`).join('')}</div>
+            <div class="sl-msg" id="sl-msg">BETを選んで、レバーを押そう</div>
+            <div class="sl-row sl-bet" id="sl-bet">${[1, 2, 3].map(b => `<button type="button" data-sl="bet" data-b="${b}">BET ${b}</button>`).join('')}<button type="button" class="sl-lever" data-sl="lever" id="sl-lever">🎰 レバー</button></div>
+            <button type="button" class="sl-refill" id="sl-refill" data-sl="refill">💰 コインがなくなった！ 100枚もらう</button>
+            <div class="sl-help"><b>遊び方</b>：レバーで3つのリールが回ります。STOPで1つずつ止めて、<b>中央の赤い線</b>に原子をそろえます（押した位置から最大4コマ先まで滑ります）。<br>
+            <b>H・H・O</b>（水）＝4枚　<b>C・O・O</b>（CO₂）＝5枚　<b>左リールがNa</b> ＝2枚　<b>H・H・H</b>＝リプレイ（次のゲームが無料）　<b>He×3</b>＝40枚<br>
+            <b>Xe×3</b>＝REG（${REG_GAMES}ゲーム）　<b>Rn×3</b>＝BIG（${BIG_GAMES}ゲーム）。ボーナス中は当たりやすく、コインも減りません。ボーナスは、成立しても揃えないと持ち越しになります（✨が光ります）。<br>
+            配当はBET枚数の倍になります。コインはゲーム内だけのポイントで、お金とは関係ありません。（PCはスペースキーで レバー→STOP）</div>
+        </div>`;
+        document.body.appendChild(ov);
+        ov.addEventListener('click', (e) => {
+            const b = e.target.closest('[data-sl]'); if (!b) { if (e.target === ov) close(); return; }
+            const a = b.getAttribute('data-sl');
+            if (a === 'close') close();
+            else if (a === 'bet' && !G.busy) { G.bet = +b.getAttribute('data-b'); refresh(); }
+            else if (a === 'lever') lever();
+            else if (a === 'stop') stop(+b.getAttribute('data-r'));
+            else if (a === 'refill') { S.coins += 100; save(); setMsg('100枚ゲット！'); refresh(); }
+        });
+        document.addEventListener('keydown', (e) => {
+            if (!ov || ov.style.display !== 'flex') return;
+            if (e.code === 'Space') { e.preventDefault(); if (!G.busy) lever(); else { const r = G.stopped.findIndex((v, i) => v == null && G.reels[i].spin); if (r >= 0) stop(r); } }
+            else if (e.key === 'Escape') close();
+        });
+        G.reels = [0, 1, 2].map(r => {
+            const el = ov.querySelector(`.sl-reel[data-r="${r}"]`), strip = el.querySelector('.sl-strip');
+            const cells = STRIPS[r].concat(STRIPS[r].slice(0, 3));
+            strip.innerHTML = cells.map(s => `<div class="sl-cell"><i style="background:${COLOR[s]}">${s}</i></div>`).join('');
+            return { el, strip, p: Math.floor(Math.random() * N), spin: false, anim: null };
+        });
+        G.reels.forEach(paint);
+    }
+    function paint(rl) { const q = (((rl.p - 1) % N) + N) % N; rl.strip.style.transform = `translateY(${-q * CELL}px)`; }
+    function setMsg(t) { const m = ov.querySelector('#sl-msg'); if (m) m.textContent = t; }
+    function refresh() {
+        ov.querySelector('#sl-c').textContent = S.coins + ' 枚';
+        ov.querySelector('#sl-st').textContent = `${S.games}G ／ BIG ${S.big} ／ REG ${S.reg}`;
+        ov.querySelectorAll('[data-sl="bet"]').forEach(b => { b.classList.toggle('on', +b.getAttribute('data-b') === G.bet); b.disabled = G.busy; });
+        const m = ov.querySelector('#sl-mode');
+        if (G.bonus) { m.className = 'sl-mode bonus'; m.textContent = `${G.bonus.type === 'BIG' ? '🌟 BIG' : '✨ REG'} ボーナス中！ あと${G.bonus.left}ゲーム（獲得 +${G.bonus.total}枚）`; }
+        else if (G.flag) { m.className = 'sl-mode lamp'; m.textContent = `✨ ボーナス成立中！ ${G.flag === 'BIG' ? 'Rn' : 'Xe'} を3つそろえよう`; }
+        else if (G.free) { m.className = 'sl-mode lamp'; m.textContent = '🔁 リプレイ：次のゲームは無料'; }
+        else { m.className = 'sl-mode'; m.textContent = ''; }
+        ov.querySelector('#sl-lever').disabled = G.busy || (S.coins < G.bet && !G.free && !G.bonus);
+        ov.querySelector('#sl-refill').style.display = (S.coins < 1 && !G.free && !G.bonus && !G.busy) ? 'block' : 'none';
+        ov.querySelectorAll('[data-sl="stop"]').forEach((b, r) => { b.disabled = !(G.busy && G.reels[r] && G.reels[r].spin); });
+    }
+    function frame(t) {
+        const dt = Math.min(60, t - (G.last || t)); G.last = t;
+        G.reels.forEach(rl => {
+            if (rl.spin) { rl.p = (rl.p + dt / 75) % N; paint(rl); }
+            else if (rl.anim) {
+                const a = rl.anim, u = Math.min(1, (t - a.t0) / a.dur); rl.p = (a.from + a.dist * u) % N; paint(rl);
+                if (u >= 1) { rl.p = a.idx; rl.anim = null; paint(rl); done(); }
+            }
+        });
+        G.raf = (G.busy || G.reels.some(r => r.anim)) ? requestAnimationFrame(frame) : 0;
+    }
+    function lever() {
+        if (G.busy) return;
+        const bonus = !!G.bonus, cost = (G.free || bonus) ? 0 : G.bet;
+        if (S.coins < cost) return;
+        S.coins -= cost; G.free = false; S.games++;
+        let draw = lottery(bonus);
+        if ((draw === 'BIG' || draw === 'REG') && !G.flag) G.flag = draw; else if (draw === 'BIG' || draw === 'REG') draw = null;
+        const role = draw || (!bonus && G.flag ? G.flag : null);
+        G.target = { role, want: wantOf(role) }; G.stopped = [null, null, null]; G.busy = true; G.last = 0;
+        ov.querySelectorAll('.sl-reel').forEach(e => e.classList.remove('hit'));
+        G.reels.forEach(rl => { rl.spin = true; rl.anim = null; });
+        setMsg('STOPを押して止めよう！'); save(); refresh();
+        if (!G.raf) G.raf = requestAnimationFrame(frame);
+    }
+    function stop(r) {
+        const rl = G.reels[r]; if (!G.busy || !rl || !rl.spin) return;
+        const res = pickStop(r, rl.p, G.stopped, G.target);
+        rl.spin = false; G.stopped[r] = res.idx;
+        rl.anim = { from: rl.p, dist: res.dist, idx: res.idx, t0: performance.now(), dur: 40 + res.dist * 45 };
+        refresh();
+        if (!G.raf) G.raf = requestAnimationFrame(frame);
+    }
+    function done() {
+        if (G.reels.some(r => r.spin || r.anim)) return;
+        G.busy = false;
+        const syms = G.reels.map((rl, i) => STRIPS[i][rl.p | 0]);
+        finish(evalCenter(syms));
+    }
+    function finish(role) {
+        let pay = 0, msg = 'ハズレ…';
+        if (role) {
+            msg = ROLE_NAME[role];
+            ov.querySelectorAll('.sl-reel').forEach(e => e.classList.add('hit'));
+            if (PAY[role]) { pay = PAY[role] * G.bet; msg += `　+${pay}枚`; }
+            if (role === 'REPLAY') G.free = true;
+            if ((role === 'BIG' || role === 'REG') && !G.bonus) {
+                G.bonus = { type: role, left: role === 'BIG' ? BIG_GAMES : REG_GAMES, total: 0 }; G.flag = null; S[role === 'BIG' ? 'big' : 'reg']++;
+                msg += `　${G.bonus.left}ゲーム開始！`;
+            }
+        }
+        S.coins += pay;
+        if (pay > S.best) S.best = pay;
+        if (G.bonus && role !== 'BIG' && role !== 'REG') {
+            G.bonus.total += pay; G.bonus.left--;
+            if (G.bonus.left <= 0) { msg = `🎉 ボーナス終了！ 合計 +${G.bonus.total}枚`; G.bonus = null; }
+        }
+        setMsg(msg); save(); refresh();
+    }
+    function open() { if (!ov) build(); ov.style.display = 'flex'; refresh(); }
+    function close() { if (G.busy) return; if (ov) ov.style.display = 'none'; }
+    document.addEventListener('click', (e) => { if (e.target.closest('[data-slot="open"]')) open(); });
+    window.__slot = { STRIPS, evalCenter, wantOf, lottery, pickStop, PAY, open, state: S, G };
 })();
 </script>
 <script id="bunshi-yami">
